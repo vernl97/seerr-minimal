@@ -9,7 +9,6 @@ import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { Router } from 'express';
-import { merge, omit, sortBy } from 'lodash';
 import { URL } from 'url';
 import radarrRoutes from './radarr';
 
@@ -22,7 +21,9 @@ const filteredMainSettings = (
   main: MainSettings
 ): Partial<MainSettings> => {
   if (!user?.hasPermission(Permission.ADMIN)) {
-    return omit(main, 'apiKey');
+    const filtered: Partial<MainSettings> = { ...main };
+    delete filtered.apiKey;
+    return filtered;
   }
 
   return main;
@@ -41,7 +42,7 @@ settingsRoutes.get('/main', (req, res, next) => {
 settingsRoutes.post('/main', async (req, res) => {
   const settings = getSettings();
 
-  settings.main = merge(settings.main, req.body);
+  settings.main = req.body;
   await settings.save();
 
   return res.status(200).json(settings.main);
@@ -231,7 +232,13 @@ settingsRoutes.get(
         })
       );
 
-      return res.status(200).json(sortBy(unimportedPlexUsers, 'username'));
+      return res
+        .status(200)
+        .json(
+          unimportedPlexUsers.sort((a, b) =>
+            a.username.localeCompare(b.username)
+          )
+        );
     } catch (e) {
       logger.error('Something went wrong getting unimported Plex users', {
         label: 'API',

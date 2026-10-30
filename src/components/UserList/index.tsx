@@ -39,7 +39,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
-import validator from 'validator';
 import * as Yup from 'yup';
 
 const messages = {
@@ -326,13 +325,7 @@ const UserList = () => {
 
   const CreateUserSchema = Yup.object().shape({
     username: Yup.string().required(messages.validationUsername),
-    email: Yup.string()
-      .required()
-      .test(
-        'email',
-        messages.validationEmail,
-        (value) => !value || validator.isEmail(value, { require_tld: false })
-      ),
+    email: Yup.string().required().email(messages.validationEmail),
     password: Yup.string()
       .required()
       .min(8, messages.validationpasswordminchars),

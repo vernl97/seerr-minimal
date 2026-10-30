@@ -1,7 +1,7 @@
 import { UserType } from '@server/constants/user';
 import dataSource, { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
-import gravatarUrl from 'gravatar-url';
+import { gravatarUrl } from '@server/utils/gravatar';
 
 export interface SeedDbOptions {
   /** If true, preserves existing data instead of dropping the database */
@@ -52,7 +52,7 @@ export async function seedTestUsers(): Promise<void> {
   user.userType = UserType.PLEX;
   user.password = TEST_USER_PASSWORD_HASH;
   user.permissions = 2;
-  user.avatar = gravatarUrl('admin@seerr.dev', { default: 'mm', size: 200 });
+  user.avatar = gravatarUrl('admin@seerr.dev');
   await userRepository.save(user);
 
   // Create the other user
@@ -68,10 +68,7 @@ export async function seedTestUsers(): Promise<void> {
   otherUser.userType = UserType.PLEX;
   otherUser.password = TEST_USER_PASSWORD_HASH;
   otherUser.permissions = 32;
-  otherUser.avatar = gravatarUrl('demo@seerr.dev', {
-    default: 'mm',
-    size: 200,
-  });
+  otherUser.avatar = gravatarUrl('demo@seerr.dev');
   await userRepository.save(otherUser);
 }
 

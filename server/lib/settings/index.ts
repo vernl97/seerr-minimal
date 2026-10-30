@@ -2,14 +2,28 @@ import { Permission } from '@server/lib/permissions';
 import { runMigrations } from '@server/lib/settings/migrator';
 import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs/promises';
-import { mergeWith } from 'lodash';
 import path from 'path';
 
-// Prevents stale array entries when incoming data has fewer elements
-const mergeSettings = <T>(current: T, incoming: Partial<T>): T =>
-  mergeWith({}, current, incoming, (_objValue, srcValue) =>
-    Array.isArray(srcValue) ? srcValue : undefined
-  ) as T;
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// Deep merge that skips undefined values and replaces arrays whole, so
+// incoming data with fewer elements leaves no stale entries
+const mergeSettings = <T>(current: T, incoming: Partial<T>): T => {
+  const result: Record<string, unknown> = isPlainObject(current)
+    ? structuredClone(current)
+    : {};
+  for (const [key, value] of Object.entries(incoming ?? {})) {
+    if (value === undefined) {
+      continue;
+    }
+    result[key] =
+      isPlainObject(value) && isPlainObject(result[key])
+        ? mergeSettings(result[key], value)
+        : structuredClone(value);
+  }
+  return result as T;
+};
 
 export interface PlexSettings {
   name: string;

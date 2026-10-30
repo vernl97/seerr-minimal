@@ -11,8 +11,8 @@ import { Permission, hasPermission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { gravatarUrl } from '@server/utils/gravatar';
 import { Router } from 'express';
-import gravatarUrl from 'gravatar-url';
 import { In } from 'typeorm';
 import userSettingsRoutes from './usersettings';
 
@@ -181,7 +181,7 @@ router.post(
         });
       }
 
-      const avatar = gravatarUrl(email, { default: 'mm', size: 200 });
+      const avatar = gravatarUrl(email);
 
       const user = new User({
         email,

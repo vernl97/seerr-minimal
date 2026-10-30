@@ -13,7 +13,6 @@ import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
 import useSWR from 'swr';
-import validator from 'validator';
 import * as Yup from 'yup';
 
 const messages = {
@@ -57,11 +56,7 @@ const UserGeneralSettings = () => {
 
   const UserGeneralSettingsSchema = Yup.object().shape({
     email: Yup.string()
-      .test(
-        'email',
-        messages.validationemailformat,
-        (value) => !value || validator.isEmail(value, { require_tld: false })
-      )
+      .email(messages.validationemailformat)
       .required(messages.validationemailrequired),
   });
 
