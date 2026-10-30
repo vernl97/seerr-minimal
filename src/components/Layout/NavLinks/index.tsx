@@ -1,15 +1,13 @@
 import { Permission, useUser } from '@app/hooks/useUser';
-import defineMessages from '@app/utils/defineMessages';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useIntl } from 'react-intl';
 
-export const menuMessages = defineMessages('components.Layout.NavLinks', {
+export const menuMessages = {
   dashboard: 'Home',
   requests: 'Requests',
   users: 'Users',
   settings: 'Settings',
-});
+};
 
 interface NavLink {
   href: string;
@@ -39,7 +37,6 @@ const navLinks: NavLink[] = [
 ];
 
 const NavLinks = () => {
-  const intl = useIntl();
   const router = useRouter();
   const { hasPermission } = useUser();
 
@@ -64,7 +61,7 @@ const NavLinks = () => {
                   : 'text-gray-400 hover:bg-gray-800 hover:text-gray-100'
               }`}
             >
-              {intl.formatMessage(menuMessages[link.messagesKey])}
+              {menuMessages[link.messagesKey]}
             </Link>
           );
         })}

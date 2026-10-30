@@ -1,7 +1,6 @@
 import js from '@eslint/js';
 import nextPlugin from '@next/eslint-plugin-next';
 import prettier from 'eslint-config-prettier';
-import formatjs from 'eslint-plugin-formatjs';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import noRelativeImportPaths from 'eslint-plugin-no-relative-import-paths';
 import reactPlugin from 'eslint-plugin-react';
@@ -42,7 +41,6 @@ export default defineConfig(
     plugins: {
       react: reactPlugin,
       'react-hooks': reactHooks as Plugin,
-      formatjs,
       'no-relative-import-paths': noRelativeImportPaths,
       '@next/next': nextPlugin,
     },
@@ -79,7 +77,6 @@ export default defineConfig(
       'no-unused-vars': 'off',
 
       // Plugins
-      'formatjs/no-offset': 'error',
       'no-relative-import-paths/no-relative-import-paths': [
         'error',
         { allowSameFolder: true },

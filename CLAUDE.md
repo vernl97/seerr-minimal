@@ -24,9 +24,6 @@ pnpm test                                        # all server/**/*.test.ts and s
 pnpm test server/routes/request.test.ts          # single file
 pnpm test server/routes/request.test.ts -m "name pattern"
 
-pnpm i18n:extract        # regenerate src/i18n/locale/en.json
-node bin/check-i18n.js   # fails if en.json is out of sync with source
-
 pnpm migration:generate server/migration/sqlite/<Name>
 DB_TYPE=postgres pnpm migration:generate server/migration/postgres/<Name>
 WITH_MIGRATIONS=true pnpm db:seed-test      # seeds config/ with test users admin@seerr.dev / demo@seerr.dev (password test1234)
@@ -48,11 +45,11 @@ Postgres for local dev: `compose.postgres.yaml`. Commits follow Conventional Com
 
 **Integrations**: `server/api/` holds TMDB, Radarr (`servarr/`), plex.tv (`plextv.ts`, sign-in and user import) and a minimal Plex server client (`plexapi.ts`, used only to resolve the server's machine ID); `server/lib/scanners/radarr` updates availability.
 
-**Frontend (`src/`)**: pages in `src/pages/` wrap components in `src/components/`. `components/Layout` is a top header (title, `NavLinks`, `SearchInput`, `ThemeToggle`, `UserDropdown`) plus `MobileMenu` at the bottom on phones; there is no sidebar. Home (`components/Home`) has the hero search with request counters, and a poster grid (`Home/RequestPoster`, whose `requestState()` drives both the labels and the counters). Search uses `/api/v1/search` (movies only) through `useDiscover` + `ListView`. Data fetching is SWR against `/api/v1`; forms Formik + Yup. Imports use `@app/*` (→ `src/`) and `@server/*` (→ `server/`); ESLint forbids relative imports except within the same folder and enforces `import type`.
+**Frontend (`src/`)**: pages in `src/pages/` wrap components in `src/components/`. `components/Layout` is a top header (title, `NavLinks`, `SearchInput`, `ThemeToggle`, `UserDropdown`) plus `MobileMenu` at the bottom on phones; there is no sidebar. Home (`components/Home`) has the hero search with request counters and a poster grid (`Home/RequestPoster`); `/requests` shows the same posters to regular users and detailed rows to managers. Users only ever see three states, Available / On the way / Failed: `src/utils/requestState.ts` maps requests and media to them, and the request list's `ready` / `ontheway` / `problem` server filters match them. Requesting has no confirm step (`hooks/useRequestMovie`, which refreshes every cached request list); a regular user's own profile is just `/profile/settings`. Search uses `/api/v1/search` (movies only) through `useDiscover` + `ListView`. Data fetching is SWR against `/api/v1`; forms Formik + Yup. Imports use `@app/*` (→ `src/`) and `@server/*` (→ `server/`); ESLint forbids relative imports except within the same folder and enforces `import type`.
 
 **Styling and theme**: the look copies the owner's "server starter" site: Fraunces (headings, `font-serif`) and Figtree (body), loaded from Google Fonts in `src/pages/_document.tsx`; cream key-style primary buttons (`shadow-key`); status colours blue = available (`indigo-400`), ginger = on the way (`orange-400`), pink = failed (`purple-400`). Tailwind's `white`, `gray`, `indigo`, `purple` and `orange` are **CSS variables** (`--c-*` RGB channels at the top of `src/styles/globals.css`) with a light palette on `:root` and a dark one for `prefers-color-scheme: dark` or `data-theme="dark"`. The gray scale is inverted in light mode (`gray-900` is always the page, `gray-200` always the main text), so keep using the existing classes rather than hex values, and draw overlays with `rgb(var(--c-gray-900) / <alpha>)` so they follow the theme. `ThemeToggle` stores an explicit choice in `localStorage.theme`; an inline script in `_document.tsx` applies it before first paint.
 
-**i18n**: strings are declared with `defineMessages(prefix, {...})` (`src/utils/defineMessages.ts`). After changing strings run `pnpm i18n:extract`. The app is English only: `src/i18n/locale/en.json` is the only locale file and `_app.tsx` imports it directly. The server has no translations.
+**Strings**: the app is English only and has no i18n library. Each component keeps its text in a plain `const messages = {...}` object (shared ones in `src/i18n/globalMessages.ts`) and renders it directly. Messages with `{placeholders}` or `<tag>…</tag>` markup go through `formatMessage(message, values)` from `src/utils/formatMessage.ts`, which also has English `formatDate`/`formatNumber`; relative times use `components/Common/RelativeTime`. Images are not run through Next's optimiser (`images.unoptimized`), so `sharp` is not used.
 
 ## Deployment
 

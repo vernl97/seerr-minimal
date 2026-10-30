@@ -53,6 +53,7 @@ COPY --chown=node:node --exclude=src --exclude=server . .
 # @next/swc is only for next build and for next.config.ts
 # ts-node, @swc/core, and typescript are only needed for build-time type checking and compilation
 # @heroicons subfolders are large module files not needed for production
+# sharp (an optional Next dependency) is unused because images are unoptimized
 # Source map files are not needed for production
 # Remove large module files not needed for production
 COPY --chown=node:node --from=prod-deps \
@@ -60,7 +61,10 @@ COPY --chown=node:node --from=prod-deps \
   --exclude=.pnpm/@swc+core* \
   --exclude=.pnpm/ts-node@* \
   --exclude=.pnpm/typescript@* \
+  --exclude=.pnpm/sharp@* \
+  --exclude=.pnpm/@img+* \
   --exclude=**/@heroicons/react/16 \
+  --exclude=**/@heroicons/react/20 \
   --exclude=**/*.map \
   /app/node_modules ./node_modules
 COPY --chown=node:node --from=build --exclude=cache --exclude=**/*.map /app/.next ./.next

@@ -4,7 +4,7 @@ import CachedImage from '@app/components/Common/CachedImage';
 import Tooltip from '@app/components/Common/Tooltip';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatDate } from '@app/utils/formatMessage';
 import {
   CalendarIcon,
   EyeIcon,
@@ -16,15 +16,14 @@ import type { MediaRequest } from '@server/entity/MediaRequest';
 import axios from 'axios';
 import Link from 'next/link';
 import { useState } from 'react';
-import { useIntl } from 'react-intl';
 import { mutate } from 'swr';
 
-const messages = defineMessages('components.RequestBlock', {
+const messages = {
   requestdate: 'Request Date',
   requestedby: 'Requested By',
   lastmodifiedby: 'Last Modified By',
   delete: 'Delete Request',
-});
+};
 
 interface RequestBlockProps {
   request: MediaRequest;
@@ -33,7 +32,6 @@ interface RequestBlockProps {
 
 const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
   const { user } = useUser();
-  const intl = useIntl();
   const [isUpdating, setIsUpdating] = useState(false);
 
   const deleteRequest = async () => {
@@ -55,13 +53,13 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
           <div className="mr-6 min-w-0 flex-1 flex-col items-center text-sm leading-5">
             <div className="white mb-1 flex flex-nowrap">
               <span className="flex w-40 items-center truncate md:w-auto">
-                <Tooltip content={intl.formatMessage(messages.requestedby)}>
+                <Tooltip content={messages.requestedby}>
                   <UserIcon className="mr-1.5 h-5 w-5 min-w-0 flex-shrink-0" />
                 </Tooltip>
                 <Link
                   href={
                     request.requestedBy.id === user?.id
-                      ? '/profile'
+                      ? '/profile/settings'
                       : `/users/${request.requestedBy.id}`
                   }
                   className="flex items-center font-semibold text-gray-100 transition duration-300 hover:text-white hover:underline"
@@ -83,15 +81,13 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
             {request.modifiedBy && (
               <div className="flex flex-nowrap">
                 <span className="flex w-40 items-center truncate md:w-auto">
-                  <Tooltip
-                    content={intl.formatMessage(messages.lastmodifiedby)}
-                  >
+                  <Tooltip content={messages.lastmodifiedby}>
                     <EyeIcon className="mr-1.5 h-5 w-5 flex-shrink-0" />
                   </Tooltip>
                   <Link
                     href={
                       request.modifiedBy.id === user?.id
-                        ? '/profile'
+                        ? '/profile/settings'
                         : `/users/${request.modifiedBy.id}`
                     }
                     className="flex items-center font-semibold text-gray-100 transition duration-300 hover:text-white hover:underline"
@@ -113,7 +109,7 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
             )}
           </div>
           <div className="ml-2 flex flex-shrink-0 flex-wrap">
-            <Tooltip content={intl.formatMessage(messages.delete)}>
+            <Tooltip content={messages.delete}>
               <Button
                 buttonType="danger"
                 onClick={() => deleteRequest()}
@@ -128,28 +124,22 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
           <div className="sm:flex">
             <div className="mr-6 flex items-center text-sm leading-5">
               {request.status === MediaRequestStatus.PROCESSING && (
-                <Badge badgeType="success">
-                  {intl.formatMessage(globalMessages.processing)}
-                </Badge>
+                <Badge badgeType="success">{globalMessages.processing}</Badge>
               )}
               {request.status === MediaRequestStatus.FAILED && (
-                <Badge badgeType="danger">
-                  {intl.formatMessage(globalMessages.failed)}
-                </Badge>
+                <Badge badgeType="danger">{globalMessages.failed}</Badge>
               )}
               {request.status === MediaRequestStatus.COMPLETED && (
-                <Badge badgeType="success">
-                  {intl.formatMessage(globalMessages.completed)}
-                </Badge>
+                <Badge badgeType="success">{globalMessages.completed}</Badge>
               )}
             </div>
           </div>
           <div className="mt-2 flex items-center text-sm leading-5 sm:mt-0">
-            <Tooltip content={intl.formatMessage(messages.requestdate)}>
+            <Tooltip content={messages.requestdate}>
               <CalendarIcon className="mr-1.5 h-5 w-5 flex-shrink-0" />
             </Tooltip>
             <Tooltip
-              content={intl.formatDate(request.createdAt, {
+              content={formatDate(request.createdAt, {
                 year: 'numeric',
                 month: 'long',
                 day: 'numeric',
@@ -159,7 +149,7 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
               })}
             >
               <span>
-                {intl.formatDate(request.createdAt, {
+                {formatDate(request.createdAt, {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',

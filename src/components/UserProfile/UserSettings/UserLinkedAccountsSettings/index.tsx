@@ -6,31 +6,27 @@ import PageTitle from '@app/components/Common/PageTitle';
 import useSettings from '@app/hooks/useSettings';
 import { Permission, UserType, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import PlexOAuth from '@app/utils/plex';
 import { TrashIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import { useRouter } from 'next/router';
 import { useMemo, useState } from 'react';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
-const messages = defineMessages(
-  'components.UserProfile.UserSettings.UserLinkedAccountsSettings',
-  {
-    linkedAccounts: 'Linked Accounts',
-    linkedAccountsHint:
-      'These external accounts are linked to your {applicationName} account.',
-    noLinkedAccounts:
-      'You do not have any external accounts linked to your account.',
-    noPermissionDescription:
-      "You do not have permission to modify this user's linked accounts.",
-    plexErrorUnauthorized: 'Unable to connect to Plex using your credentials',
-    plexErrorExists: 'This account is already linked to a Plex user',
-    errorUnknown: 'An unknown error occurred',
-    deleteFailed: 'Unable to delete linked account.',
-  }
-);
+const messages = {
+  linkedAccounts: 'Linked Accounts',
+  linkedAccountsHint:
+    'These external accounts are linked to your {applicationName} account.',
+  noLinkedAccounts:
+    'You do not have any external accounts linked to your account.',
+  noPermissionDescription:
+    "You do not have permission to modify this user's linked accounts.",
+  plexErrorUnauthorized: 'Unable to connect to Plex using your credentials',
+  plexErrorExists: 'This account is already linked to a Plex user',
+  errorUnknown: 'An unknown error occurred',
+  deleteFailed: 'Unable to delete linked account.',
+};
 
 const plexOAuth = new PlexOAuth();
 
@@ -44,7 +40,6 @@ type LinkedAccount = {
 };
 
 const UserLinkedAccountsSettings = () => {
-  const intl = useIntl();
   const settings = useSettings();
   const router = useRouter();
   const { user: currentUser } = useUser();
@@ -87,13 +82,13 @@ const UserLinkedAccountsSettings = () => {
     } catch (e) {
       switch (e?.response?.status) {
         case 401:
-          setError(intl.formatMessage(messages.plexErrorUnauthorized));
+          setError(messages.plexErrorUnauthorized);
           break;
         case 422:
-          setError(intl.formatMessage(messages.plexErrorExists));
+          setError(messages.plexErrorExists);
           break;
         default:
-          setError(intl.formatMessage(messages.errorUnknown));
+          setError(messages.errorUnknown);
       }
     }
   };
@@ -115,7 +110,7 @@ const UserLinkedAccountsSettings = () => {
         `/api/v1/user/${user?.id}/settings/linked-accounts/${account}`
       );
     } catch {
-      setError(intl.formatMessage(messages.deleteFailed));
+      setError(messages.deleteFailed);
     }
 
     await revalidateUser();
@@ -129,14 +124,9 @@ const UserLinkedAccountsSettings = () => {
     return (
       <>
         <div className="mb-6">
-          <h3 className="heading">
-            {intl.formatMessage(messages.linkedAccounts)}
-          </h3>
+          <h3 className="heading">{messages.linkedAccounts}</h3>
         </div>
-        <Alert
-          title={intl.formatMessage(messages.noPermissionDescription)}
-          type="error"
-        />
+        <Alert title={messages.noPermissionDescription} type="error" />
       </>
     );
   }
@@ -147,18 +137,16 @@ const UserLinkedAccountsSettings = () => {
     <>
       <PageTitle
         title={[
-          intl.formatMessage(messages.linkedAccounts),
-          intl.formatMessage(globalMessages.usersettings),
+          messages.linkedAccounts,
+          globalMessages.usersettings,
           user?.displayName,
         ]}
       />
       <div className="mb-6 flex items-end justify-between">
         <div>
-          <h3 className="heading">
-            {intl.formatMessage(messages.linkedAccounts)}
-          </h3>
+          <h3 className="heading">{messages.linkedAccounts}</h3>
           <h6 className="description">
-            {intl.formatMessage(messages.linkedAccountsHint, {
+            {formatMessage(messages.linkedAccountsHint, {
               applicationName,
             })}
           </h6>
@@ -202,10 +190,10 @@ const UserLinkedAccountsSettings = () => {
                   onClick={() => {
                     deleteRequest('plex');
                   }}
-                  confirmText={intl.formatMessage(globalMessages.areyousure)}
+                  confirmText={globalMessages.areyousure}
                 >
                   <TrashIcon />
-                  <span>{intl.formatMessage(globalMessages.delete)}</span>
+                  <span>{globalMessages.delete}</span>
                 </ConfirmButton>
               )}
             </li>
@@ -214,7 +202,7 @@ const UserLinkedAccountsSettings = () => {
       ) : (
         <div className="mt-4 text-center md:py-12">
           <h3 className="text-lg font-semibold text-gray-400">
-            {intl.formatMessage(messages.noLinkedAccounts)}
+            {messages.noLinkedAccounts}
           </h3>
         </div>
       )}

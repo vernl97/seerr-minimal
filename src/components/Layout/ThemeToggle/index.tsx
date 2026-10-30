@@ -1,11 +1,9 @@
-import defineMessages from '@app/utils/defineMessages';
 import { MoonIcon, SunIcon } from '@heroicons/react/24/outline';
 import { useEffect, useState } from 'react';
-import { useIntl } from 'react-intl';
 
-const messages = defineMessages('components.Layout.ThemeToggle', {
+const messages = {
   toggle: 'Toggle dark / light mode',
-});
+};
 
 export const THEME_STORAGE_KEY = 'theme';
 
@@ -19,7 +17,6 @@ const isDarkNow = () => {
 
 // Like the server starter: follows the system until clicked, then remembers
 const ThemeToggle = () => {
-  const intl = useIntl();
   const [dark, setDark] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -46,8 +43,8 @@ const ThemeToggle = () => {
     <button
       type="button"
       onClick={toggle}
-      title={intl.formatMessage(messages.toggle)}
-      aria-label={intl.formatMessage(messages.toggle)}
+      title={messages.toggle}
+      aria-label={messages.toggle}
       className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-gray-400 transition duration-150 hover:bg-gray-800 hover:text-gray-100"
     >
       {dark ? (

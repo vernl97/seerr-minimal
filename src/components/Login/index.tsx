@@ -3,23 +3,20 @@ import LocalLogin from '@app/components/Login/LocalLogin';
 import PlexLoginButton from '@app/components/Login/PlexLoginButton';
 import useSettings from '@app/hooks/useSettings';
 import { useUser } from '@app/hooks/useUser';
-import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import { XCircleIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import { useRouter } from 'next/dist/client/router';
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
-import { useIntl } from 'react-intl';
 
-const messages = defineMessages('components.Login', {
+const messages = {
   signin: 'Sign In',
   signinheader: 'Sign in to continue',
   orsigninwith: 'Or sign in with',
-});
+};
 
 const Login = () => {
-  const intl = useIntl();
   const router = useRouter();
   const settings = useSettings();
   const { user, revalidate } = useUser();
@@ -64,7 +61,7 @@ const Login = () => {
 
   return (
     <div className="relative flex min-h-screen flex-col bg-gray-900 py-14">
-      <PageTitle title={intl.formatMessage(messages.signin)} />
+      <PageTitle title={messages.signin} />
       <div className="relative z-40 mt-10 flex flex-col items-center px-4 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="relative h-48 w-full max-w-full">
           <Image src="/logo_stacked.svg" alt="Logo" fill />
@@ -106,13 +103,13 @@ const Login = () => {
                   <div className="flex items-center py-5">
                     <div className="flex-grow border-t border-gray-600" />
                     <span className="mx-2 flex-shrink text-sm text-gray-400">
-                      {intl.formatMessage(messages.orsigninwith)}
+                      {messages.orsigninwith}
                     </span>
                     <div className="flex-grow border-t border-gray-600" />
                   </div>
                 ) : (
                   <h2 className="mb-6 text-center text-lg font-bold text-neutral-200">
-                    {intl.formatMessage(messages.signinheader)}
+                    {messages.signinheader}
                   </h2>
                 ))}
 

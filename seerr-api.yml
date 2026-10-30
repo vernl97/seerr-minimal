@@ -1663,6 +1663,9 @@ paths:
               - failed
               - deleted
               - completed
+              - ready
+              - ontheway
+              - problem
         - in: query
           name: sort
           schema:

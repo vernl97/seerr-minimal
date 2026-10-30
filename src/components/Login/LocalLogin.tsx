@@ -1,16 +1,15 @@
 import Button from '@app/components/Common/Button';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import useSettings from '@app/hooks/useSettings';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import { ArrowLeftOnRectangleIcon } from '@heroicons/react/24/outline';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import { useState } from 'react';
-import { useIntl } from 'react-intl';
 import * as Yup from 'yup';
 
-const messages = defineMessages('components.Login', {
+const messages = {
   loginwithapp: 'Login with {appName}',
   email: 'Email Address',
   password: 'Password',
@@ -21,24 +20,19 @@ const messages = defineMessages('components.Login', {
   tipEmailHasTrailingWhitespace: 'The email ends with whitespace',
   signingin: 'Signing In…',
   signin: 'Sign In',
-});
+};
 
 interface LocalLoginProps {
   revalidate: () => void;
 }
 
 const LocalLogin = ({ revalidate }: LocalLoginProps) => {
-  const intl = useIntl();
   const settings = useSettings();
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const LoginSchema = Yup.object().shape({
-    email: Yup.string().required(
-      intl.formatMessage(messages.validationemailrequired)
-    ),
-    password: Yup.string().required(
-      intl.formatMessage(messages.validationpasswordrequired)
-    ),
+    email: Yup.string().required(messages.validationemailrequired),
+    password: Yup.string().required(messages.validationpasswordrequired),
   });
 
   return (
@@ -57,11 +51,9 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
           });
         } catch (e) {
           setLoginError(
-            intl.formatMessage(
-              axios.isAxiosError(e) && e.response?.status === 403
-                ? messages.credentialerror
-                : messages.loginerror
-            )
+            axios.isAxiosError(e) && e.response?.status === 403
+              ? messages.credentialerror
+              : messages.loginerror
           );
         } finally {
           revalidate();
@@ -74,7 +66,7 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
             <Form data-form-type="login">
               <div>
                 <h2 className="-mt-1 mb-6 text-center text-lg font-bold text-neutral-200">
-                  {intl.formatMessage(messages.loginwithapp, {
+                  {formatMessage(messages.loginwithapp, {
                     appName: settings.currentSettings.applicationTitle,
                   })}
                 </h2>
@@ -84,7 +76,7 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                     <Field
                       id="email"
                       name="email"
-                      placeholder={intl.formatMessage(messages.email)}
+                      placeholder={messages.email}
                       type="text"
                       inputMode="email"
                       data-testid="email"
@@ -95,9 +87,7 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                   {touched.email && values.email.match(/\s$/) && (
                     <div className="warning label-tip flex items-center">
                       <ExclamationTriangleIcon className="mr-1 h-4 w-4" />
-                      {intl.formatMessage(
-                        messages.tipEmailHasTrailingWhitespace
-                      )}
+                      {messages.tipEmailHasTrailingWhitespace}
                     </div>
                   )}
                   {errors.email &&
@@ -113,7 +103,7 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                       id="password"
                       name="password"
                       type="password"
-                      placeholder={intl.formatMessage(messages.password)}
+                      placeholder={messages.password}
                       autoComplete="current-password"
                       data-testid="password"
                       data-form-type="password"
@@ -146,9 +136,7 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
               >
                 <ArrowLeftOnRectangleIcon />
                 <span>
-                  {isSubmitting
-                    ? intl.formatMessage(messages.signingin)
-                    : intl.formatMessage(messages.signin)}
+                  {isSubmitting ? messages.signingin : messages.signin}
                 </span>
               </Button>
             </Form>

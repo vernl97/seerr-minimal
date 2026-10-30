@@ -1,6 +1,4 @@
-import defineMessages from '@app/utils/defineMessages';
-
-const globalMessages = defineMessages('i18n', {
+const globalMessages = {
   available: 'Available',
   deleted: 'Deleted',
   processing: 'Processing',
@@ -43,6 +41,6 @@ const globalMessages = defineMessages('i18n', {
   resultsperpage: 'Display {pageSize} results per page',
   noresults: 'No results.',
   open: 'Open',
-});
+};
 
 export default globalMessages;

@@ -7,37 +7,29 @@ import RequestButton from '@app/components/RequestButton';
 import StatusBadge from '@app/components/StatusBadge';
 import { Permission, useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
-import defineMessages from '@app/utils/defineMessages';
+import { formatDate, formatMessage } from '@app/utils/formatMessage';
 import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
 import { CogIcon, PlayIcon } from '@heroicons/react/24/outline';
 import { MediaStatus } from '@server/constants/media';
 import type { MovieDetails as MovieDetailsType } from '@server/models/Movie';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
-const messages = defineMessages('components.MovieDetails', {
+const messages = {
   overview: 'Overview',
   runtime: '{minutes} min',
   overviewunavailable: 'Overview unavailable.',
   managemovie: 'Manage',
   watchtrailer: 'Trailer',
   details: 'Details',
-  status: 'Status',
   releasedate: 'Release date',
-  runtimeLabel: 'Runtime',
-  originallanguage: 'Original language',
-  originaltitle: 'Original title',
-  budget: 'Budget',
-  revenue: 'Revenue',
   studios: 'Studios',
-  countries: 'Countries',
   directedby: 'Directed by',
   writtenby: 'Written by',
   starring: 'Starring',
   rating: 'TMDB rating',
-});
+};
 
 interface MovieDetailsProps {
   movie?: MovieDetailsType;
@@ -46,7 +38,6 @@ interface MovieDetailsProps {
 const MovieDetails = ({ movie }: MovieDetailsProps) => {
   const { hasPermission } = useUser();
   const router = useRouter();
-  const intl = useIntl();
   const [showManager, setShowManager] = useState(false);
 
   const {
@@ -103,19 +94,12 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     ?.filter((video) => video.type === 'Trailer' && video.url)
     .sort((a, b) => b.size - a.size)[0];
 
-  const currency = (value: number) =>
-    intl.formatNumber(value, {
-      style: 'currency',
-      currency: 'USD',
-      maximumFractionDigits: 0,
-    });
-
   const facts: [string, string][] = (
     [
       [
-        intl.formatMessage(messages.releasedate),
+        messages.releasedate,
         data.releaseDate
-          ? intl.formatDate(data.releaseDate, {
+          ? formatDate(data.releaseDate, {
               year: 'numeric',
               month: 'long',
               day: 'numeric',
@@ -124,44 +108,15 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
           : '',
       ],
       [
-        intl.formatMessage(messages.runtimeLabel),
-        data.runtime
-          ? intl.formatMessage(messages.runtime, { minutes: data.runtime })
-          : '',
-      ],
-      [intl.formatMessage(messages.status), data.status],
-      [
-        intl.formatMessage(messages.originaltitle),
-        data.originalTitle !== data.title ? data.originalTitle : '',
-      ],
-      [
-        intl.formatMessage(messages.originallanguage),
-        data.spokenLanguages.find(
-          (lang) => lang.iso_639_1 === data.originalLanguage
-        )?.name ?? data.originalLanguage.toUpperCase(),
-      ],
-      [
-        intl.formatMessage(messages.rating),
+        messages.rating,
         data.voteCount > 0 ? `${data.voteAverage.toFixed(1)} / 10` : '',
       ],
       [
-        intl.formatMessage(messages.budget),
-        data.budget > 0 ? currency(data.budget) : '',
-      ],
-      [
-        intl.formatMessage(messages.revenue),
-        data.revenue > 0 ? currency(data.revenue) : '',
-      ],
-      [
-        intl.formatMessage(messages.studios),
+        messages.studios,
         data.productionCompanies
           .slice(0, 3)
           .map((company) => company.name)
           .join(', '),
-      ],
-      [
-        intl.formatMessage(messages.countries),
-        data.productionCountries.map((country) => country.name).join(', '),
       ],
     ] as [string, string][]
   ).filter(([, value]) => !!value);
@@ -245,7 +200,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
           <p className="mt-3 text-gray-400">
             {[
               data.runtime &&
-                intl.formatMessage(messages.runtime, { minutes: data.runtime }),
+                formatMessage(messages.runtime, { minutes: data.runtime }),
               data.genres.map((genre) => genre.name).join(', '),
             ]
               .filter(Boolean)
@@ -256,6 +211,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
             <RequestButton
               media={data.mediaInfo}
               tmdbId={data.id}
+              title={data.title}
               onUpdate={() => revalidate()}
             />
             {trailer?.url && (
@@ -267,13 +223,13 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
                 buttonType="ghost"
               >
                 <PlayIcon className="mr-2 h-5 w-5" />
-                <span>{intl.formatMessage(messages.watchtrailer)}</span>
+                <span>{messages.watchtrailer}</span>
               </Button>
             )}
             {canManage && (
               <Button buttonType="ghost" onClick={() => setShowManager(true)}>
                 <CogIcon className="mr-2 h-5 w-5" />
-                <span>{intl.formatMessage(messages.managemovie)}</span>
+                <span>{messages.managemovie}</span>
               </Button>
             )}
           </div>
@@ -284,34 +240,28 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
             </p>
           )}
           <h2 className="mt-6 text-sm font-semibold uppercase tracking-wider text-gray-500">
-            {intl.formatMessage(messages.overview)}
+            {messages.overview}
           </h2>
           <p className="mt-2 max-w-prose text-lg leading-relaxed text-gray-300">
-            {data.overview || intl.formatMessage(messages.overviewunavailable)}
+            {data.overview || messages.overviewunavailable}
           </p>
 
           <dl className="mt-8 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
             {directors && (
               <div>
-                <dt className="text-sm text-gray-500">
-                  {intl.formatMessage(messages.directedby)}
-                </dt>
+                <dt className="text-sm text-gray-500">{messages.directedby}</dt>
                 <dd className="font-medium text-gray-200">{directors}</dd>
               </div>
             )}
             {writers && (
               <div>
-                <dt className="text-sm text-gray-500">
-                  {intl.formatMessage(messages.writtenby)}
-                </dt>
+                <dt className="text-sm text-gray-500">{messages.writtenby}</dt>
                 <dd className="font-medium text-gray-200">{writers}</dd>
               </div>
             )}
             {cast && (
               <div className="sm:col-span-2">
-                <dt className="text-sm text-gray-500">
-                  {intl.formatMessage(messages.starring)}
-                </dt>
+                <dt className="text-sm text-gray-500">{messages.starring}</dt>
                 <dd className="font-medium text-gray-200">{cast}</dd>
               </div>
             )}
@@ -321,7 +271,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         {facts.length > 0 && (
           <aside className="lg:col-span-3">
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-gray-500">
-              {intl.formatMessage(messages.details)}
+              {messages.details}
             </h2>
             <dl className="divide-y divide-gray-800 rounded-xl border border-gray-800 bg-gray-950/40">
               {facts.map(([label, value]) => (

@@ -6,44 +6,38 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, UserType, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
-import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ApiErrorCode } from '@server/constants/error';
 import type { UserSettingsGeneralResponse } from '@server/interfaces/api/userSettingsInterfaces';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import validator from 'validator';
 import * as Yup from 'yup';
 
-const messages = defineMessages(
-  'components.UserProfile.UserSettings.UserGeneralSettings',
-  {
-    general: 'General',
-    generalsettings: 'General Settings',
-    displayName: 'Display Name',
-    email: 'Email',
-    accounttype: 'Account Type',
-    plexuser: 'Plex User',
-    localuser: 'Local User',
-    role: 'Role',
-    owner: 'Owner',
-    admin: 'Admin',
-    user: 'User',
-    toastSettingsSuccess: 'Settings saved successfully!',
-    toastSettingsFailure: 'Something went wrong while saving settings.',
-    toastSettingsFailureEmail: 'This email is already taken!',
-    toastSettingsFailureEmailEmpty:
-      'Another user already has this username. You must set an email',
-    validationemailrequired: 'Email required',
-    validationemailformat: 'Valid email required',
-  }
-);
+const messages = {
+  general: 'General',
+  generalsettings: 'General Settings',
+  displayName: 'Display Name',
+  email: 'Email',
+  accounttype: 'Account Type',
+  plexuser: 'Plex User',
+  localuser: 'Local User',
+  role: 'Role',
+  owner: 'Owner',
+  admin: 'Admin',
+  user: 'User',
+  toastSettingsSuccess: 'Settings saved successfully!',
+  toastSettingsFailure: 'Something went wrong while saving settings.',
+  toastSettingsFailureEmail: 'This email is already taken!',
+  toastSettingsFailureEmailEmpty:
+    'Another user already has this username. You must set an email',
+  validationemailrequired: 'Email required',
+  validationemailformat: 'Valid email required',
+};
 
 const UserGeneralSettings = () => {
-  const intl = useIntl();
   const { addToast } = useToasts();
   const router = useRouter();
   const {
@@ -65,10 +59,10 @@ const UserGeneralSettings = () => {
     email: Yup.string()
       .test(
         'email',
-        intl.formatMessage(messages.validationemailformat),
+        messages.validationemailformat,
         (value) => !value || validator.isEmail(value, { require_tld: false })
       )
-      .required(intl.formatMessage(messages.validationemailrequired)),
+      .required(messages.validationemailrequired),
   });
 
   if (!data && !error) {
@@ -81,16 +75,9 @@ const UserGeneralSettings = () => {
 
   return (
     <>
-      <PageTitle
-        title={[
-          intl.formatMessage(messages.general),
-          intl.formatMessage(globalMessages.usersettings),
-        ]}
-      />
+      <PageTitle title={[messages.general, globalMessages.usersettings]} />
       <div className="mb-6">
-        <h3 className="heading">
-          {intl.formatMessage(messages.generalsettings)}
-        </h3>
+        <h3 className="heading">{messages.generalsettings}</h3>
       </div>
       <Formik
         initialValues={{
@@ -106,31 +93,25 @@ const UserGeneralSettings = () => {
               email: values.email || user?.plexUsername,
             });
 
-            addToast(intl.formatMessage(messages.toastSettingsSuccess), {
+            addToast(messages.toastSettingsSuccess, {
               autoDismiss: true,
               appearance: 'success',
             });
           } catch (e) {
             if (e?.response?.data?.message === ApiErrorCode.InvalidEmail) {
               if (values.email) {
-                addToast(
-                  intl.formatMessage(messages.toastSettingsFailureEmail),
-                  {
-                    autoDismiss: true,
-                    appearance: 'error',
-                  }
-                );
+                addToast(messages.toastSettingsFailureEmail, {
+                  autoDismiss: true,
+                  appearance: 'error',
+                });
               } else {
-                addToast(
-                  intl.formatMessage(messages.toastSettingsFailureEmailEmpty),
-                  {
-                    autoDismiss: true,
-                    appearance: 'error',
-                  }
-                );
+                addToast(messages.toastSettingsFailureEmailEmpty, {
+                  autoDismiss: true,
+                  appearance: 'error',
+                });
               }
             } else {
-              addToast(intl.formatMessage(messages.toastSettingsFailure), {
+              addToast(messages.toastSettingsFailure, {
                 autoDismiss: true,
                 appearance: 'error',
               });
@@ -145,40 +126,32 @@ const UserGeneralSettings = () => {
           return (
             <Form className="section">
               <div className="form-row">
-                <label className="text-label">
-                  {intl.formatMessage(messages.accounttype)}
-                </label>
+                <label className="text-label">{messages.accounttype}</label>
                 <div className="mb-1 text-sm font-medium leading-5 text-gray-400 sm:mt-2">
                   <div className="flex max-w-lg items-center">
                     {user?.userType === UserType.PLEX ? (
-                      <Badge badgeType="warning">
-                        {intl.formatMessage(messages.plexuser)}
-                      </Badge>
+                      <Badge badgeType="warning">{messages.plexuser}</Badge>
                     ) : user?.userType === UserType.LOCAL ? (
-                      <Badge badgeType="default">
-                        {intl.formatMessage(messages.localuser)}
-                      </Badge>
+                      <Badge badgeType="default">{messages.localuser}</Badge>
                     ) : null}
                   </div>
                 </div>
               </div>
               <div className="form-row">
-                <label className="text-label">
-                  {intl.formatMessage(messages.role)}
-                </label>
+                <label className="text-label">{messages.role}</label>
                 <div className="mb-1 text-sm font-medium leading-5 text-gray-400 sm:mt-2">
                   <div className="flex max-w-lg items-center">
                     {user?.id === 1
-                      ? intl.formatMessage(messages.owner)
+                      ? messages.owner
                       : hasPermission(Permission.ADMIN)
-                        ? intl.formatMessage(messages.admin)
-                        : intl.formatMessage(messages.user)}
+                        ? messages.admin
+                        : messages.user}
                   </div>
                 </div>
               </div>
               <div className="form-row">
                 <label htmlFor="displayName" className="text-label">
-                  {intl.formatMessage(messages.displayName)}
+                  {messages.displayName}
                 </label>
                 <div className="form-input-area">
                   <div className="form-input-field">
@@ -198,7 +171,7 @@ const UserGeneralSettings = () => {
               </div>
               <div className="form-row">
                 <label htmlFor="email" className="text-label">
-                  {intl.formatMessage(messages.email)}
+                  {messages.email}
                 </label>
                 <div className="form-input-area">
                   <div className="form-input-field">
@@ -226,8 +199,8 @@ const UserGeneralSettings = () => {
                       <ArrowDownOnSquareIcon />
                       <span>
                         {isSubmitting
-                          ? intl.formatMessage(globalMessages.saving)
-                          : intl.formatMessage(globalMessages.save)}
+                          ? globalMessages.saving
+                          : globalMessages.save}
                       </span>
                     </Button>
                   </span>

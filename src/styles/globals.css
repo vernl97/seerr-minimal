@@ -212,24 +212,8 @@
     grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
   }
 
-  .slider-header {
-    @apply relative mb-4 mt-6 flex;
-  }
-
   .service-error-banner {
     @apply mb-2 flex items-center gap-2 rounded-md border border-yellow-500 bg-yellow-500/20 px-3 py-2 text-sm text-yellow-200;
-  }
-
-  .slider-title {
-    @apply inline-flex items-center text-xl font-bold leading-7 text-gray-300 sm:truncate sm:text-2xl sm:leading-9;
-  }
-
-  a.slider-title {
-    @apply transition duration-300 hover:text-white;
-  }
-
-  a.slider-title svg {
-    @apply ml-2 h-6 w-6;
   }
 
   .media-page {

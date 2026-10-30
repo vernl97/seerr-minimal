@@ -1,6 +1,5 @@
 import CachedImage from '@app/components/Common/CachedImage';
-import { Permission, useUser } from '@app/hooks/useUser';
-import defineMessages from '@app/utils/defineMessages';
+import { useUser } from '@app/hooks/useUser';
 import {
   Menu,
   MenuButton,
@@ -8,23 +7,17 @@ import {
   MenuItems,
   Transition,
 } from '@headlessui/react';
-import {
-  ArrowRightOnRectangleIcon,
-  ClockIcon,
-} from '@heroicons/react/24/outline';
-import { CogIcon, UserIcon } from '@heroicons/react/24/solid';
+import { ArrowRightOnRectangleIcon } from '@heroicons/react/24/outline';
+import { CogIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import type { LinkProps } from 'next/link';
 import Link from 'next/link';
 import { Fragment, forwardRef } from 'react';
-import { useIntl } from 'react-intl';
 
-const messages = defineMessages('components.Layout.UserDropdown', {
-  myprofile: 'Profile',
-  settings: 'Settings',
-  requests: 'Requests',
+const messages = {
+  account: 'Account',
   signout: 'Sign Out',
-});
+};
 
 const ForwardedLink = forwardRef<
   HTMLAnchorElement,
@@ -40,8 +33,7 @@ const ForwardedLink = forwardRef<
 ForwardedLink.displayName = 'ForwardedLink';
 
 const UserDropdown = () => {
-  const intl = useIntl();
-  const { user, revalidate, hasPermission } = useUser();
+  const { user, revalidate } = useUser();
 
   const logout = async () => {
     const response = await axios.post('/api/v1/auth/logout');
@@ -106,45 +98,6 @@ const UserDropdown = () => {
               <MenuItem>
                 {({ active }) => (
                   <ForwardedLink
-                    href={`/profile`}
-                    className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
-                      active
-                        ? 'bg-gradient-to-br from-indigo-600 to-purple-600 text-white'
-                        : ''
-                    }`}
-                    data-testid="user-menu-profile"
-                  >
-                    <UserIcon className="mr-2 inline h-5 w-5" />
-                    <span>{intl.formatMessage(messages.myprofile)}</span>
-                  </ForwardedLink>
-                )}
-              </MenuItem>
-              <MenuItem>
-                {({ active }) => (
-                  <ForwardedLink
-                    href={
-                      hasPermission(
-                        [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-                        { type: 'or' }
-                      )
-                        ? `/users/${user?.id}/requests?filter=all`
-                        : '/requests'
-                    }
-                    className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
-                      active
-                        ? 'bg-gradient-to-br from-indigo-600 to-purple-600 text-white'
-                        : ''
-                    }`}
-                    data-testid="user-menu-settings"
-                  >
-                    <ClockIcon className="mr-2 inline h-5 w-5" />
-                    <span>{intl.formatMessage(messages.requests)}</span>
-                  </ForwardedLink>
-                )}
-              </MenuItem>
-              <MenuItem>
-                {({ active }) => (
-                  <ForwardedLink
                     href={`/profile/settings`}
                     className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
                       active
@@ -154,7 +107,7 @@ const UserDropdown = () => {
                     data-testid="user-menu-settings"
                   >
                     <CogIcon className="mr-2 inline h-5 w-5" />
-                    <span>{intl.formatMessage(messages.settings)}</span>
+                    <span>{messages.account}</span>
                   </ForwardedLink>
                 )}
               </MenuItem>
@@ -170,7 +123,7 @@ const UserDropdown = () => {
                     onClick={() => logout()}
                   >
                     <ArrowRightOnRectangleIcon className="mr-2 inline h-5 w-5" />
-                    <span>{intl.formatMessage(messages.signout)}</span>
+                    <span>{messages.signout}</span>
                   </a>
                 )}
               </MenuItem>

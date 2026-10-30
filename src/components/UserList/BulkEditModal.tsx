@@ -4,11 +4,9 @@ import useToasts from '@app/hooks/useToasts';
 import type { User } from '@app/hooks/useUser';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
 import { hasPermission } from '@server/lib/permissions';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { useIntl } from 'react-intl';
 
 interface BulkEditProps {
   selectedUserIds: number[];
@@ -18,11 +16,11 @@ interface BulkEditProps {
   onSaving?: (isSaving: boolean) => void;
 }
 
-const messages = defineMessages('components.UserList', {
+const messages = {
   userssaved: 'User permissions saved successfully!',
   userfail: 'Something went wrong while saving user permissions.',
   edituser: 'Edit User Permissions',
-});
+};
 
 const BulkEditModal = ({
   selectedUserIds,
@@ -32,7 +30,6 @@ const BulkEditModal = ({
   onSaving,
 }: BulkEditProps) => {
   const { user: currentUser } = useUser();
-  const intl = useIntl();
   const { addToast } = useToasts();
   const [currentPermission, setCurrentPermission] = useState(0);
   const [isSaving, setIsSaving] = useState(false);
@@ -53,12 +50,12 @@ const BulkEditModal = ({
       if (onComplete) {
         onComplete(updated);
       }
-      addToast(intl.formatMessage(messages.userssaved), {
+      addToast(messages.userssaved, {
         appearance: 'success',
         autoDismiss: true,
       });
     } catch {
-      addToast(intl.formatMessage(messages.userfail), {
+      addToast(messages.userfail, {
         appearance: 'error',
         autoDismiss: true,
       });
@@ -89,12 +86,12 @@ const BulkEditModal = ({
 
   return (
     <Modal
-      title={intl.formatMessage(messages.edituser)}
+      title={messages.edituser}
       onOk={() => {
         updateUsers();
       }}
       okDisabled={isSaving}
-      okText={intl.formatMessage(globalMessages.save)}
+      okText={globalMessages.save}
       onCancel={onCancel}
     >
       <div className="mb-6">

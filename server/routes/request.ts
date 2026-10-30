@@ -20,6 +20,7 @@ import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import requestLock, { requestKey } from '@server/utils/requestLock';
 import { Router } from 'express';
+import { Brackets } from 'typeorm';
 
 const requestRoutes = Router();
 
@@ -46,6 +47,13 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         case 'failed':
           statusFilter = [MediaRequestStatus.FAILED];
           break;
+        case 'ontheway':
+        case 'ready':
+          statusFilter = [
+            MediaRequestStatus.PROCESSING,
+            MediaRequestStatus.COMPLETED,
+          ];
+          break;
         case 'completed':
         case 'available':
         case 'deleted':
@@ -63,10 +71,12 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
 
       switch (req.query.filter) {
         case 'available':
+        case 'ready':
           mediaStatusFilter = [MediaStatus.AVAILABLE];
           break;
         case 'processing':
         case 'unavailable':
+        case 'ontheway':
           mediaStatusFilter = [MediaStatus.UNKNOWN, MediaStatus.PROCESSING];
           break;
         case 'deleted':
@@ -108,12 +118,30 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         .leftJoinAndSelect('request.media', 'media')
         .leftJoinAndSelect('request.modifiedBy', 'modifiedBy')
         .leftJoinAndSelect('request.requestedBy', 'requestedBy')
-        .where('request.status IN (:...requestStatus)', {
-          requestStatus: statusFilter,
-        })
-        .andWhere('media.status IN (:...mediaStatus)', {
-          mediaStatus: mediaStatusFilter,
-        });
+        .where(
+          // 'ready', 'ontheway' and 'problem' match the three states the UI
+          // shows (src/utils/requestState.ts); 'problem' is the only one that
+          // needs an OR
+          req.query.filter === 'problem'
+            ? new Brackets((qb) =>
+                qb
+                  .where('request.status = :failed', {
+                    failed: MediaRequestStatus.FAILED,
+                  })
+                  .orWhere('media.status = :deleted', {
+                    deleted: MediaStatus.DELETED,
+                  })
+              )
+            : new Brackets((qb) =>
+                qb
+                  .where('request.status IN (:...requestStatus)', {
+                    requestStatus: statusFilter,
+                  })
+                  .andWhere('media.status IN (:...mediaStatus)', {
+                    mediaStatus: mediaStatusFilter,
+                  })
+              )
+        );
 
       if (
         !req.user?.hasPermission(

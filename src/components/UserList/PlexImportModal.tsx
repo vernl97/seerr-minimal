@@ -3,11 +3,10 @@ import Modal from '@app/components/Common/Modal';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import axios from 'axios';
 import Image from 'next/image';
 import { useState } from 'react';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
 interface PlexImportProps {
@@ -20,7 +19,7 @@ interface PlexImportResponse {
   refreshedUsers: number;
 }
 
-const messages = defineMessages('components.UserList', {
+const messages = {
   importfromplex: 'Import Plex Users',
   importfromplexerror: 'Something went wrong while importing Plex users.',
   importfromplexnochanges:
@@ -30,17 +29,16 @@ const messages = defineMessages('components.UserList', {
   syncnotice:
     'You can still click Sync to refresh existing Plex users, such as updated email or username details.',
   importedfromplex:
-    '<strong>{userCount}</strong> Plex {userCount, plural, one {user} other {users}} imported successfully!',
+    '<strong>{userCount}</strong> Plex {users} imported successfully!',
   importedPlexUsersNoPassword:
     'Imported users do not have a {applicationTitle} password set. If you disable Plex sign-in, they will need to set a password from their profile or via a password reset link.',
   user: 'User',
   nouserstoimport: 'There are no Plex users to import.',
   newplexsigninenabled:
     'The <strong>Enable New Plex Sign-In</strong> setting is currently enabled. Plex users with library access do not need to be imported in order to sign in.',
-});
+};
 
 const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
-  const intl = useIntl();
   const settings = useSettings();
   const { addToast } = useToasts();
   const [isImporting, setImporting] = useState(false);
@@ -70,20 +68,21 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
 
       if (isSyncOnly) {
         if (refreshedUsers > 0) {
-          addToast(intl.formatMessage(messages.importfromplexsynced), {
+          addToast(messages.importfromplexsynced, {
             autoDismiss: true,
             appearance: 'success',
           });
         } else {
-          addToast(intl.formatMessage(messages.importfromplexnochanges), {
+          addToast(messages.importfromplexnochanges, {
             autoDismiss: true,
             appearance: 'info',
           });
         }
       } else if (createdUsers.length > 0) {
         addToast(
-          intl.formatMessage(messages.importedfromplex, {
+          formatMessage(messages.importedfromplex, {
             userCount: createdUsers.length,
+            users: createdUsers.length === 1 ? 'user' : 'users',
             strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
           }),
           {
@@ -93,7 +92,7 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
         );
 
         addToast(
-          intl.formatMessage(messages.importedPlexUsersNoPassword, {
+          formatMessage(messages.importedPlexUsersNoPassword, {
             applicationTitle: settings.currentSettings.applicationTitle,
           }),
           {
@@ -102,12 +101,12 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
           }
         );
       } else if (refreshedUsers > 0) {
-        addToast(intl.formatMessage(messages.importfromplexsynced), {
+        addToast(messages.importfromplexsynced, {
           autoDismiss: true,
           appearance: 'success',
         });
       } else {
-        addToast(intl.formatMessage(messages.importfromplexnochanges), {
+        addToast(messages.importfromplexnochanges, {
           autoDismiss: true,
           appearance: 'info',
         });
@@ -117,7 +116,7 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
         onComplete();
       }
     } catch {
-      addToast(intl.formatMessage(messages.importfromplexerror), {
+      addToast(messages.importfromplexerror, {
         autoDismiss: true,
         appearance: 'error',
       });
@@ -152,14 +151,14 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
   return (
     <Modal
       loading={!data && !error}
-      title={intl.formatMessage(messages.importfromplex)}
+      title={messages.importfromplex}
       onOk={() => {
         importUsers();
       }}
       okDisabled={
         isImporting || !data || (data.length > 0 && !selectedUsers.length)
       }
-      okText={intl.formatMessage(
+      okText={
         isImporting
           ? isSyncOnly
             ? globalMessages.syncing
@@ -167,14 +166,14 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
           : isSyncOnly
             ? globalMessages.sync
             : globalMessages.import
-      )}
+      }
       onCancel={onCancel}
     >
       {data?.length ? (
         <>
           {settings.currentSettings.newPlexLogin && (
             <Alert
-              title={intl.formatMessage(messages.newplexsigninenabled, {
+              title={formatMessage(messages.newplexsigninenabled, {
                 strong: (msg: React.ReactNode) => (
                   <strong className="font-semibold text-white">{msg}</strong>
                 ),
@@ -217,7 +216,7 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
                           </span>
                         </th>
                         <th className="bg-gray-500 px-1 py-3 text-left text-xs font-medium uppercase leading-4 tracking-wider text-gray-200 md:px-6">
-                          {intl.formatMessage(messages.user)}
+                          {messages.user}
                         </th>
                       </tr>
                     </thead>
@@ -288,8 +287,8 @@ const PlexImportModal = ({ onCancel, onComplete }: PlexImportProps) => {
           </div>
         </>
       ) : (
-        <Alert title={intl.formatMessage(messages.nouserstoimport)} type="info">
-          {intl.formatMessage(messages.syncnotice)}
+        <Alert title={messages.nouserstoimport} type="info">
+          {messages.syncnotice}
         </Alert>
       )}
     </Modal>

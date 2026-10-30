@@ -6,17 +6,15 @@ import SettingsServices from '@app/components/Settings/SettingsServices';
 import SetupSteps from '@app/components/Setup/SetupSteps';
 import useSettings from '@app/hooks/useSettings';
 import { useUser } from '@app/hooks/useUser';
-import defineMessages from '@app/utils/defineMessages';
 import type { PlexSettings } from '@server/lib/settings';
 import axios from 'axios';
 import Image from 'next/image';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 import SetupLogin from './SetupLogin';
 
-const messages = defineMessages('components.Setup', {
+const messages = {
   setup: 'Setup',
   finish: 'Finish Setup',
   finishing: 'Finishing…',
@@ -24,10 +22,9 @@ const messages = defineMessages('components.Setup', {
   signin: 'Sign In',
   configureplex: 'Configure Plex',
   configureservices: 'Configure Radarr',
-});
+};
 
 const Setup = () => {
-  const intl = useIntl();
   const [isUpdating, setIsUpdating] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const { user } = useUser();
@@ -69,7 +66,7 @@ const Setup = () => {
 
   return (
     <div className="relative flex min-h-screen flex-col justify-center bg-gray-900 py-12">
-      <PageTitle title={intl.formatMessage(messages.setup)} />
+      <PageTitle title={messages.setup} />
       <div className="relative z-40 px-4 sm:mx-auto sm:w-full sm:max-w-4xl">
         <div className="relative mb-10 h-48 max-w-full sm:mx-auto sm:h-64 sm:max-w-md">
           <Image src="/logo_stacked.svg" alt="Logo" fill />
@@ -82,19 +79,19 @@ const Setup = () => {
           >
             <SetupSteps
               stepNumber={1}
-              description={intl.formatMessage(messages.signin)}
+              description={messages.signin}
               active={currentStep === 1}
               completed={currentStep > 1}
             />
             <SetupSteps
               stepNumber={2}
-              description={intl.formatMessage(messages.configureplex)}
+              description={messages.configureplex}
               active={currentStep === 2}
               completed={currentStep > 2}
             />
             <SetupSteps
               stepNumber={3}
-              description={intl.formatMessage(messages.configureservices)}
+              description={messages.configureservices}
               active={currentStep === 3}
               isLastStep
             />
@@ -115,7 +112,7 @@ const Setup = () => {
                       disabled={!plexSettingsComplete}
                       onClick={() => setCurrentStep(3)}
                     >
-                      {intl.formatMessage(messages.continue)}
+                      {messages.continue}
                     </Button>
                   </span>
                 </div>
@@ -133,9 +130,7 @@ const Setup = () => {
                       onClick={() => finishSetup()}
                       disabled={isUpdating}
                     >
-                      {isUpdating
-                        ? intl.formatMessage(messages.finishing)
-                        : intl.formatMessage(messages.finish)}
+                      {isUpdating ? messages.finishing : messages.finish}
                     </Button>
                   </span>
                 </div>

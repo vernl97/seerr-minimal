@@ -17,7 +17,7 @@ import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import type { User } from '@app/hooks/useUser';
 import { Permission, UserType, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatDate, formatMessage } from '@app/utils/formatMessage';
 import { Transition } from '@headlessui/react';
 import {
   BarsArrowDownIcon,
@@ -38,12 +38,11 @@ import { Field, Form, Formik } from 'formik';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import validator from 'validator';
 import * as Yup from 'yup';
 
-const messages = defineMessages('components.UserList', {
+const messages = {
   users: 'Users',
   userlist: 'User List',
   importfrommediaserver: 'Import {mediaServerName} Users',
@@ -89,7 +88,7 @@ const messages = defineMessages('components.UserList', {
   searchUsers: 'Search…',
   localLoginDisabled:
     'The <strong>Enable Local Sign-In</strong> setting is currently disabled.',
-});
+};
 
 type Sort =
   | 'created'
@@ -101,7 +100,6 @@ type Sort =
 type SortDirection = 'asc' | 'desc';
 
 const UserList = () => {
-  const intl = useIntl();
   const router = useRouter();
   const settings = useSettings();
   const { addToast } = useToasts();
@@ -204,31 +202,27 @@ const UserList = () => {
     onSortChange: (sortKey: Sort) => void;
     children: React.ReactNode;
   }) => {
-    const intl = useIntl();
-
     const getTooltip = () => {
       if (currentSort === sortKey) {
-        return intl.formatMessage(messages.toggleSortDirection, {
+        return formatMessage(messages.toggleSortDirection, {
           direction:
-            sortDirection === 'asc'
-              ? intl.formatMessage(messages.descending)
-              : intl.formatMessage(messages.ascending),
+            sortDirection === 'asc' ? messages.descending : messages.ascending,
         });
       }
 
       switch (sortKey) {
         case 'displayname':
-          return intl.formatMessage(messages.sortByUser);
+          return messages.sortByUser;
         case 'requests':
-          return intl.formatMessage(messages.sortByRequests);
+          return messages.sortByRequests;
         case 'usertype':
-          return intl.formatMessage(messages.sortByType);
+          return messages.sortByType;
         case 'role':
-          return intl.formatMessage(messages.sortByRole);
+          return messages.sortByRole;
         case 'created':
-          return intl.formatMessage(messages.sortByJoined);
+          return messages.sortByJoined;
         default:
-          return intl.formatMessage(messages.sortBy, { field: sortKey });
+          return formatMessage(messages.sortBy, { field: sortKey });
       }
     };
 
@@ -310,13 +304,13 @@ const UserList = () => {
     try {
       await axios.delete(`/api/v1/user/${deleteModal.user?.id}`);
 
-      addToast(intl.formatMessage(messages.userdeleted), {
+      addToast(messages.userdeleted, {
         autoDismiss: true,
         appearance: 'success',
       });
       setDeleteModal({ isOpen: false, user: deleteModal.user });
     } catch {
-      addToast(intl.formatMessage(messages.userdeleteerror), {
+      addToast(messages.userdeleteerror, {
         autoDismiss: true,
         appearance: 'error',
       });
@@ -331,19 +325,17 @@ const UserList = () => {
   }
 
   const CreateUserSchema = Yup.object().shape({
-    username: Yup.string().required(
-      intl.formatMessage(messages.validationUsername)
-    ),
+    username: Yup.string().required(messages.validationUsername),
     email: Yup.string()
       .required()
       .test(
         'email',
-        intl.formatMessage(messages.validationEmail),
+        messages.validationEmail,
         (value) => !value || validator.isEmail(value, { require_tld: false })
       ),
     password: Yup.string()
       .required()
-      .min(8, intl.formatMessage(messages.validationpasswordminchars)),
+      .min(8, messages.validationpasswordminchars),
   });
 
   if (!data) {
@@ -355,7 +347,7 @@ const UserList = () => {
 
   return (
     <>
-      <PageTitle title={intl.formatMessage(messages.users)} />
+      <PageTitle title={messages.users} />
       <Transition
         as="div"
         enter="transition-opacity duration-300"
@@ -368,20 +360,16 @@ const UserList = () => {
       >
         <Modal
           onOk={() => deleteUser()}
-          okText={
-            isDeleting
-              ? intl.formatMessage(globalMessages.deleting)
-              : intl.formatMessage(globalMessages.delete)
-          }
+          okText={isDeleting ? globalMessages.deleting : globalMessages.delete}
           okDisabled={isDeleting}
           okButtonType="danger"
           onCancel={() =>
             setDeleteModal({ isOpen: false, user: deleteModal.user })
           }
-          title={intl.formatMessage(messages.deleteuser)}
+          title={messages.deleteuser}
           subTitle={deleteModal.user?.username}
         >
-          {intl.formatMessage(messages.deleteconfirm)}
+          {messages.deleteconfirm}
         </Modal>
       </Transition>
 
@@ -409,18 +397,16 @@ const UserList = () => {
                 email: values.email,
                 password: values.password,
               });
-              addToast(intl.formatMessage(messages.usercreatedsuccess), {
+              addToast(messages.usercreatedsuccess, {
                 appearance: 'success',
                 autoDismiss: true,
               });
               setCreateModal({ isOpen: false });
             } catch (e) {
               addToast(
-                intl.formatMessage(
-                  e?.response?.data?.errors?.includes('USER_EXISTS')
-                    ? messages.usercreatedfailedexisting
-                    : messages.usercreatedfailed
-                ),
+                e?.response?.data?.errors?.includes('USER_EXISTS')
+                  ? messages.usercreatedfailedexisting
+                  : messages.usercreatedfailed,
                 {
                   appearance: 'error',
                   autoDismiss: true,
@@ -434,20 +420,16 @@ const UserList = () => {
           {({ errors, touched, isSubmitting, isValid, handleSubmit }) => {
             return (
               <Modal
-                title={intl.formatMessage(messages.createlocaluser)}
+                title={messages.createlocaluser}
                 onOk={() => handleSubmit()}
-                okText={
-                  isSubmitting
-                    ? intl.formatMessage(messages.creating)
-                    : intl.formatMessage(messages.create)
-                }
+                okText={isSubmitting ? messages.creating : messages.create}
                 okDisabled={isSubmitting || !isValid}
                 okButtonType="primary"
                 onCancel={() => setCreateModal({ isOpen: false })}
               >
                 {!settings.currentSettings.localLogin && (
                   <Alert
-                    title={intl.formatMessage(messages.localLoginDisabled, {
+                    title={formatMessage(messages.localLoginDisabled, {
                       strong: (msg: React.ReactNode) => (
                         <strong className="font-semibold text-white">
                           {msg}
@@ -460,7 +442,7 @@ const UserList = () => {
                 <Form className="section">
                   <div className="form-row">
                     <label htmlFor="username" className="text-label">
-                      {intl.formatMessage(messages.username)}
+                      {messages.username}
                       <span className="label-required">*</span>
                     </label>
                     <div className="form-input-area">
@@ -476,7 +458,7 @@ const UserList = () => {
                   </div>
                   <div className="form-row">
                     <label htmlFor="email" className="text-label">
-                      {intl.formatMessage(messages.email)}
+                      {messages.email}
                       <span className="label-required">*</span>
                     </label>
                     <div className="form-input-area">
@@ -502,7 +484,7 @@ const UserList = () => {
                   </div>
                   <div className="form-row">
                     <label htmlFor="password" className="text-label">
-                      {intl.formatMessage(messages.password)}
+                      {messages.password}
                       <span className="label-required">*</span>
                     </label>
                     <div className="form-input-area">
@@ -570,7 +552,7 @@ const UserList = () => {
       </Transition>
 
       <div className="flex flex-col justify-between lg:flex-row lg:items-end">
-        <Header>{intl.formatMessage(messages.userlist)}</Header>
+        <Header>{messages.userlist}</Header>
         <div className="mt-2 flex flex-grow flex-col lg:flex-grow-0 lg:flex-row">
           <div className="mb-2 flex flex-grow flex-col justify-between sm:flex-row lg:mb-0 lg:flex-grow-0">
             <Button
@@ -579,7 +561,7 @@ const UserList = () => {
               onClick={() => setCreateModal({ isOpen: true })}
             >
               <UserPlusIcon />
-              <span>{intl.formatMessage(messages.createlocaluser)}</span>
+              <span>{messages.createlocaluser}</span>
             </Button>
             <Button
               className="flex-grow lg:mr-2"
@@ -588,7 +570,7 @@ const UserList = () => {
             >
               <InboxArrowDownIcon />
               <span>
-                {intl.formatMessage(messages.importfrommediaserver, {
+                {formatMessage(messages.importfrommediaserver, {
                   mediaServerName: 'Plex',
                 })}
               </span>
@@ -603,7 +585,7 @@ const UserList = () => {
                 ref={searchInputRef}
                 type="text"
                 className="rounded-r-only min-w-48"
-                placeholder={intl.formatMessage(messages.searchUsers)}
+                placeholder={messages.searchUsers}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onFocus={() => {
@@ -612,7 +594,7 @@ const UserList = () => {
                 onBlur={() => {
                   isSearchFocusedRef.current = false;
                 }}
-                aria-label={intl.formatMessage(messages.searchUsers)}
+                aria-label={messages.searchUsers}
               />
             </div>
             <div className="flex flex-grow lg:flex-grow-0">
@@ -623,13 +605,11 @@ const UserList = () => {
                   setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc');
                   updateQueryParams('page', '1');
                 }}
-                aria-label={intl.formatMessage(
-                  messages.toggleSortDirectionAria
-                )}
+                aria-label={messages.toggleSortDirectionAria}
                 title={
                   sortDirection === 'asc'
-                    ? intl.formatMessage(messages.descending)
-                    : intl.formatMessage(messages.ascending)
+                    ? messages.descending
+                    : messages.ascending
                 }
               >
                 {sortDirection === 'asc' ? (
@@ -645,21 +625,11 @@ const UserList = () => {
                 value={currentSort}
                 className="rounded-r-only"
               >
-                <option value="displayname">
-                  {intl.formatMessage(messages.username)}
-                </option>
-                <option value="requests">
-                  {intl.formatMessage(messages.totalrequests)}
-                </option>
-                <option value="usertype">
-                  {intl.formatMessage(messages.accounttype)}
-                </option>
-                <option value="role">
-                  {intl.formatMessage(messages.role)}
-                </option>
-                <option value="created">
-                  {intl.formatMessage(messages.created)}
-                </option>
+                <option value="displayname">{messages.username}</option>
+                <option value="requests">{messages.totalrequests}</option>
+                <option value="usertype">{messages.accounttype}</option>
+                <option value="role">{messages.role}</option>
+                <option value="created">{messages.created}</option>
               </select>
             </div>
           </div>
@@ -687,7 +657,7 @@ const UserList = () => {
               sortDirection={sortDirection}
               onSortChange={handleSortChange}
             >
-              {intl.formatMessage(messages.user)}
+              {messages.user}
             </SortableColumnHeader>
             <SortableColumnHeader
               sortKey="requests"
@@ -695,7 +665,7 @@ const UserList = () => {
               sortDirection={sortDirection}
               onSortChange={handleSortChange}
             >
-              {intl.formatMessage(messages.totalrequests)}
+              {messages.totalrequests}
             </SortableColumnHeader>
             <SortableColumnHeader
               sortKey="usertype"
@@ -703,7 +673,7 @@ const UserList = () => {
               sortDirection={sortDirection}
               onSortChange={handleSortChange}
             >
-              {intl.formatMessage(messages.accounttype)}
+              {messages.accounttype}
             </SortableColumnHeader>
             <SortableColumnHeader
               sortKey="role"
@@ -711,7 +681,7 @@ const UserList = () => {
               sortDirection={sortDirection}
               onSortChange={handleSortChange}
             >
-              {intl.formatMessage(messages.role)}
+              {messages.role}
             </SortableColumnHeader>
             <SortableColumnHeader
               sortKey="created"
@@ -719,7 +689,7 @@ const UserList = () => {
               sortDirection={sortDirection}
               onSortChange={handleSortChange}
             >
-              {intl.formatMessage(messages.created)}
+              {messages.created}
             </SortableColumnHeader>
             <Table.TH className="w-1/12 min-w-[12rem] whitespace-nowrap text-right">
               {(data.results ?? []).length > 1 && (
@@ -731,7 +701,7 @@ const UserList = () => {
                     disabled={selectedUsers.length === 0}
                   >
                     <PencilIcon />
-                    <span>{intl.formatMessage(messages.bulkedit)}</span>
+                    <span>{messages.bulkedit}</span>
                   </Button>
                 </div>
               )}
@@ -804,24 +774,20 @@ const UserList = () => {
               </Table.TD>
               <Table.TD>
                 {user.userType === UserType.PLEX ? (
-                  <Badge badgeType="warning">
-                    {intl.formatMessage(messages.plexuser)}
-                  </Badge>
+                  <Badge badgeType="warning">{messages.plexuser}</Badge>
                 ) : user.userType === UserType.LOCAL ? (
-                  <Badge badgeType="default">
-                    {intl.formatMessage(messages.localuser)}
-                  </Badge>
+                  <Badge badgeType="default">{messages.localuser}</Badge>
                 ) : null}
               </Table.TD>
               <Table.TD>
                 {user.id === 1
-                  ? intl.formatMessage(messages.owner)
+                  ? messages.owner
                   : hasPermission(Permission.ADMIN, user.permissions)
-                    ? intl.formatMessage(messages.admin)
-                    : intl.formatMessage(messages.user)}
+                    ? messages.admin
+                    : messages.user}
               </Table.TD>
               <Table.TD>
-                {intl.formatDate(user.createdAt, {
+                {formatDate(user.createdAt, {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
@@ -839,7 +805,7 @@ const UserList = () => {
                       )
                     }
                   >
-                    {intl.formatMessage(globalMessages.edit)}
+                    {globalMessages.edit}
                   </Button>
                   <Button
                     buttonType="danger"
@@ -850,7 +816,7 @@ const UserList = () => {
                     }
                     onClick={() => setDeleteModal({ isOpen: true, user })}
                   >
-                    {intl.formatMessage(globalMessages.delete)}
+                    {globalMessages.delete}
                   </Button>
                 </div>
               </Table.TD>
@@ -865,7 +831,7 @@ const UserList = () => {
                 <div className="hidden lg:flex lg:flex-1">
                   <p className="text-sm">
                     {data.results.length > 0 &&
-                      intl.formatMessage(globalMessages.showingresults, {
+                      formatMessage(globalMessages.showingresults, {
                         from: pageIndex * currentPageSize + 1,
                         to:
                           data.results.length < currentPageSize
@@ -880,7 +846,7 @@ const UserList = () => {
                 </div>
                 <div className="flex justify-center sm:flex-1 sm:justify-start lg:justify-center">
                   <span className="-mt-3 items-center text-sm sm:-ml-4 sm:mt-0 lg:ml-0">
-                    {intl.formatMessage(globalMessages.resultsperpage, {
+                    {formatMessage(globalMessages.resultsperpage, {
                       pageSize: (
                         <select
                           id="pageSize"
@@ -912,7 +878,7 @@ const UserList = () => {
                     }
                   >
                     <ChevronLeftIcon />
-                    <span>{intl.formatMessage(globalMessages.previous)}</span>
+                    <span>{globalMessages.previous}</span>
                   </Button>
                   <Button
                     disabled={!hasNextPage}
@@ -920,7 +886,7 @@ const UserList = () => {
                       updateQueryParams('page', (page + 1).toString())
                     }
                   >
-                    <span>{intl.formatMessage(globalMessages.next)}</span>
+                    <span>{globalMessages.next}</span>
                     <ChevronRightIcon />
                   </Button>
                 </div>

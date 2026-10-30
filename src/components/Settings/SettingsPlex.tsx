@@ -5,20 +5,18 @@ import PageTitle from '@app/components/Common/PageTitle';
 import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
 import type { PlexDevice } from '@server/interfaces/api/plexInterfaces';
 import type { PlexSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
-import { orderBy } from 'lodash';
 import { useMemo, useState } from 'react';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import * as Yup from 'yup';
 
-const messages = defineMessages('components.Settings', {
+const messages = {
   plex: 'Plex',
   plexsettings: 'Plex Settings',
   plexsettingsDescription:
@@ -47,7 +45,7 @@ const messages = defineMessages('components.Settings', {
   webAppUrlTip:
     'Optionally direct users to the web app on your server instead of https://app.plex.tv/desktop',
   validationUrl: 'You must provide a valid URL',
-});
+};
 
 interface PresetServerDisplay {
   name: string;
@@ -73,19 +71,14 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
     error,
     mutate: revalidate,
   } = useSWR<PlexSettings>('/api/v1/settings/plex');
-  const intl = useIntl();
   const { addToast, removeToast } = useToasts();
 
   const PlexSettingsSchema = Yup.object().shape({
     hostname: Yup.string()
       .nullable()
-      .required(intl.formatMessage(messages.validationHostnameRequired)),
-    port: Yup.number()
-      .nullable()
-      .required(intl.formatMessage(messages.validationPortRequired)),
-    webAppUrl: Yup.string()
-      .nullable()
-      .url(intl.formatMessage(messages.validationUrl)),
+      .required(messages.validationHostnameRequired),
+    port: Yup.number().nullable().required(messages.validationPortRequired),
+    webAppUrl: Yup.string().nullable().url(messages.validationUrl),
   });
 
   const availablePresets = useMemo(() => {
@@ -105,7 +98,11 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
       );
     });
 
-    return orderBy(finalPresets, ['status', 'ssl'], ['desc', 'desc']);
+    // Reachable servers first, then HTTPS ones
+    return finalPresets.sort(
+      (a, b) =>
+        Number(b.status) - Number(a.status) || Number(b.ssl) - Number(a.ssl)
+    );
   }, [availableServers]);
 
   const refreshPresetServers = async () => {
@@ -113,7 +110,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
     let toastId: string | undefined;
     try {
       addToast(
-        intl.formatMessage(messages.toastPlexRefresh),
+        messages.toastPlexRefresh,
         {
           autoDismiss: false,
           appearance: 'info',
@@ -131,7 +128,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
       if (toastId) {
         removeToast(toastId);
       }
-      addToast(intl.formatMessage(messages.toastPlexRefreshSuccess), {
+      addToast(messages.toastPlexRefreshSuccess, {
         autoDismiss: true,
         appearance: 'success',
       });
@@ -139,7 +136,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
       if (toastId) {
         removeToast(toastId);
       }
-      addToast(intl.formatMessage(messages.toastPlexRefreshFailure), {
+      addToast(messages.toastPlexRefreshFailure, {
         autoDismiss: true,
         appearance: 'error',
       });
@@ -153,21 +150,14 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
   }
   return (
     <>
-      <PageTitle
-        title={[
-          intl.formatMessage(messages.plex),
-          intl.formatMessage(globalMessages.settings),
-        ]}
-      />
+      <PageTitle title={[messages.plex, globalMessages.settings]} />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.plexsettings)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.plexsettingsDescription)}
-        </p>
+        <h3 className="heading">{messages.plexsettings}</h3>
+        <p className="description">{messages.plexsettingsDescription}</p>
         {isSetupSettings && (
           <div className="section">
             <Alert
-              title={intl.formatMessage(messages.settingUpPlexDescription, {
+              title={formatMessage(messages.settingUpPlexDescription, {
                 RegisterPlexTVLink: (msg: React.ReactNode) => (
                   <a
                     href="https://plex.tv"
@@ -198,7 +188,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
           let toastId: string | null = null;
           try {
             addToast(
-              intl.formatMessage(messages.toastPlexConnecting),
+              messages.toastPlexConnecting,
               {
                 autoDismiss: false,
                 appearance: 'info',
@@ -219,7 +209,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
             if (toastId) {
               removeToast(toastId);
             }
-            addToast(intl.formatMessage(messages.toastPlexConnectingSuccess), {
+            addToast(messages.toastPlexConnectingSuccess, {
               autoDismiss: true,
               appearance: 'success',
             });
@@ -227,7 +217,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
             if (toastId) {
               removeToast(toastId);
             }
-            addToast(intl.formatMessage(messages.toastPlexConnectingFailure), {
+            addToast(messages.toastPlexConnectingFailure, {
               autoDismiss: true,
               appearance: 'error',
             });
@@ -248,7 +238,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
             <form className="section" onSubmit={handleSubmit}>
               <div className="form-row">
                 <label htmlFor="preset" className="text-label">
-                  {intl.formatMessage(messages.serverpreset)}
+                  {messages.serverpreset}
                 </label>
                 <div className="form-input-area">
                   <div className="form-input-field">
@@ -275,13 +265,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       <option value="manual">
                         {availableServers || isRefreshingPresets
                           ? isRefreshingPresets
-                            ? intl.formatMessage(
-                                messages.serverpresetRefreshing
-                              )
-                            : intl.formatMessage(
-                                messages.serverpresetManualMessage
-                              )
-                          : intl.formatMessage(messages.serverpresetLoad)}
+                            ? messages.serverpresetRefreshing
+                            : messages.serverpresetManualMessage
+                          : messages.serverpresetLoad}
                       </option>
                       {availablePresets.map((server, index) => (
                         <option
@@ -293,15 +279,9 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                             ${server.name} (${server.address})
                             [${
                               server.local
-                                ? intl.formatMessage(messages.serverLocal)
-                                : intl.formatMessage(messages.serverRemote)
-                            }]${
-                              server.ssl
-                                ? ` [${intl.formatMessage(
-                                    messages.serverSecure
-                                  )}]`
-                                : ''
-                            }
+                                ? messages.serverLocal
+                                : messages.serverRemote
+                            }]${server.ssl ? ` [${messages.serverSecure}]` : ''}
                             ${server.status ? '' : '(' + server.message + ')'}
                           `}
                         </option>
@@ -324,7 +304,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
               </div>
               <div className="form-row">
                 <label htmlFor="hostname" className="text-label">
-                  {intl.formatMessage(messages.hostname)}
+                  {messages.hostname}
                   <span className="label-required">*</span>
                 </label>
                 <div className="form-input-area">
@@ -349,7 +329,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
               </div>
               <div className="form-row">
                 <label htmlFor="port" className="text-label">
-                  {intl.formatMessage(messages.port)}
+                  {messages.port}
                   <span className="label-required">*</span>
                 </label>
                 <div className="form-input-area">
@@ -369,7 +349,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
               </div>
               <div className="form-row">
                 <label htmlFor="ssl" className="checkbox-label">
-                  {intl.formatMessage(messages.enablessl)}
+                  {messages.enablessl}
                 </label>
                 <div className="form-input-area">
                   <Field
@@ -384,7 +364,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
               </div>
               <div className="form-row">
                 <label htmlFor="webAppUrl" className="text-label">
-                  {intl.formatMessage(messages.webAppUrl, {
+                  {formatMessage(messages.webAppUrl, {
                     WebAppLink: (msg: React.ReactNode) => (
                       <a
                         href="https://support.plex.tv/articles/200288666-opening-plex-web-app/"
@@ -396,9 +376,7 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                     ),
                   })}
                   <SettingsBadge badgeType="advanced" className="ml-2" />
-                  <span className="label-tip">
-                    {intl.formatMessage(messages.webAppUrlTip)}
-                  </span>
+                  <span className="label-tip">{messages.webAppUrlTip}</span>
                 </label>
                 <div className="form-input-area">
                   <div className="form-input-field">
@@ -428,8 +406,8 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       <ArrowDownOnSquareIcon />
                       <span>
                         {isSubmitting
-                          ? intl.formatMessage(globalMessages.saving)
-                          : intl.formatMessage(globalMessages.save)}
+                          ? globalMessages.saving
+                          : globalMessages.save}
                       </span>
                     </Button>
                   </span>

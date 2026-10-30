@@ -2,7 +2,6 @@ import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import type { MediaStatus } from '@server/constants/media';
 import { useEffect } from 'react';
-import { useIntl } from 'react-intl';
 import useSWRInfinite from 'swr/infinite';
 
 export interface BaseSearchResult<T> {
@@ -58,7 +57,6 @@ const useDiscover = <
   options?: O
 ): DiscoverResult<T, S> => {
   const { addToast } = useToasts();
-  const intl = useIntl();
   const { data, error, size, setSize, isValidating, mutate } = useSWRInfinite<
     BaseSearchResult<T> & S
   >(
@@ -125,13 +123,13 @@ const useDiscover = <
 
   useEffect(() => {
     if (error && titles.length) {
-      addToast(intl.formatMessage(globalMessages.error), {
+      addToast(globalMessages.error, {
         appearance: 'error',
         autoDismiss: true,
       });
       console.error('Error while fetching discover titles:', error);
     }
-  }, [data, error, addToast, intl, titles.length]);
+  }, [data, error, addToast, titles.length]);
 
   return {
     isLoadingInitialData,

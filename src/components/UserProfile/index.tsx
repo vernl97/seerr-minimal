@@ -1,62 +1,23 @@
-import ImageFader from '@app/components/Common/ImageFader';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
-import RequestCard from '@app/components/RequestCard';
-import Slider from '@app/components/Slider';
 import ProfileHeader from '@app/components/UserProfile/ProfileHeader';
 import { Permission, useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
-import defineMessages from '@app/utils/defineMessages';
-import { ArrowRightCircleIcon } from '@heroicons/react/24/outline';
-import type { UserRequestsResponse } from '@server/interfaces/api/userInterfaces';
-import type { MovieDetails } from '@server/models/Movie';
+import { formatNumber } from '@app/utils/formatMessage';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useState } from 'react';
-import { useIntl } from 'react-intl';
-import useSWR from 'swr';
 
-const messages = defineMessages('components.UserProfile', {
-  recentrequests: 'Recent Requests',
-  totalrequests: 'Total Requests',
-});
+const messages = {
+  totalrequests: 'Requests',
+};
 
-type MediaTitle = MovieDetails;
-
+// Another user's profile, for admins. Your own profile is /profile/settings.
 const UserProfile = () => {
-  const intl = useIntl();
   const router = useRouter();
   const { user, error } = useUser({
     id: Number(router.query.userId),
   });
-  const { user: currentUser, hasPermission: currentHasPermission } = useUser();
-  const [availableTitles, setAvailableTitles] = useState<
-    Record<number, MediaTitle>
-  >({});
-
-  const { data: requests, error: requestError } = useSWR<UserRequestsResponse>(
-    user &&
-      (user.id === currentUser?.id ||
-        currentHasPermission(
-          [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-          { type: 'or' }
-        ))
-      ? `/api/v1/user/${user?.id}/requests?take=10&skip=0`
-      : null
-  );
-  const updateAvailableTitles = useCallback(
-    (requestId: number, mediaTitle: MediaTitle) => {
-      setAvailableTitles((titles) => ({
-        ...titles,
-        [requestId]: mediaTitle,
-      }));
-    },
-    []
-  );
-
-  useEffect(() => {
-    setAvailableTitles({});
-  }, [user?.id]);
+  const { hasPermission } = useUser();
 
   if (!user && !error) {
     return <LoadingSpinner />;
@@ -66,92 +27,30 @@ const UserProfile = () => {
     return <ErrorPage statusCode={404} />;
   }
 
+  const canViewRequests = hasPermission(
+    [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
+    { type: 'or' }
+  );
+
   return (
     <>
       <PageTitle title={user.displayName} />
-      {Object.keys(availableTitles).length > 0 && (
-        <div className="absolute -top-16 left-0 right-0 z-0 h-96">
-          <ImageFader
-            key={user.id}
-            isDarker
-            backgroundImages={Object.values(availableTitles)
-              .filter((media) => media.backdropPath)
-              .map(
-                (media) =>
-                  `https://image.tmdb.org/t/p/w1920_and_h800_multi_faces/${media.backdropPath}`
-              )
-              .slice(0, 6)}
-          />
-        </div>
-      )}
       <ProfileHeader user={user} />
-      {(user.id === currentUser?.id ||
-        currentHasPermission(
-          [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
-          { type: 'and' }
-        )) && (
-        <div className="relative z-40">
-          <dl className="mt-5 grid grid-cols-1 gap-5">
-            <div className="overflow-hidden rounded-lg bg-gray-800/50 px-4 py-5 shadow ring-1 ring-gray-700 sm:p-6">
-              <dt className="truncate text-sm font-bold text-gray-300">
-                {intl.formatMessage(messages.totalrequests)}
-              </dt>
-              <dd className="mt-1 text-3xl font-semibold text-white">
-                <Link
-                  href={
-                    currentHasPermission(
-                      [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-                      { type: 'or' }
-                    )
-                      ? `/users/${user?.id}/requests?filter=all`
-                      : '/requests'
-                  }
-                >
-                  {intl.formatNumber(user.requestCount)}
-                </Link>
-              </dd>
-            </div>
-          </dl>
-        </div>
+      {canViewRequests && (
+        <dl className="mt-5">
+          <Link
+            href={`/users/${user.id}/requests`}
+            className="block overflow-hidden rounded-xl bg-gray-800/50 px-4 py-5 ring-1 ring-gray-700 transition duration-150 hover:ring-gray-500 sm:p-6"
+          >
+            <dt className="truncate text-sm font-bold text-gray-300">
+              {messages.totalrequests}
+            </dt>
+            <dd className="mt-1 font-serif text-3xl font-medium text-gray-200">
+              {formatNumber(user.requestCount)}
+            </dd>
+          </Link>
+        </dl>
       )}
-      {(user.id === currentUser?.id ||
-        currentHasPermission(
-          [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-          { type: 'or' }
-        )) &&
-        (!requests || !!requests.results.length) &&
-        !requestError && (
-          <>
-            <div className="slider-header">
-              <Link
-                href={
-                  currentHasPermission(
-                    [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-                    { type: 'or' }
-                  )
-                    ? `/users/${user?.id}/requests?filter=all`
-                    : '/requests'
-                }
-                className="slider-title"
-              >
-                <span>{intl.formatMessage(messages.recentrequests)}</span>
-                <ArrowRightCircleIcon />
-              </Link>
-            </div>
-            <Slider
-              sliderKey="requests"
-              isLoading={!requests}
-              items={(requests?.results ?? []).map((request) => (
-                <RequestCard
-                  key={`request-slider-item-${request.id}`}
-                  request={request}
-                  onTitleData={updateAvailableTitles}
-                />
-              ))}
-              placeholder={<RequestCard.Placeholder />}
-            />
-          </>
-        )}
     </>
   );
 };

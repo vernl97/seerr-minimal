@@ -1,12 +1,12 @@
 import Badge from '@app/components/Common/Badge';
+import RelativeTime from '@app/components/Common/RelativeTime';
 import { Permission, useUser } from '@app/hooks/useUser';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
-import { FormattedRelativeTime, useIntl } from 'react-intl';
 
-const messages = defineMessages('components.DownloadBlock', {
+const messages = {
   estimatedtime: 'Estimated {time}',
-});
+};
 
 interface DownloadBlockProps {
   downloadItem: DownloadingItem;
@@ -14,7 +14,6 @@ interface DownloadBlockProps {
 }
 
 const DownloadBlock = ({ downloadItem, title }: DownloadBlockProps) => {
-  const intl = useIntl();
   const { hasPermission } = useUser();
 
   return (
@@ -56,19 +55,9 @@ const DownloadBlock = ({ downloadItem, title }: DownloadBlockProps) => {
         </span>
         <span>
           {downloadItem.estimatedCompletionTime
-            ? intl.formatMessage(messages.estimatedtime, {
+            ? formatMessage(messages.estimatedtime, {
                 time: (
-                  <FormattedRelativeTime
-                    value={Math.floor(
-                      (new Date(
-                        downloadItem.estimatedCompletionTime
-                      ).getTime() -
-                        Date.now()) /
-                        1000
-                    )}
-                    updateIntervalInSeconds={1}
-                    numeric="auto"
-                  />
+                  <RelativeTime date={downloadItem.estimatedCompletionTime} />
                 ),
               })
             : ''}

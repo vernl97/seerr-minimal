@@ -8,18 +8,16 @@ import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
 import type { MainSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
-import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 import * as Yup from 'yup';
 
-const messages = defineMessages('components.Settings.SettingsMain', {
+const messages = {
   general: 'General',
   generalsettings: 'General Settings',
   generalsettingsDescription:
@@ -45,12 +43,11 @@ const messages = defineMessages('components.Settings.SettingsMain', {
   validationApplicationTitle: 'You must provide an application title',
   validationApplicationUrl: 'You must provide a valid URL',
   validationApplicationUrlTrailingSlash: 'URL must not end in a trailing slash',
-});
+};
 
 const SettingsMain = () => {
   const { addToast } = useToasts();
   const { hasPermission: userHasPermission } = useUser();
-  const intl = useIntl();
   const {
     data,
     error,
@@ -59,17 +56,13 @@ const SettingsMain = () => {
 
   const MainSettingsSchema = Yup.object().shape({
     applicationTitle: Yup.string().required(
-      intl.formatMessage(messages.validationApplicationTitle)
+      messages.validationApplicationTitle
     ),
     applicationUrl: Yup.string()
-      .test(
-        'valid-url',
-        intl.formatMessage(messages.validationApplicationUrl),
-        isValidURL
-      )
+      .test('valid-url', messages.validationApplicationUrl, isValidURL)
       .test(
         'no-trailing-slash',
-        intl.formatMessage(messages.validationApplicationUrlTrailingSlash),
+        messages.validationApplicationUrlTrailingSlash,
         (value) => !value || !value.endsWith('/')
       ),
   });
@@ -79,12 +72,12 @@ const SettingsMain = () => {
       await axios.post('/api/v1/settings/main/regenerate');
 
       revalidate();
-      addToast(intl.formatMessage(messages.toastApiKeySuccess), {
+      addToast(messages.toastApiKeySuccess, {
         autoDismiss: true,
         appearance: 'success',
       });
     } catch {
-      addToast(intl.formatMessage(messages.toastApiKeyFailure), {
+      addToast(messages.toastApiKeyFailure, {
         autoDismiss: true,
         appearance: 'error',
       });
@@ -97,19 +90,10 @@ const SettingsMain = () => {
 
   return (
     <>
-      <PageTitle
-        title={[
-          intl.formatMessage(messages.general),
-          intl.formatMessage(globalMessages.settings),
-        ]}
-      />
+      <PageTitle title={[messages.general, globalMessages.settings]} />
       <div className="mb-6">
-        <h3 className="heading">
-          {intl.formatMessage(messages.generalsettings)}
-        </h3>
-        <p className="description">
-          {intl.formatMessage(messages.generalsettingsDescription)}
-        </p>
+        <h3 className="heading">{messages.generalsettings}</h3>
+        <p className="description">{messages.generalsettingsDescription}</p>
       </div>
       <div className="section">
         <Formik
@@ -133,12 +117,12 @@ const SettingsMain = () => {
               });
               mutate('/api/v1/settings/public');
 
-              addToast(intl.formatMessage(messages.toastSettingsSuccess), {
+              addToast(messages.toastSettingsSuccess, {
                 autoDismiss: true,
                 appearance: 'success',
               });
             } catch {
-              addToast(intl.formatMessage(messages.toastSettingsFailure), {
+              addToast(messages.toastSettingsFailure, {
                 autoDismiss: true,
                 appearance: 'error',
               });
@@ -160,7 +144,7 @@ const SettingsMain = () => {
                 {userHasPermission(Permission.ADMIN) && (
                   <div className="form-row">
                     <label htmlFor="apiKey" className="text-label">
-                      {intl.formatMessage(messages.apikey)}
+                      {messages.apikey}
                     </label>
                     <div className="form-input-area">
                       <div className="form-input-field">
@@ -173,9 +157,7 @@ const SettingsMain = () => {
                         />
                         <CopyButton
                           textToCopy={data?.apiKey ?? ''}
-                          toastMessage={intl.formatMessage(
-                            messages.apikeyCopied
-                          )}
+                          toastMessage={messages.apikeyCopied}
                           key={data?.apiKey}
                         />
                         <button
@@ -194,7 +176,7 @@ const SettingsMain = () => {
                 )}
                 <div className="form-row">
                   <label htmlFor="applicationTitle" className="text-label">
-                    {intl.formatMessage(messages.applicationTitle)}
+                    {messages.applicationTitle}
                   </label>
                   <div className="form-input-area">
                     <div className="form-input-field">
@@ -213,7 +195,7 @@ const SettingsMain = () => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="applicationUrl" className="text-label">
-                    {intl.formatMessage(messages.applicationurl)}
+                    {messages.applicationurl}
                   </label>
                   <div className="form-input-area">
                     <div className="form-input-field">
@@ -233,13 +215,9 @@ const SettingsMain = () => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="cacheImages" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.cacheImages)}
-                    </span>
+                    <span className="mr-2">{messages.cacheImages}</span>
                     <SettingsBadge badgeType="experimental" />
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.cacheImagesTip)}
-                    </span>
+                    <span className="label-tip">{messages.cacheImagesTip}</span>
                   </label>
                   <div className="form-input-area">
                     <Field
@@ -254,13 +232,9 @@ const SettingsMain = () => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="trustProxy" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.trustProxy)}
-                    </span>
+                    <span className="mr-2">{messages.trustProxy}</span>
                     <SettingsBadge badgeType="restartRequired" />
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.trustProxyTip)}
-                    </span>
+                    <span className="label-tip">{messages.trustProxyTip}</span>
                   </label>
                   <div className="form-input-area">
                     <Field
@@ -275,21 +249,15 @@ const SettingsMain = () => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="csrfProtection" className="checkbox-label">
-                    <span className="mr-2">
-                      {intl.formatMessage(messages.csrfProtection)}
-                    </span>
+                    <span className="mr-2">{messages.csrfProtection}</span>
                     <SettingsBadge badgeType="advanced" className="mr-2" />
                     <SettingsBadge badgeType="restartRequired" />
                     <span className="label-tip">
-                      {intl.formatMessage(messages.csrfProtectionTip)}
+                      {messages.csrfProtectionTip}
                     </span>
                   </label>
                   <div className="form-input-area">
-                    <Tooltip
-                      content={intl.formatMessage(
-                        messages.csrfProtectionHoverTip
-                      )}
-                    >
+                    <Tooltip content={messages.csrfProtectionHoverTip}>
                       <Field
                         type="checkbox"
                         id="csrfProtection"
@@ -315,8 +283,8 @@ const SettingsMain = () => {
                         <ArrowDownOnSquareIcon />
                         <span>
                           {isSubmitting
-                            ? intl.formatMessage(globalMessages.saving)
-                            : intl.formatMessage(globalMessages.save)}
+                            ? globalMessages.saving
+                            : globalMessages.save}
                         </span>
                       </Button>
                     </span>

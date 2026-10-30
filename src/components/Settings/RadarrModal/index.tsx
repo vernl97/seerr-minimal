@@ -3,14 +3,12 @@ import SensitiveInput from '@app/components/Common/SensitiveInput';
 import type { RadarrTestResponse } from '@app/components/Settings/SettingsServices';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { Transition } from '@headlessui/react';
 import type { RadarrSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useIntl } from 'react-intl';
 import Select from 'react-select';
 import * as Yup from 'yup';
 
@@ -19,7 +17,7 @@ type OptionType = {
   label: string;
 };
 
-const messages = defineMessages('components.Settings.RadarrModal', {
+const messages = {
   createradarr: 'Add Radarr Server',
   editradarr: 'Edit Radarr Server',
   validationHostnameRequired: 'You must provide a valid hostname or IP address',
@@ -45,11 +43,11 @@ const messages = defineMessages('components.Settings.RadarrModal', {
   selectQualityProfile: 'Select quality profile',
   selectRootFolder: 'Select root folder',
   loadingprofiles: 'Loading quality profiles…',
-  testFirstQualityProfiles: 'Test connection to load quality profiles',
+  testFirstQualityProfiles: 'Enter the connection details to load profiles',
   loadingrootfolders: 'Loading root folders…',
-  testFirstRootFolders: 'Test connection to load root folders',
+  testFirstRootFolders: 'Enter the connection details to load folders',
   loadingTags: 'Loading tags…',
-  testFirstTags: 'Test connection to load tags',
+  testFirstTags: 'Enter the connection details to load tags',
   tags: 'Tags',
   enableSearch: 'Enable Automatic Search',
   tagRequests: 'Tag Requests',
@@ -73,7 +71,7 @@ const messages = defineMessages('components.Settings.RadarrModal', {
     'Scan Radarr for existing media and request status so users cannot request content already available.',
   enableSearchHelp:
     'Automatically trigger a search in Radarr when a request is sent.',
-});
+};
 
 interface RadarrModalProps {
   radarr: RadarrSettings | null;
@@ -81,8 +79,50 @@ interface RadarrModalProps {
   onSave: () => void;
 }
 
+interface Connection {
+  hostname: string;
+  port: number;
+  apiKey: string;
+  baseUrl?: string;
+  useSsl?: boolean;
+}
+
+// Tests the connection quietly once the connection fields stop changing, so
+// profiles, root folders and tags load without pressing Test
+const AutoTest = ({
+  values,
+  onTest,
+}: {
+  values: {
+    hostname?: string;
+    port?: number;
+    apiKey?: string;
+    baseUrl?: string;
+    ssl?: boolean;
+  };
+  onTest: (connection: Connection) => void;
+}) => {
+  const { hostname, port, apiKey, baseUrl, ssl } = values;
+  const lastTested = useRef(
+    JSON.stringify([hostname, port, apiKey, baseUrl, ssl])
+  );
+
+  useEffect(() => {
+    const key = JSON.stringify([hostname, port, apiKey, baseUrl, ssl]);
+    if (!hostname || !port || !apiKey || key === lastTested.current) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      lastTested.current = key;
+      onTest({ hostname, port, apiKey, baseUrl, useSsl: ssl });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [hostname, port, apiKey, baseUrl, ssl, onTest]);
+
+  return null;
+};
+
 const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
-  const intl = useIntl();
   const initialLoad = useRef(false);
   const { addToast } = useToasts();
   const [isValidated, setIsValidated] = useState(radarr ? true : false);
@@ -94,44 +134,30 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
   });
 
   const RadarrSettingsSchema = Yup.object().shape({
-    hostname: Yup.string().required(
-      intl.formatMessage(messages.validationHostnameRequired)
-    ),
-    port: Yup.number()
-      .nullable()
-      .required(intl.formatMessage(messages.validationPortRequired)),
-    apiKey: Yup.string().required(
-      intl.formatMessage(messages.validationApiKeyRequired)
-    ),
-    rootFolder: Yup.string().required(
-      intl.formatMessage(messages.validationRootFolderRequired)
-    ),
-    activeProfileId: Yup.string().required(
-      intl.formatMessage(messages.validationProfileRequired)
-    ),
+    hostname: Yup.string().required(messages.validationHostnameRequired),
+    port: Yup.number().nullable().required(messages.validationPortRequired),
+    apiKey: Yup.string().required(messages.validationApiKeyRequired),
+    rootFolder: Yup.string().required(messages.validationRootFolderRequired),
+    activeProfileId: Yup.string().required(messages.validationProfileRequired),
     minimumAvailability: Yup.string().required(
-      intl.formatMessage(messages.validationMinimumAvailabilityRequired)
+      messages.validationMinimumAvailabilityRequired
     ),
     externalUrl: Yup.string()
-      .test(
-        'valid-url',
-        intl.formatMessage(messages.validationApplicationUrl),
-        isValidURL
-      )
+      .test('valid-url', messages.validationApplicationUrl, isValidURL)
       .test(
         'no-trailing-slash',
-        intl.formatMessage(messages.validationApplicationUrlTrailingSlash),
+        messages.validationApplicationUrlTrailingSlash,
         (value) => !value || !value.endsWith('/')
       ),
     baseUrl: Yup.string()
       .test(
         'leading-slash',
-        intl.formatMessage(messages.validationBaseUrlLeadingSlash),
+        messages.validationBaseUrlLeadingSlash,
         (value) => !value || value.startsWith('/')
       )
       .test(
         'no-trailing-slash',
-        intl.formatMessage(messages.validationBaseUrlTrailingSlash),
+        messages.validationBaseUrlTrailingSlash,
         (value) => !value || !value.endsWith('/')
       ),
   });
@@ -143,12 +169,14 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
       apiKey,
       baseUrl,
       useSsl = false,
+      silent = false,
     }: {
       hostname: string;
       port: number;
       apiKey: string;
       baseUrl?: string;
       useSsl?: boolean;
+      silent?: boolean;
     }) => {
       setIsTesting(true);
       try {
@@ -165,16 +193,16 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
 
         setIsValidated(true);
         setTestResponse(response.data);
-        if (initialLoad.current) {
-          addToast(intl.formatMessage(messages.toastRadarrTestSuccess), {
+        if (initialLoad.current && !silent) {
+          addToast(messages.toastRadarrTestSuccess, {
             appearance: 'success',
             autoDismiss: true,
           });
         }
       } catch {
         setIsValidated(false);
-        if (initialLoad.current) {
-          addToast(intl.formatMessage(messages.toastRadarrTestFailure), {
+        if (initialLoad.current && !silent) {
+          addToast(messages.toastRadarrTestFailure, {
             appearance: 'error',
             autoDismiss: true,
           });
@@ -184,7 +212,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
         initialLoad.current = true;
       }
     },
-    [addToast, intl]
+    [addToast]
   );
 
   useEffect(() => {
@@ -273,16 +301,14 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
               okButtonType="primary"
               okText={
                 isSubmitting
-                  ? intl.formatMessage(globalMessages.saving)
+                  ? globalMessages.saving
                   : radarr
-                    ? intl.formatMessage(globalMessages.save)
-                    : intl.formatMessage(messages.add)
+                    ? globalMessages.save
+                    : messages.add
               }
               secondaryButtonType="warning"
               secondaryText={
-                isTesting
-                  ? intl.formatMessage(globalMessages.testing)
-                  : intl.formatMessage(globalMessages.test)
+                isTesting ? globalMessages.testing : globalMessages.test
               }
               onSecondary={() => {
                 if (values.apiKey && values.hostname && values.port) {
@@ -307,14 +333,18 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
               }
               okDisabled={!isValidated || isSubmitting || isTesting || !isValid}
               onOk={() => handleSubmit()}
-              title={intl.formatMessage(
-                !radarr ? messages.createradarr : messages.editradarr
-              )}
+              title={!radarr ? messages.createradarr : messages.editradarr}
             >
+              <AutoTest
+                values={values}
+                onTest={(connection) =>
+                  testConnection({ ...connection, silent: true })
+                }
+              />
               <div className="mb-6">
                 <div className="form-row">
                   <label htmlFor="hostname" className="text-label">
-                    {intl.formatMessage(messages.hostname)}
+                    {messages.hostname}
                     <span className="label-required">*</span>
                   </label>
                   <div className="form-input-area">
@@ -343,7 +373,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="port" className="text-label">
-                    {intl.formatMessage(messages.port)}
+                    {messages.port}
                     <span className="label-required">*</span>
                   </label>
                   <div className="form-input-area">
@@ -367,7 +397,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="ssl" className="checkbox-label">
-                    {intl.formatMessage(messages.ssl)}
+                    {messages.ssl}
                   </label>
                   <div className="form-input-area">
                     <Field
@@ -383,11 +413,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="apiKey" className="text-label">
-                    {intl.formatMessage(messages.apiKey)}
+                    {messages.apiKey}
                     <span className="label-required">*</span>
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.apiKeyHelp)}
-                    </span>
+                    <span className="label-tip">{messages.apiKeyHelp}</span>
                   </label>
                   <div className="form-input-area">
                     <div className="form-input-field">
@@ -410,10 +438,8 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="baseUrl" className="text-label">
-                    {intl.formatMessage(messages.baseUrl)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.baseUrlHelp)}
-                    </span>
+                    {messages.baseUrl}
+                    <span className="label-tip">{messages.baseUrlHelp}</span>
                   </label>
                   <div className="form-input-area">
                     <div className="form-input-field">
@@ -437,7 +463,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="activeProfileId" className="text-label">
-                    {intl.formatMessage(messages.qualityprofile)}
+                    {messages.qualityprofile}
                     <span className="label-required">*</span>
                   </label>
                   <div className="form-input-area">
@@ -450,19 +476,15 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                       >
                         <option value="">
                           {isTesting
-                            ? intl.formatMessage(messages.loadingprofiles)
+                            ? messages.loadingprofiles
                             : !isValidated
-                              ? intl.formatMessage(
-                                  messages.testFirstQualityProfiles
-                                )
-                              : intl.formatMessage(
-                                  messages.selectQualityProfile
-                                )}
+                              ? messages.testFirstQualityProfiles
+                              : messages.selectQualityProfile}
                         </option>
                         {testResponse.profiles.length > 0 &&
                           testResponse.profiles
                             .toSorted((a, b) =>
-                              a.name.localeCompare(b.name, intl.locale, {
+                              a.name.localeCompare(b.name, 'en', {
                                 numeric: true,
                                 sensitivity: 'base',
                               })
@@ -486,7 +508,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="rootFolder" className="text-label">
-                    {intl.formatMessage(messages.rootfolder)}
+                    {messages.rootfolder}
                     <span className="label-required">*</span>
                   </label>
                   <div className="form-input-area">
@@ -499,12 +521,10 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                       >
                         <option value="">
                           {isTesting
-                            ? intl.formatMessage(messages.loadingrootfolders)
+                            ? messages.loadingrootfolders
                             : !isValidated
-                              ? intl.formatMessage(
-                                  messages.testFirstRootFolders
-                                )
-                              : intl.formatMessage(messages.selectRootFolder)}
+                              ? messages.testFirstRootFolders
+                              : messages.selectRootFolder}
                         </option>
                         {testResponse.rootFolders.length > 0 &&
                           testResponse.rootFolders.map((folder) => (
@@ -526,7 +546,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="minimumAvailability" className="text-label">
-                    {intl.formatMessage(messages.minimumAvailability)}
+                    {messages.minimumAvailability}
                     <span className="label-required">*</span>
                   </label>
                   <div className="form-input-area">
@@ -536,15 +556,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                         id="minimumAvailability"
                         name="minimumAvailability"
                       >
-                        <option value="announced">
-                          {intl.formatMessage(messages.announced)}
-                        </option>
-                        <option value="inCinemas">
-                          {intl.formatMessage(messages.inCinemas)}
-                        </option>
-                        <option value="released">
-                          {intl.formatMessage(messages.released)}
-                        </option>
+                        <option value="announced">{messages.announced}</option>
+                        <option value="inCinemas">{messages.inCinemas}</option>
+                        <option value="released">{messages.released}</option>
                       </Field>
                     </div>
                     {errors.minimumAvailability &&
@@ -557,7 +571,7 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="tags" className="text-label">
-                    {intl.formatMessage(messages.tags)}
+                    {messages.tags}
                   </label>
                   <div className="form-input-area">
                     <Select<OptionType, true>
@@ -573,10 +587,10 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                       isDisabled={!isValidated || isTesting}
                       placeholder={
                         !isValidated
-                          ? intl.formatMessage(messages.testFirstTags)
+                          ? messages.testFirstTags
                           : isTesting
-                            ? intl.formatMessage(messages.loadingTags)
-                            : intl.formatMessage(messages.selecttags)
+                            ? messages.loadingTags
+                            : messages.selecttags
                       }
                       className="react-select-container"
                       classNamePrefix="react-select"
@@ -606,17 +620,15 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                           value.map((option) => option.value)
                         );
                       }}
-                      noOptionsMessage={() =>
-                        intl.formatMessage(messages.notagoptions)
-                      }
+                      noOptionsMessage={() => messages.notagoptions}
                     />
                   </div>
                 </div>
                 <div className="form-row">
                   <label htmlFor="externalUrl" className="text-label">
-                    {intl.formatMessage(messages.externalUrl)}
+                    {messages.externalUrl}
                     <span className="label-tip">
-                      {intl.formatMessage(messages.externalUrlHelp)}
+                      {messages.externalUrlHelp}
                     </span>
                   </label>
                   <div className="form-input-area">
@@ -637,9 +649,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="syncEnabled" className="checkbox-label">
-                    {intl.formatMessage(messages.syncEnabled)}
+                    {messages.syncEnabled}
                     <span className="label-tip">
-                      {intl.formatMessage(messages.syncEnabledHelp)}
+                      {messages.syncEnabledHelp}
                     </span>
                   </label>
                   <div className="form-input-area">
@@ -652,9 +664,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="enableSearch" className="checkbox-label">
-                    {intl.formatMessage(messages.enableSearch)}
+                    {messages.enableSearch}
                     <span className="label-tip">
-                      {intl.formatMessage(messages.enableSearchHelp)}
+                      {messages.enableSearchHelp}
                     </span>
                   </label>
                   <div className="form-input-area">
@@ -667,9 +679,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                 </div>
                 <div className="form-row">
                   <label htmlFor="tagRequests" className="checkbox-label">
-                    {intl.formatMessage(messages.tagRequests)}
+                    {messages.tagRequests}
                     <span className="label-tip">
-                      {intl.formatMessage(messages.tagRequestsInfo)}
+                      {messages.tagRequestsInfo}
                     </span>
                   </label>
                   <div className="form-input-area">

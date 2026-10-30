@@ -1,13 +1,14 @@
-import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
+import RelativeTime from '@app/components/Common/RelativeTime';
 import StatusBadge from '@app/components/StatusBadge';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
+import { requestState } from '@app/utils/requestState';
 import { ArrowPathIcon, TrashIcon } from '@heroicons/react/24/solid';
 import { MediaRequestStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
@@ -18,10 +19,9 @@ import axios from 'axios';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useInView } from 'react-intersection-observer';
-import { FormattedRelativeTime, useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 
-const messages = defineMessages('components.RequestList.RequestItem', {
+const messages = {
   failedretry: 'Something went wrong while retrying the request.',
   requested: 'Requested',
   requesteddate: 'Requested',
@@ -33,7 +33,7 @@ const messages = defineMessages('components.RequestList.RequestItem', {
   unknowntitle: 'Unknown Title',
   removearr: 'Remove from {arr}',
   removemediaerror: 'Something went wrong while removing the media.',
-});
+};
 
 interface RequestItemErrorProps {
   requestData?: NonFunctionProperties<MediaRequest>;
@@ -44,7 +44,6 @@ const RequestItemError = ({
   requestData,
   revalidateList,
 }: RequestItemErrorProps) => {
-  const intl = useIntl();
   const { hasPermission } = useUser();
 
   const deleteRequest = async () => {
@@ -60,20 +59,16 @@ const RequestItemError = ({
       <div className="flex w-full flex-col justify-between overflow-hidden sm:flex-row">
         <div className="flex w-full flex-col justify-center overflow-hidden pl-4 pr-4 sm:pr-0 xl:w-7/12 2xl:w-2/3">
           <div className="flex text-lg font-bold text-white xl:text-xl">
-            {intl.formatMessage(messages.mediaerror, {
-              mediaType: intl.formatMessage(
-                requestData?.type
-                  ? globalMessages.movie
-                  : globalMessages.request
-              ),
+            {formatMessage(messages.mediaerror, {
+              mediaType: requestData?.type
+                ? globalMessages.movie
+                : globalMessages.request,
             })}
           </div>
           {requestData && hasPermission(Permission.MANAGE_REQUESTS) && (
             <>
               <div className="card-field">
-                <span className="card-field-name">
-                  {intl.formatMessage(messages.tmdbid)}
-                </span>
+                <span className="card-field-name">{messages.tmdbid}</span>
                 <span className="flex truncate text-sm text-gray-300">
                   {requestData.media.tmdbId}
                 </span>
@@ -85,22 +80,14 @@ const RequestItemError = ({
           {requestData && (
             <>
               <div className="card-field">
-                <span className="card-field-name">
-                  {intl.formatMessage(globalMessages.status)}
-                </span>
-                {requestData.status === MediaRequestStatus.FAILED ? (
-                  <Badge badgeType="danger">
-                    {intl.formatMessage(globalMessages.failed)}
-                  </Badge>
-                ) : (
-                  <StatusBadge
-                    status={requestData.media.status}
-                    downloadItem={requestDownloadStatus}
-                    title={intl.formatMessage(messages.unknowntitle)}
-                    inProgress={requestDownloadStatus.length > 0}
-                    serviceUrl={requestData.media.serviceUrl}
-                  />
-                )}
+                <span className="card-field-name">{globalMessages.status}</span>
+                <StatusBadge
+                  state={requestState(requestData)}
+                  downloadItem={requestDownloadStatus}
+                  title={messages.unknowntitle}
+                  inProgress={requestDownloadStatus.length > 0}
+                  serviceUrl={requestData.media.serviceUrl}
+                />
               </div>
               <div className="card-field">
                 {hasPermission(
@@ -109,21 +96,11 @@ const RequestItemError = ({
                 ) ? (
                   <>
                     <span className="card-field-name">
-                      {intl.formatMessage(messages.requested)}
+                      {messages.requested}
                     </span>
                     <span className="flex truncate text-sm text-gray-300">
-                      {intl.formatMessage(messages.modifieduserdate, {
-                        date: (
-                          <FormattedRelativeTime
-                            value={Math.floor(
-                              (new Date(requestData.createdAt).getTime() -
-                                Date.now()) /
-                                1000
-                            )}
-                            updateIntervalInSeconds={1}
-                            numeric="auto"
-                          />
-                        ),
+                      {formatMessage(messages.modifieduserdate, {
+                        date: <RelativeTime date={requestData.createdAt} />,
                         user: (
                           <Link
                             href={`/users/${requestData.requestedBy.id}`}
@@ -150,40 +127,20 @@ const RequestItemError = ({
                 ) : (
                   <>
                     <span className="card-field-name">
-                      {intl.formatMessage(messages.requesteddate)}
+                      {messages.requesteddate}
                     </span>
                     <span className="flex truncate text-sm text-gray-300">
-                      <FormattedRelativeTime
-                        value={Math.floor(
-                          (new Date(requestData.createdAt).getTime() -
-                            Date.now()) /
-                            1000
-                        )}
-                        updateIntervalInSeconds={1}
-                        numeric="auto"
-                      />
+                      <RelativeTime date={requestData.createdAt} />
                     </span>
                   </>
                 )}
               </div>
               {requestData.modifiedBy && (
                 <div className="card-field">
-                  <span className="card-field-name">
-                    {intl.formatMessage(messages.modified)}
-                  </span>
+                  <span className="card-field-name">{messages.modified}</span>
                   <span className="flex truncate text-sm text-gray-300">
-                    {intl.formatMessage(messages.modifieduserdate, {
-                      date: (
-                        <FormattedRelativeTime
-                          value={Math.floor(
-                            (new Date(requestData.updatedAt).getTime() -
-                              Date.now()) /
-                              1000
-                          )}
-                          updateIntervalInSeconds={1}
-                          numeric="auto"
-                        />
-                      ),
+                    {formatMessage(messages.modifieduserdate, {
+                      date: <RelativeTime date={requestData.updatedAt} />,
                       user: (
                         <Link
                           href={`/users/${requestData.modifiedBy.id}`}
@@ -220,7 +177,7 @@ const RequestItemError = ({
             onClick={() => deleteRequest()}
           >
             <TrashIcon />
-            <span>{intl.formatMessage(messages.deleterequest)}</span>
+            <span>{messages.deleterequest}</span>
           </Button>
         )}
       </div>
@@ -238,7 +195,6 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
     triggerOnce: true,
   });
   const { addToast } = useToasts();
-  const intl = useIntl();
   const { hasPermission } = useUser();
   const url = `/api/v1/movie/${request.media.tmdbId}`;
   const { data: title, error } = useSWR<MovieDetails>(inView ? url : null);
@@ -268,7 +224,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
         await axios.delete(`/api/v1/media/${request.media.id}/file`);
       } catch (e) {
         if (!axios.isAxiosError(e) || e.response?.status !== 404) {
-          addToast(intl.formatMessage(messages.removemediaerror), {
+          addToast(messages.removemediaerror, {
             autoDismiss: true,
             appearance: 'error',
           });
@@ -287,7 +243,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
       const result = await axios.post(`/api/v1/request/${request.id}/retry`);
       revalidate(result.data);
     } catch {
-      addToast(intl.formatMessage(messages.failedretry), {
+      addToast(messages.failedretry, {
         autoDismiss: true,
         appearance: 'error',
       });
@@ -371,26 +327,15 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
           </div>
           <div className="z-10 ml-4 mt-4 flex w-full flex-col justify-center gap-1 overflow-hidden pr-4 text-sm sm:ml-2 sm:mt-0 xl:flex-1 xl:pr-0">
             <div className="card-field">
-              <span className="card-field-name">
-                {intl.formatMessage(globalMessages.status)}
-              </span>
-              {requestData.status === MediaRequestStatus.FAILED ? (
-                <Badge
-                  badgeType="danger"
-                  href={`/${requestData.type}/${requestData.media.tmdbId}?manage=1`}
-                >
-                  {intl.formatMessage(globalMessages.failed)}
-                </Badge>
-              ) : (
-                <StatusBadge
-                  status={requestData.media.status}
-                  downloadItem={requestDownloadStatus}
-                  title={title.title}
-                  inProgress={requestDownloadStatus.length > 0}
-                  tmdbId={requestData.media.tmdbId}
-                  serviceUrl={requestData.media.serviceUrl}
-                />
-              )}
+              <span className="card-field-name">{globalMessages.status}</span>
+              <StatusBadge
+                state={requestState(requestData)}
+                downloadItem={requestDownloadStatus}
+                title={title.title}
+                inProgress={requestDownloadStatus.length > 0}
+                tmdbId={requestData.media.tmdbId}
+                serviceUrl={requestData.media.serviceUrl}
+              />
             </div>
             <div className="card-field">
               {hasPermission(
@@ -398,22 +343,10 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                 { type: 'or' }
               ) ? (
                 <>
-                  <span className="card-field-name">
-                    {intl.formatMessage(messages.requested)}
-                  </span>
+                  <span className="card-field-name">{messages.requested}</span>
                   <span className="flex truncate text-sm text-gray-300">
-                    {intl.formatMessage(messages.modifieduserdate, {
-                      date: (
-                        <FormattedRelativeTime
-                          value={Math.floor(
-                            (new Date(requestData.createdAt).getTime() -
-                              Date.now()) /
-                              1000
-                          )}
-                          updateIntervalInSeconds={1}
-                          numeric="auto"
-                        />
-                      ),
+                    {formatMessage(messages.modifieduserdate, {
+                      date: <RelativeTime date={requestData.createdAt} />,
                       user: (
                         <Link
                           href={`/users/${requestData.requestedBy.id}`}
@@ -440,40 +373,20 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
               ) : (
                 <>
                   <span className="card-field-name">
-                    {intl.formatMessage(messages.requesteddate)}
+                    {messages.requesteddate}
                   </span>
                   <span className="flex truncate text-sm text-gray-300">
-                    <FormattedRelativeTime
-                      value={Math.floor(
-                        (new Date(requestData.createdAt).getTime() -
-                          Date.now()) /
-                          1000
-                      )}
-                      updateIntervalInSeconds={1}
-                      numeric="auto"
-                    />
+                    <RelativeTime date={requestData.createdAt} />
                   </span>
                 </>
               )}
             </div>
             {requestData.modifiedBy && (
               <div className="card-field">
-                <span className="card-field-name">
-                  {intl.formatMessage(messages.modified)}
-                </span>
+                <span className="card-field-name">{messages.modified}</span>
                 <span className="flex truncate text-sm text-gray-300">
-                  {intl.formatMessage(messages.modifieduserdate, {
-                    date: (
-                      <FormattedRelativeTime
-                        value={Math.floor(
-                          (new Date(requestData.updatedAt).getTime() -
-                            Date.now()) /
-                            1000
-                        )}
-                        updateIntervalInSeconds={1}
-                        numeric="auto"
-                      />
-                    ),
+                  {formatMessage(messages.modifieduserdate, {
+                    date: <RelativeTime date={requestData.updatedAt} />,
                     user: (
                       <Link
                         href={`/users/${requestData.modifiedBy.id}`}
@@ -514,9 +427,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                   style={{ animationDirection: 'reverse' }}
                 />
                 <span>
-                  {intl.formatMessage(
-                    isRetrying ? globalMessages.retrying : globalMessages.retry
-                  )}
+                  {isRetrying ? globalMessages.retrying : globalMessages.retry}
                 </span>
               </Button>
             )}
@@ -524,21 +435,21 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
             <>
               <ConfirmButton
                 onClick={() => deleteRequest()}
-                confirmText={intl.formatMessage(globalMessages.areyousure)}
+                confirmText={globalMessages.areyousure}
                 className="w-full"
               >
                 <TrashIcon />
-                <span>{intl.formatMessage(messages.deleterequest)}</span>
+                <span>{messages.deleterequest}</span>
               </ConfirmButton>
               {request.canRemove && (
                 <ConfirmButton
                   onClick={() => deleteMediaFile()}
-                  confirmText={intl.formatMessage(globalMessages.areyousure)}
+                  confirmText={globalMessages.areyousure}
                   className="w-full"
                 >
                   <TrashIcon />
                   <span>
-                    {intl.formatMessage(messages.removearr, {
+                    {formatMessage(messages.removearr, {
                       arr: 'Radarr',
                     })}
                   </span>

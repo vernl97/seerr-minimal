@@ -8,45 +8,40 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import * as Yup from 'yup';
 
-const messages = defineMessages(
-  'components.UserProfile.UserSettings.UserPasswordChange',
-  {
-    localPasswordDescription:
-      'This password is used for signing in with the {applicationTitle} local login form. It is separate from your media server password.',
-    password: 'Password',
-    currentpassword: 'Current Password',
-    newpassword: 'New Password',
-    confirmpassword: 'Confirm Password',
-    toastSettingsSuccess: 'Password saved successfully!',
-    toastSettingsFailure: 'Something went wrong while saving the password.',
-    toastSettingsFailureVerifyCurrent:
-      'Something went wrong while saving the password. Was your current password entered correctly?',
-    validationCurrentPassword: 'You must provide your current password',
-    validationNewPassword: 'You must provide a new password',
-    validationNewPasswordLength:
-      'Password is too short; should be a minimum of 8 characters',
-    validationConfirmPassword: 'You must confirm the new password',
-    validationConfirmPasswordSame: 'Passwords must match',
-    noPasswordSet:
-      'This user account currently does not have a password set. Configure a password below to enable this account to sign in as a "local user."',
-    noPasswordSetOwnAccount:
-      'Your account currently does not have a password set. Configure a password below to enable sign-in as a "local user" using your email address.',
-    nopermissionDescription:
-      "You do not have permission to modify this user's password.",
-  }
-);
+const messages = {
+  localPasswordDescription:
+    'This password is used for signing in with the {applicationTitle} local login form. It is separate from your media server password.',
+  password: 'Password',
+  currentpassword: 'Current Password',
+  newpassword: 'New Password',
+  confirmpassword: 'Confirm Password',
+  toastSettingsSuccess: 'Password saved successfully!',
+  toastSettingsFailure: 'Something went wrong while saving the password.',
+  toastSettingsFailureVerifyCurrent:
+    'Something went wrong while saving the password. Was your current password entered correctly?',
+  validationCurrentPassword: 'You must provide your current password',
+  validationNewPassword: 'You must provide a new password',
+  validationNewPasswordLength:
+    'Password is too short; should be a minimum of 8 characters',
+  validationConfirmPassword: 'You must confirm the new password',
+  validationConfirmPasswordSame: 'Passwords must match',
+  noPasswordSet:
+    'This user account currently does not have a password set. Configure a password below to enable this account to sign in as a "local user."',
+  noPasswordSetOwnAccount:
+    'Your account currently does not have a password set. Configure a password below to enable sign-in as a "local user" using your email address.',
+  nopermissionDescription:
+    "You do not have permission to modify this user's password.",
+};
 
 const UserPasswordChange = () => {
-  const intl = useIntl();
   const settings = useSettings();
   const { addToast } = useToasts();
   const router = useRouter();
@@ -63,19 +58,17 @@ const UserPasswordChange = () => {
   const PasswordChangeSchema = Yup.object().shape({
     currentPassword: Yup.lazy(() =>
       data?.hasPassword && currentUser?.id === user?.id
-        ? Yup.string().required(
-            intl.formatMessage(messages.validationCurrentPassword)
-          )
+        ? Yup.string().required(messages.validationCurrentPassword)
         : Yup.mixed().optional()
     ),
     newPassword: Yup.string()
-      .required(intl.formatMessage(messages.validationNewPassword))
-      .min(8, intl.formatMessage(messages.validationNewPasswordLength)),
+      .required(messages.validationNewPassword)
+      .min(8, messages.validationNewPasswordLength),
     confirmPassword: Yup.string()
-      .required(intl.formatMessage(messages.validationConfirmPassword))
+      .required(messages.validationConfirmPassword)
       .oneOf(
         [Yup.ref('newPassword'), ''],
-        intl.formatMessage(messages.validationConfirmPasswordSame)
+        messages.validationConfirmPasswordSame
       ),
   });
 
@@ -95,12 +88,9 @@ const UserPasswordChange = () => {
     return (
       <>
         <div className="mb-6">
-          <h3 className="heading">{intl.formatMessage(messages.password)}</h3>
+          <h3 className="heading">{messages.password}</h3>
         </div>
-        <Alert
-          title={intl.formatMessage(messages.nopermissionDescription)}
-          type="error"
-        />
+        <Alert title={messages.nopermissionDescription} type="error" />
       </>
     );
   }
@@ -109,15 +99,15 @@ const UserPasswordChange = () => {
     <>
       <PageTitle
         title={[
-          intl.formatMessage(messages.password),
-          intl.formatMessage(globalMessages.usersettings),
+          messages.password,
+          globalMessages.usersettings,
           user?.displayName,
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.password)}</h3>
+        <h3 className="heading">{messages.password}</h3>
         <p className="mt-1 text-sm text-gray-400">
-          {intl.formatMessage(messages.localPasswordDescription, {
+          {formatMessage(messages.localPasswordDescription, {
             applicationTitle: settings.currentSettings.applicationTitle,
           })}
         </p>
@@ -138,17 +128,15 @@ const UserPasswordChange = () => {
               confirmPassword: values.confirmPassword,
             });
 
-            addToast(intl.formatMessage(messages.toastSettingsSuccess), {
+            addToast(messages.toastSettingsSuccess, {
               autoDismiss: true,
               appearance: 'success',
             });
           } catch {
             addToast(
-              intl.formatMessage(
-                data.hasPassword && user?.id === currentUser?.id
-                  ? messages.toastSettingsFailureVerifyCurrent
-                  : messages.toastSettingsFailure
-              ),
+              data.hasPassword && user?.id === currentUser?.id
+                ? messages.toastSettingsFailureVerifyCurrent
+                : messages.toastSettingsFailure,
               {
                 autoDismiss: true,
                 appearance: 'error',
@@ -166,17 +154,17 @@ const UserPasswordChange = () => {
               {!data.hasPassword && (
                 <Alert
                   type="warning"
-                  title={intl.formatMessage(
+                  title={
                     user?.id === currentUser?.id
                       ? messages.noPasswordSetOwnAccount
                       : messages.noPasswordSet
-                  )}
+                  }
                 />
               )}
               {data.hasPassword && user?.id === currentUser?.id && (
                 <div className="form-row pb-6">
                   <label htmlFor="currentPassword" className="text-label">
-                    {intl.formatMessage(messages.currentpassword)}
+                    {messages.currentpassword}
                   </label>
                   <div className="form-input-area">
                     <div className="form-input-field">
@@ -198,7 +186,7 @@ const UserPasswordChange = () => {
               )}
               <div className="form-row">
                 <label htmlFor="newPassword" className="text-label">
-                  {intl.formatMessage(messages.newpassword)}
+                  {messages.newpassword}
                 </label>
                 <div className="form-input-area">
                   <div className="form-input-field">
@@ -219,7 +207,7 @@ const UserPasswordChange = () => {
               </div>
               <div className="form-row">
                 <label htmlFor="confirmPassword" className="text-label">
-                  {intl.formatMessage(messages.confirmpassword)}
+                  {messages.confirmpassword}
                 </label>
                 <div className="form-input-area">
                   <div className="form-input-field">
@@ -249,8 +237,8 @@ const UserPasswordChange = () => {
                       <ArrowDownOnSquareIcon />
                       <span>
                         {isSubmitting
-                          ? intl.formatMessage(globalMessages.saving)
-                          : intl.formatMessage(globalMessages.save)}
+                          ? globalMessages.saving
+                          : globalMessages.save}
                       </span>
                     </Button>
                   </span>

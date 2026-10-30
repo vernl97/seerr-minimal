@@ -2,17 +2,16 @@ import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import type { User } from '@app/hooks/useUser';
 import { Permission, useUser } from '@app/hooks/useUser';
-import defineMessages from '@app/utils/defineMessages';
+import { formatDate, formatMessage } from '@app/utils/formatMessage';
 import { CogIcon, UserIcon } from '@heroicons/react/24/solid';
 import Link from 'next/link';
-import { useIntl } from 'react-intl';
 
-const messages = defineMessages('components.UserProfile.ProfileHeader', {
+const messages = {
   settings: 'Edit Settings',
   profile: 'View Profile',
   joindate: 'Joined {joindate}',
   userid: 'User ID: {userid}',
-});
+};
 
 interface ProfileHeaderProps {
   user: User;
@@ -20,12 +19,11 @@ interface ProfileHeaderProps {
 }
 
 const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
-  const intl = useIntl();
   const { user: loggedInUser, hasPermission } = useUser();
 
   const subtextItems: React.ReactNode[] = [
-    intl.formatMessage(messages.joindate, {
-      joindate: intl.formatDate(user.createdAt, {
+    formatMessage(messages.joindate, {
+      joindate: formatDate(user.createdAt, {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -34,7 +32,7 @@ const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
   ];
 
   if (hasPermission(Permission.MANAGE_REQUESTS)) {
-    subtextItems.push(intl.formatMessage(messages.userid, { userid: user.id }));
+    subtextItems.push(formatMessage(messages.userid, { userid: user.id }));
   }
 
   return (
@@ -60,7 +58,9 @@ const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
           <h1 className="mb-1 flex flex-col sm:flex-row sm:items-center">
             <Link
               href={
-                user.id === loggedInUser?.id ? '/profile' : `/users/${user.id}`
+                user.id === loggedInUser?.id
+                  ? '/profile/settings'
+                  : `/users/${user.id}`
               }
               className="text-overseerr text-lg font-bold hover:to-purple-200 sm:text-2xl"
             >
@@ -96,21 +96,16 @@ const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
           >
             <Button as="a">
               <CogIcon />
-              <span>{intl.formatMessage(messages.settings)}</span>
+              <span>{messages.settings}</span>
             </Button>
           </Link>
         ) : (
-          isSettingsPage && (
-            <Link
-              href={
-                loggedInUser?.id === user.id ? `/profile` : `/users/${user.id}`
-              }
-              passHref
-              legacyBehavior
-            >
+          isSettingsPage &&
+          loggedInUser?.id !== user.id && (
+            <Link href={`/users/${user.id}`} passHref legacyBehavior>
               <Button as="a">
                 <UserIcon />
-                <span>{intl.formatMessage(messages.profile)}</span>
+                <span>{messages.profile}</span>
               </Button>
             </Link>
           )

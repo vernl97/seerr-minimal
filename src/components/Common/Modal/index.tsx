@@ -9,7 +9,6 @@ import { Transition, TransitionChild } from '@headlessui/react';
 import type { MouseEvent } from 'react';
 import React, { Fragment, useEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
-import { useIntl } from 'react-intl';
 
 interface ModalProps {
   title?: string;
@@ -74,7 +73,6 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
     },
     parentRef
   ) => {
-    const intl = useIntl();
     const modalRef = useRef<HTMLDivElement>(null);
     const backgroundClickableRef = useRef(backgroundClickable); // This ref is used to detect state change inside the useClickOutside hook
     useEffect(() => {
@@ -234,9 +232,7 @@ const Modal = React.forwardRef<HTMLDivElement, ModalProps>(
                   data-testid="modal-cancel-button"
                   {...cancelButtonProps}
                 >
-                  {cancelText
-                    ? cancelText
-                    : intl.formatMessage(globalMessages.cancel)}
+                  {cancelText ? cancelText : globalMessages.cancel}
                 </Button>
               )}
             </div>

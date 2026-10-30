@@ -2,40 +2,37 @@ import PageTitle from '@app/components/Common/PageTitle';
 import type { SettingsRoute } from '@app/components/Common/SettingsTabs';
 import SettingsTabs from '@app/components/Common/SettingsTabs';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
-import { useIntl } from 'react-intl';
 
-const messages = defineMessages('components.Settings', {
+const messages = {
   menuGeneralSettings: 'General',
   menuUsers: 'Users',
   menuPlexSettings: 'Plex',
   menuServices: 'Services',
-});
+};
 
 type SettingsLayoutProps = {
   children: React.ReactNode;
 };
 
 const SettingsLayout = ({ children }: SettingsLayoutProps) => {
-  const intl = useIntl();
   const settingsRoutes: SettingsRoute[] = [
     {
-      text: intl.formatMessage(messages.menuGeneralSettings),
-      route: '/settings/main',
-      regex: /^\/settings(\/main)?$/,
+      text: messages.menuGeneralSettings,
+      route: '/settings',
+      regex: /^\/settings$/,
     },
     {
-      text: intl.formatMessage(messages.menuUsers),
+      text: messages.menuUsers,
       route: '/settings/users',
       regex: /^\/settings\/users/,
     },
     {
-      text: intl.formatMessage(messages.menuPlexSettings),
+      text: messages.menuPlexSettings,
       route: '/settings/plex',
       regex: /^\/settings\/plex/,
     },
     {
-      text: intl.formatMessage(messages.menuServices),
+      text: messages.menuServices,
       route: '/settings/services',
       regex: /^\/settings\/services/,
     },
@@ -43,7 +40,7 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
 
   return (
     <>
-      <PageTitle title={intl.formatMessage(globalMessages.settings)} />
+      <PageTitle title={globalMessages.settings} />
       <div className="mt-6">
         <SettingsTabs settingsRoutes={settingsRoutes} />
       </div>

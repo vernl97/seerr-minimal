@@ -3,18 +3,15 @@ import ListView from '@app/components/Common/ListView';
 import PageTitle from '@app/components/Common/PageTitle';
 import useDiscover from '@app/hooks/useDiscover';
 import ErrorPage from '@app/pages/_error';
-import defineMessages from '@app/utils/defineMessages';
 import type { MovieResult } from '@server/models/Search';
 import { useRouter } from 'next/router';
-import { useIntl } from 'react-intl';
 
-const messages = defineMessages('components.Search', {
+const messages = {
   search: 'Search',
   searchresults: 'Search Results',
-});
+};
 
 const Search = () => {
-  const intl = useIntl();
   const router = useRouter();
 
   const {
@@ -35,9 +32,9 @@ const Search = () => {
 
   return (
     <>
-      <PageTitle title={intl.formatMessage(messages.search)} />
+      <PageTitle title={messages.search} />
       <div className="mb-5 mt-1">
-        <Header>{intl.formatMessage(messages.searchresults)}</Header>
+        <Header>{messages.searchresults}</Header>
       </div>
       <ListView
         items={titles}

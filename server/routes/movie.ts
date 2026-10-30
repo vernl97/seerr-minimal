@@ -19,14 +19,6 @@ movieRoutes.get('/:id', async (req, res, next) => {
 
     const data = mapMovieDetails(tmdbMovie, media?.filter());
 
-    // TMDB issue where it doesnt fallback to English when no overview is available in requested locale.
-    if (!data.overview) {
-      const movieEnglish = await tmdb.getMovie({
-        movieId: Number(req.params.id),
-      });
-      data.overview = movieEnglish.overview;
-    }
-
     return res.status(200).json(data);
   } catch (e) {
     logger.debug('Something went wrong retrieving movie', {

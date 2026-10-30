@@ -1,73 +1,32 @@
 import CachedImage from '@app/components/Common/CachedImage';
-import globalMessages from '@app/i18n/globalMessages';
-import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
+import {
+  requestState,
+  requestStateClass,
+  requestStateMessages,
+} from '@app/utils/requestState';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
 import type { MovieDetails } from '@server/models/Movie';
 import Link from 'next/link';
 import { useInView } from 'react-intersection-observer';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
 interface RequestPosterProps {
   request: NonFunctionProperties<MediaRequest>;
 }
 
-type Tone = 'online' | 'busy' | 'asleep' | 'muted';
-
-export type RequestState = 'available' | 'onTheWay' | 'problem';
-
-export const requestState = (
-  request: NonFunctionProperties<MediaRequest>
-): RequestState => {
-  const mediaStatus = request.media.status;
-
-  if (
-    request.status === MediaRequestStatus.FAILED ||
-    mediaStatus === MediaStatus.DELETED
-  ) {
-    return 'problem';
-  }
-  if (mediaStatus === MediaStatus.AVAILABLE) {
-    return 'available';
-  }
-  return 'onTheWay';
-};
-
-const toneClass: Record<Tone, string> = {
-  online: 'bg-indigo-400 text-gray-900',
-  busy: 'bg-orange-400 text-gray-900',
-  asleep: 'bg-purple-400 text-gray-900',
-  muted: 'bg-gray-700 text-gray-200',
-};
-
 const RequestPoster = ({ request }: RequestPosterProps) => {
-  const intl = useIntl();
   const { ref, inView } = useInView({ triggerOnce: true });
   const { data: movie } = useSWR<MovieDetails>(
     inView ? `/api/v1/movie/${request.media.tmdbId}` : null
   );
 
-  const mediaStatus = request.media.status;
-  const downloading = (request.media.downloadStatus ?? []).length > 0;
-
-  // Same colour language as the server starter: blue when it's there,
-  // ginger while it's on its way, pink when something went wrong
-  const [label, tone]: [string, Tone] =
-    request.status === MediaRequestStatus.FAILED
-      ? [intl.formatMessage(globalMessages.failed), 'asleep']
-      : mediaStatus === MediaStatus.AVAILABLE
-        ? [intl.formatMessage(globalMessages.available), 'online']
-        : mediaStatus === MediaStatus.DELETED
-          ? [intl.formatMessage(globalMessages.deleted), 'asleep']
-          : [
-              intl.formatMessage(
-                downloading
-                  ? globalMessages.processing
-                  : globalMessages.requested
-              ),
-              'busy',
-            ];
+  const state = requestState(request);
+  const download = request.media.downloadStatus?.[0];
+  const progress =
+    state === 'onTheWay' && download?.size
+      ? Math.round(((download.size - download.sizeLeft) / download.size) * 100)
+      : undefined;
 
   return (
     <div ref={ref}>
@@ -93,10 +52,19 @@ const RequestPoster = ({ request }: RequestPosterProps) => {
             <div className="h-full w-full animate-pulse bg-gray-800" />
           )}
           <span
-            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold ${toneClass[tone]}`}
+            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold ${requestStateClass[state]}`}
           >
-            {label}
+            {requestStateMessages[state]}
+            {progress !== undefined && ` · ${progress}%`}
           </span>
+          {progress !== undefined && (
+            <div className="absolute inset-x-0 bottom-0 h-1 bg-gray-900/60">
+              <div
+                className="h-full bg-orange-400 transition-all duration-300"
+                style={{ width: `${progress}%` }}
+              />
+            </div>
+          )}
         </div>
         <div className="mt-2 truncate text-sm font-semibold text-gray-200">
           {movie?.title ?? ' '}

@@ -7,16 +7,15 @@ import PermissionEdit from '@app/components/PermissionEdit';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import type { MainSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
-import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 import * as yup from 'yup';
 
-const messages = defineMessages('components.Settings.SettingsUsers', {
+const messages = {
   users: 'Users',
   userSettings: 'User Settings',
   userSettingsDescription: 'Configure global and default user settings.',
@@ -38,11 +37,10 @@ const messages = defineMessages('components.Settings.SettingsUsers', {
   defaultPermissionsTip: 'Initial permissions assigned to new users',
   disabledMediaServerLoginWarning:
     'Some users may not have a {applicationTitle} password set. Disabling {mediaServerName} sign-in could lock them out. Affected users will need to set a password from their profile or via a password reset link.',
-});
+};
 
 const SettingsUsers = () => {
   const { addToast } = useToasts();
-  const intl = useIntl();
   const {
     data,
     error,
@@ -66,7 +64,7 @@ const SettingsUsers = () => {
         if (isValid) return true;
         return this.createError({
           path: 'localLogin | mediaServerLogin',
-          message: intl.formatMessage(messages.atLeastOneAuth),
+          message: messages.atLeastOneAuth,
         });
       },
     });
@@ -79,17 +77,10 @@ const SettingsUsers = () => {
 
   return (
     <>
-      <PageTitle
-        title={[
-          intl.formatMessage(messages.users),
-          intl.formatMessage(globalMessages.settings),
-        ]}
-      />
+      <PageTitle title={[messages.users, globalMessages.settings]} />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.userSettings)}</h3>
-        <p className="description">
-          {intl.formatMessage(messages.userSettingsDescription)}
-        </p>
+        <h3 className="heading">{messages.userSettings}</h3>
+        <p className="description">{messages.userSettingsDescription}</p>
       </div>
       <div className="section">
         <Formik
@@ -111,12 +102,12 @@ const SettingsUsers = () => {
               });
               mutate('/api/v1/settings/public');
 
-              addToast(intl.formatMessage(messages.toastSettingsSuccess), {
+              addToast(messages.toastSettingsSuccess, {
                 autoDismiss: true,
                 appearance: 'success',
               });
             } catch {
-              addToast(intl.formatMessage(messages.toastSettingsFailure), {
+              addToast(messages.toastSettingsFailure, {
                 autoDismiss: true,
                 appearance: 'error',
               });
@@ -135,9 +126,9 @@ const SettingsUsers = () => {
                 >
                   <div className="form-row">
                     <span id="group-label" className="group-label">
-                      {intl.formatMessage(messages.loginMethods)}
+                      {messages.loginMethods}
                       <span className="label-tip">
-                        {intl.formatMessage(messages.loginMethodsTip)}
+                        {messages.loginMethodsTip}
                       </span>
                       {'localLogin | mediaServerLogin' in errors && (
                         <span className="error">
@@ -149,8 +140,8 @@ const SettingsUsers = () => {
                     <div className="form-input-area max-w-lg">
                       <LabeledCheckbox
                         id="localLogin"
-                        label={intl.formatMessage(messages.localLogin)}
-                        description={intl.formatMessage(
+                        label={messages.localLogin}
+                        description={formatMessage(
                           messages.localLoginTip,
                           mediaServerFormatValues
                         )}
@@ -161,11 +152,11 @@ const SettingsUsers = () => {
                       <LabeledCheckbox
                         id="mediaServerLogin"
                         className="mt-4"
-                        label={intl.formatMessage(
+                        label={formatMessage(
                           messages.mediaServerLogin,
                           mediaServerFormatValues
                         )}
-                        description={intl.formatMessage(
+                        description={formatMessage(
                           messages.mediaServerLoginTip,
                           mediaServerFormatValues
                         )}
@@ -179,7 +170,7 @@ const SettingsUsers = () => {
                       {!values.mediaServerLogin && values.localLogin && (
                         <div className="mt-4">
                           <Alert
-                            title={intl.formatMessage(
+                            title={formatMessage(
                               messages.disabledMediaServerLoginWarning,
                               {
                                 applicationTitle:
@@ -197,12 +188,12 @@ const SettingsUsers = () => {
 
                 <div className="form-row">
                   <label htmlFor="newPlexLogin" className="checkbox-label">
-                    {intl.formatMessage(
+                    {formatMessage(
                       messages.newPlexLogin,
                       mediaServerFormatValues
                     )}
                     <span className="label-tip">
-                      {intl.formatMessage(
+                      {formatMessage(
                         messages.newPlexLoginTip,
                         mediaServerFormatValues
                       )}
@@ -226,9 +217,9 @@ const SettingsUsers = () => {
                 >
                   <div className="form-row">
                     <span id="group-label" className="group-label">
-                      {intl.formatMessage(messages.defaultPermissions)}
+                      {messages.defaultPermissions}
                       <span className="label-tip">
-                        {intl.formatMessage(messages.defaultPermissionsTip)}
+                        {messages.defaultPermissionsTip}
                       </span>
                     </span>
                     <div className="form-input-area">
@@ -254,8 +245,8 @@ const SettingsUsers = () => {
                         <ArrowDownOnSquareIcon />
                         <span>
                           {isSubmitting
-                            ? intl.formatMessage(globalMessages.saving)
-                            : intl.formatMessage(globalMessages.save)}
+                            ? globalMessages.saving
+                            : globalMessages.save}
                         </span>
                       </Button>
                     </span>

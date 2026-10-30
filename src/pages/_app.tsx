@@ -14,10 +14,7 @@ import type { AppInitialProps, AppProps } from 'next/app';
 import App from 'next/app';
 import Head from 'next/head';
 import { Toaster } from 'react-hot-toast';
-import { IntlProvider } from 'react-intl';
 import { SWRConfig } from 'swr';
-
-import messages from '@app/i18n/locale/en.json';
 
 // Custom types so we can correctly type our GetInitialProps function
 // with our combined user prop
@@ -56,31 +53,29 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
         },
       }}
     >
-      <IntlProvider locale="en" defaultLocale="en" messages={messages}>
-        <LoadingBar />
-        <SettingsProvider currentSettings={currentSettings}>
-          <InteractionProvider>
-            <Head>
-              <title>{currentSettings.applicationTitle}</title>
-              <meta
-                name="viewport"
-                content="initial-scale=1, viewport-fit=cover, width=device-width"
-              />
-              <PWAHeader applicationTitle={currentSettings.applicationTitle} />
-            </Head>
-            <StatusChecker />
-            <UserContext initialUser={user}>{component}</UserContext>
-            <Toaster
-              position="top-right"
-              toastOptions={{ duration: 4000 }}
-              containerStyle={{
-                zIndex: 10000,
-                paddingTop: 'env(safe-area-inset-top)',
-              }}
+      <LoadingBar />
+      <SettingsProvider currentSettings={currentSettings}>
+        <InteractionProvider>
+          <Head>
+            <title>{currentSettings.applicationTitle}</title>
+            <meta
+              name="viewport"
+              content="initial-scale=1, viewport-fit=cover, width=device-width"
             />
-          </InteractionProvider>
-        </SettingsProvider>
-      </IntlProvider>
+            <PWAHeader applicationTitle={currentSettings.applicationTitle} />
+          </Head>
+          <StatusChecker />
+          <UserContext initialUser={user}>{component}</UserContext>
+          <Toaster
+            position="top-right"
+            toastOptions={{ duration: 4000 }}
+            containerStyle={{
+              zIndex: 10000,
+              paddingTop: 'env(safe-area-inset-top)',
+            }}
+          />
+        </InteractionProvider>
+      </SettingsProvider>
     </SWRConfig>
   );
 };

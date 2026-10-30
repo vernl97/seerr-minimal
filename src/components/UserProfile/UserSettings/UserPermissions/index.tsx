@@ -7,26 +7,20 @@ import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
-import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
-import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 
-const messages = defineMessages(
-  'components.UserProfile.UserSettings.UserPermissions',
-  {
-    toastSettingsSuccess: 'Permissions saved successfully!',
-    toastSettingsFailure: 'Something went wrong while saving settings.',
-    permissions: 'Permissions',
-    unauthorizedDescription: 'You cannot modify your own permissions.',
-  }
-);
+const messages = {
+  toastSettingsSuccess: 'Permissions saved successfully!',
+  toastSettingsFailure: 'Something went wrong while saving settings.',
+  permissions: 'Permissions',
+  unauthorizedDescription: 'You cannot modify your own permissions.',
+};
 
 const UserPermissions = () => {
-  const intl = useIntl();
   const { addToast } = useToasts();
   const router = useRouter();
   const { user: currentUser } = useUser();
@@ -53,14 +47,9 @@ const UserPermissions = () => {
     return (
       <>
         <div className="mb-6">
-          <h3 className="heading">
-            {intl.formatMessage(messages.permissions)}
-          </h3>
+          <h3 className="heading">{messages.permissions}</h3>
         </div>
-        <Alert
-          title={intl.formatMessage(messages.unauthorizedDescription)}
-          type="error"
-        />
+        <Alert title={messages.unauthorizedDescription} type="error" />
       </>
     );
   }
@@ -69,13 +58,13 @@ const UserPermissions = () => {
     <>
       <PageTitle
         title={[
-          intl.formatMessage(messages.permissions),
-          intl.formatMessage(globalMessages.usersettings),
+          messages.permissions,
+          globalMessages.usersettings,
           user?.displayName,
         ]}
       />
       <div className="mb-6">
-        <h3 className="heading">{intl.formatMessage(messages.permissions)}</h3>
+        <h3 className="heading">{messages.permissions}</h3>
       </div>
       <Formik
         initialValues={{
@@ -88,12 +77,12 @@ const UserPermissions = () => {
               permissions: values.currentPermissions ?? 0,
             });
 
-            addToast(intl.formatMessage(messages.toastSettingsSuccess), {
+            addToast(messages.toastSettingsSuccess, {
               autoDismiss: true,
               appearance: 'success',
             });
           } catch {
-            addToast(intl.formatMessage(messages.toastSettingsFailure), {
+            addToast(messages.toastSettingsFailure, {
               autoDismiss: true,
               appearance: 'error',
             });
@@ -127,8 +116,8 @@ const UserPermissions = () => {
                       <ArrowDownOnSquareIcon />
                       <span>
                         {isSubmitting
-                          ? intl.formatMessage(globalMessages.saving)
-                          : intl.formatMessage(globalMessages.save)}
+                          ? globalMessages.saving
+                          : globalMessages.save}
                       </span>
                     </Button>
                   </span>

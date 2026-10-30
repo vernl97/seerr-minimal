@@ -6,16 +6,15 @@ import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
 import RadarrModal from '@app/components/Settings/RadarrModal';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import { Transition } from '@headlessui/react';
 import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/solid';
 import type { RadarrSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Fragment, useState } from 'react';
-import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 
-const messages = defineMessages('components.Settings', {
+const messages = {
   services: 'Services',
   radarrsettings: 'Radarr Settings',
   serviceSettingsDescription:
@@ -26,7 +25,7 @@ const messages = defineMessages('components.Settings', {
   activeProfile: 'Active Profile',
   addradarr: 'Add Radarr Server',
   deleteServer: 'Delete {serverType} Server',
-});
+};
 
 interface ServerInstanceProps {
   hostname: string;
@@ -63,8 +62,6 @@ const ServerInstance = ({
   onEdit,
   onDelete,
 }: ServerInstanceProps) => {
-  const intl = useIntl();
-
   const internalUrl =
     (isSSL ? 'https://' : 'http://') + hostname + ':' + String(port);
   const serviceUrl = externalUrl ?? internalUrl;
@@ -84,16 +81,10 @@ const ServerInstance = ({
                 Radarr
               </a>
             </h3>
-            {isSSL && (
-              <Badge badgeType="success">
-                {intl.formatMessage(messages.ssl)}
-              </Badge>
-            )}
+            {isSSL && <Badge badgeType="success">{messages.ssl}</Badge>}
           </div>
           <p className="mt-1 truncate text-sm leading-5 text-gray-300">
-            <span className="mr-2 font-bold">
-              {intl.formatMessage(messages.address)}
-            </span>
+            <span className="mr-2 font-bold">{messages.address}</span>
             <a
               href={internalUrl}
               target="_blank"
@@ -104,9 +95,7 @@ const ServerInstance = ({
             </a>
           </p>
           <p className="mt-1 truncate text-sm leading-5 text-gray-300">
-            <span className="mr-2 font-bold">
-              {intl.formatMessage(messages.activeProfile)}
-            </span>
+            <span className="mr-2 font-bold">{messages.activeProfile}</span>
             {profileName}
           </p>
         </div>
@@ -127,7 +116,7 @@ const ServerInstance = ({
               className="focus:ring-blue relative -mr-px inline-flex w-0 flex-1 items-center justify-center rounded-bl-lg border border-transparent py-4 text-sm font-medium leading-5 text-gray-200 transition duration-150 ease-in-out hover:text-white focus:z-10 focus:border-gray-500 focus:outline-none"
             >
               <PencilIcon className="mr-2 h-5 w-5" />
-              <span>{intl.formatMessage(globalMessages.edit)}</span>
+              <span>{globalMessages.edit}</span>
             </button>
           </div>
           <div className="-ml-px flex w-0 flex-1">
@@ -136,7 +125,7 @@ const ServerInstance = ({
               className="focus:ring-blue relative inline-flex w-0 flex-1 items-center justify-center rounded-br-lg border border-transparent py-4 text-sm font-medium leading-5 text-gray-200 transition duration-150 ease-in-out hover:text-white focus:z-10 focus:border-gray-500 focus:outline-none"
             >
               <TrashIcon className="mr-2 h-5 w-5" />
-              <span>{intl.formatMessage(globalMessages.delete)}</span>
+              <span>{globalMessages.delete}</span>
             </button>
           </div>
         </div>
@@ -146,7 +135,6 @@ const ServerInstance = ({
 };
 
 const SettingsServices = () => {
-  const intl = useIntl();
   const {
     data: radarrData,
     error: radarrError,
@@ -169,19 +157,10 @@ const SettingsServices = () => {
 
   return (
     <>
-      <PageTitle
-        title={[
-          intl.formatMessage(messages.services),
-          intl.formatMessage(globalMessages.settings),
-        ]}
-      />
+      <PageTitle title={[messages.services, globalMessages.settings]} />
       <div className="mb-6">
-        <h3 className="heading">
-          {intl.formatMessage(messages.radarrsettings)}
-        </h3>
-        <p className="description">
-          {intl.formatMessage(messages.serviceSettingsDescription)}
-        </p>
+        <h3 className="heading">{messages.radarrsettings}</h3>
+        <p className="description">{messages.serviceSettingsDescription}</p>
       </div>
       {editRadarrModal.open && (
         <RadarrModal
@@ -205,15 +184,15 @@ const SettingsServices = () => {
         leaveTo="opacity-0"
       >
         <Modal
-          okText={intl.formatMessage(globalMessages.delete)}
+          okText={globalMessages.delete}
           okButtonType="danger"
           onOk={() => deleteServer()}
           onCancel={() => setDeleteServerModal(false)}
-          title={intl.formatMessage(messages.deleteServer, {
+          title={formatMessage(messages.deleteServer, {
             serverType: 'Radarr',
           })}
         >
-          {intl.formatMessage(messages.deleteserverconfirm)}
+          {messages.deleteserverconfirm}
         </Modal>
       </Transition>
       <div className="section">
@@ -243,7 +222,7 @@ const SettingsServices = () => {
                     }
                   >
                     <PlusIcon />
-                    <span>{intl.formatMessage(messages.addradarr)}</span>
+                    <span>{messages.addradarr}</span>
                   </Button>
                 </div>
               </li>

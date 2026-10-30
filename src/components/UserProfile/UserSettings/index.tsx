@@ -8,19 +8,17 @@ import useSettings from '@app/hooks/useSettings';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
-import defineMessages from '@app/utils/defineMessages';
 import { hasPermission, Permission } from '@server/lib/permissions';
 import { useRouter } from 'next/router';
-import { useIntl } from 'react-intl';
 
-const messages = defineMessages('components.UserProfile.UserSettings', {
+const messages = {
   menuGeneralSettings: 'General',
   menuChangePass: 'Password',
   menuLinkedAccounts: 'Linked Accounts',
   menuPermissions: 'Permissions',
   unauthorizedDescription:
     "You do not have permission to modify this user's settings.",
-});
+};
 
 type UserSettingsProps = {
   children: React.ReactNode;
@@ -31,7 +29,6 @@ const UserSettings = ({ children }: UserSettingsProps) => {
   const settings = useSettings();
   const { user: currentUser } = useUser();
   const { user, error } = useUser({ id: Number(router.query.userId) });
-  const intl = useIntl();
 
   if (!user && !error) {
     return <LoadingSpinner />;
@@ -43,12 +40,12 @@ const UserSettings = ({ children }: UserSettingsProps) => {
 
   const settingsRoutes: SettingsRoute[] = [
     {
-      text: intl.formatMessage(messages.menuGeneralSettings),
-      route: '/settings/main',
-      regex: /\/settings(\/main)?$/,
+      text: messages.menuGeneralSettings,
+      route: '/settings',
+      regex: /\/settings$/,
     },
     {
-      text: intl.formatMessage(messages.menuChangePass),
+      text: messages.menuChangePass,
       route: '/settings/password',
       regex: /\/settings\/password/,
       hidden:
@@ -59,12 +56,12 @@ const UserSettings = ({ children }: UserSettingsProps) => {
           hasPermission(Permission.ADMIN, user?.permissions ?? 0)),
     },
     {
-      text: intl.formatMessage(messages.menuLinkedAccounts),
+      text: messages.menuLinkedAccounts,
       route: '/settings/linked-accounts',
       regex: /\/settings\/linked-accounts/,
     },
     {
-      text: intl.formatMessage(messages.menuPermissions),
+      text: messages.menuPermissions,
       route: '/settings/permissions',
       regex: /\/settings\/permissions/,
       requiredPermission: Permission.MANAGE_USERS,
@@ -75,18 +72,10 @@ const UserSettings = ({ children }: UserSettingsProps) => {
   if (currentUser?.id !== 1 && user.id === 1) {
     return (
       <>
-        <PageTitle
-          title={[
-            intl.formatMessage(globalMessages.usersettings),
-            user.displayName,
-          ]}
-        />
+        <PageTitle title={[globalMessages.usersettings, user.displayName]} />
         <ProfileHeader user={user} isSettingsPage />
         <div className="mt-6">
-          <Alert
-            title={intl.formatMessage(messages.unauthorizedDescription)}
-            type="error"
-          />
+          <Alert title={messages.unauthorizedDescription} type="error" />
         </div>
       </>
     );
@@ -100,12 +89,7 @@ const UserSettings = ({ children }: UserSettingsProps) => {
 
   return (
     <>
-      <PageTitle
-        title={[
-          intl.formatMessage(globalMessages.usersettings),
-          user.displayName,
-        ]}
-      />
+      <PageTitle title={[globalMessages.usersettings, user.displayName]} />
       <ProfileHeader user={user} isSettingsPage />
       <div className="mt-6">
         <SettingsTabs settingsRoutes={settingsRoutes} />

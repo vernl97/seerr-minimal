@@ -1,4 +1,4 @@
-import { debounce } from 'lodash';
+import { debounce } from '@app/utils/debounce';
 import type { MutableRefObject } from 'react';
 import { useEffect, useRef, useState } from 'react';
 

@@ -4,5 +4,4 @@ dist
 config
 pnpm-lock.yaml
 seerr-api.yml
-src/i18n/locale
 next-env.d.ts

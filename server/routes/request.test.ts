@@ -386,3 +386,57 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
     assert.strictEqual(updated.status, MediaStatus.PROCESSING);
   });
 });
+
+describe('GET /request filters', () => {
+  async function seed(
+    tmdbId: number,
+    mediaStatus: MediaStatus,
+    status: MediaRequestStatus
+  ) {
+    const requestedBy = await getRepository(User).findOneOrFail({
+      where: { email: 'demo@seerr.dev' },
+    });
+    const media = await getRepository(Media).save(
+      new Media({ mediaType: MediaType.MOVIE, tmdbId, status: mediaStatus })
+    );
+    return getRepository(MediaRequest).save(
+      new MediaRequest({ type: MediaType.MOVIE, status, media, requestedBy })
+    );
+  }
+
+  it('matches the ready, on the way and problem states', async () => {
+    const ready = await seed(
+      1,
+      MediaStatus.AVAILABLE,
+      MediaRequestStatus.COMPLETED
+    );
+    const onTheWay = await seed(
+      2,
+      MediaStatus.PROCESSING,
+      MediaRequestStatus.PROCESSING
+    );
+    const failed = await seed(
+      3,
+      MediaStatus.PROCESSING,
+      MediaRequestStatus.FAILED
+    );
+    const lost = await seed(
+      4,
+      MediaStatus.DELETED,
+      MediaRequestStatus.COMPLETED
+    );
+
+    const agent = await loginAs('admin@seerr.dev', 'test1234');
+    const ids = async (filter: string) => {
+      const res = await agent.get(`/request?filter=${filter}&take=100`);
+      assert.strictEqual(res.status, 200);
+      return res.body.results
+        .map((r: { id: number }) => r.id)
+        .sort((a: number, b: number) => a - b);
+    };
+
+    assert.deepStrictEqual(await ids('ready'), [ready.id]);
+    assert.deepStrictEqual(await ids('ontheway'), [onTheWay.id]);
+    assert.deepStrictEqual(await ids('problem'), [failed.id, lost.id]);
+  });
+});

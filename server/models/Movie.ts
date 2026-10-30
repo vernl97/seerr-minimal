@@ -73,6 +73,11 @@ export const mapProductionCompany = (
   logoPath: company.logo_path,
 });
 
+// The details page shows the top-billed cast and these crew jobs; nothing else
+// reads credits, and full lists can run to hundreds of people per movie
+const SHOWN_CAST = 6;
+const SHOWN_CREW_JOBS = ['Director', 'Screenplay', 'Writer', 'Story'];
+
 export const mapMovieDetails = (
   movie: TmdbMovieDetails,
   media?: Media
@@ -103,8 +108,10 @@ export const mapMovieDetails = (
   runtime: movie.runtime,
   tagline: movie.tagline,
   credits: {
-    cast: movie.credits.cast.map(mapCast),
-    crew: movie.credits.crew.map(mapCrew),
+    cast: movie.credits.cast.slice(0, SHOWN_CAST).map(mapCast),
+    crew: movie.credits.crew
+      .filter((person) => SHOWN_CREW_JOBS.includes(person.job))
+      .map(mapCrew),
   },
   mediaInfo: media,
 });

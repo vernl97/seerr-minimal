@@ -2,7 +2,6 @@ import TitleCard from '@app/components/TitleCard';
 import useVerticalScroll from '@app/hooks/useVerticalScroll';
 import globalMessages from '@app/i18n/globalMessages';
 import type { MovieResult } from '@server/models/Search';
-import { useIntl } from 'react-intl';
 
 type ListViewProps = {
   items?: MovieResult[];
@@ -19,14 +18,13 @@ const ListView = ({
   onScrollBottom,
   isReachingEnd,
 }: ListViewProps) => {
-  const intl = useIntl();
   useVerticalScroll(onScrollBottom, !isLoading && !isEmpty && !isReachingEnd);
 
   return (
     <>
       {isEmpty && (
         <div className="mt-64 w-full text-center text-2xl text-gray-400">
-          {intl.formatMessage(globalMessages.noresults)}
+          {globalMessages.noresults}
         </div>
       )}
       <ul className="cards-vertical">

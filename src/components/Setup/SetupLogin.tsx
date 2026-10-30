@@ -1,14 +1,12 @@
 import PlexLoginButton from '@app/components/Login/PlexLoginButton';
 import { useUser } from '@app/hooks/useUser';
-import defineMessages from '@app/utils/defineMessages';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
-import { FormattedMessage } from 'react-intl';
 
-const messages = defineMessages('components.Setup', {
+const messages = {
   signin: 'Sign in to your account',
   signinWithPlex: 'Sign in with the Plex account that owns your server',
-});
+};
 
 interface SetupLoginProps {
   onComplete: () => void;
@@ -50,10 +48,10 @@ const SetupLogin = ({ onComplete }: SetupLoginProps) => {
   return (
     <div className="p-4">
       <div className="mb-2 flex justify-center text-xl font-bold">
-        <FormattedMessage {...messages.signin} />
+        {messages.signin}
       </div>
       <div className="mb-2 flex justify-center pb-6 text-sm">
-        <FormattedMessage {...messages.signinWithPlex} />
+        {messages.signinWithPlex}
       </div>
       <div className="flex justify-center bg-black/30 px-10 py-8">
         <PlexLoginButton large onAuthToken={setAuthToken} />

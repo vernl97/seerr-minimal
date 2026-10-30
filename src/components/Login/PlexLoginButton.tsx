@@ -2,13 +2,10 @@ import PlexIcon from '@app/assets/services/plex.svg';
 import Button from '@app/components/Common/Button';
 import { SmallLoadingSpinner } from '@app/components/Common/LoadingSpinner';
 import usePlexLogin from '@app/hooks/usePlexLogin';
-import defineMessages from '@app/utils/defineMessages';
-import { Fragment } from 'react';
-import { FormattedMessage } from 'react-intl';
 
-const messages = defineMessages('components.Login', {
-  loginwithapp: 'Login with {appName}',
-});
+const messages = {
+  loginwith: 'Login with',
+};
 
 interface PlexLoginButtonProps {
   onAuthToken: (authToken: string) => void;
@@ -39,24 +36,10 @@ const PlexLoginButton = ({
       )}
 
       {large ? (
-        <FormattedMessage
-          {...messages.loginwithapp}
-          values={{
-            appName: <PlexIcon className="ml-[0.35em] mt-[2px] w-8" />,
-          }}
-        >
-          {(chunks) => (
-            <>
-              {chunks.map((c, index) =>
-                typeof c === 'string' ? (
-                  <span key={index}>{c}</span>
-                ) : (
-                  <Fragment key={index}>{c}</Fragment>
-                )
-              )}
-            </>
-          )}
-        </FormattedMessage>
+        <>
+          <span>{messages.loginwith}</span>
+          <PlexIcon className="ml-[0.35em] mt-[2px] w-8" />
+        </>
       ) : (
         <PlexIcon className="w-8" />
       )}

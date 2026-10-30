@@ -7,7 +7,7 @@ import RequestBlock from '@app/components/RequestBlock';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
+import { formatMessage } from '@app/utils/formatMessage';
 import { ServerIcon } from '@heroicons/react/24/outline';
 import {
   CheckCircleIcon,
@@ -18,7 +18,6 @@ import { MediaStatus } from '@server/constants/media';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
 import type { MovieDetails } from '@server/models/Movie';
 import axios from 'axios';
-import { useIntl } from 'react-intl';
 
 // Radarr can report one download under several queue entries
 const filterDuplicateDownloads = (
@@ -32,7 +31,7 @@ const filterDuplicateDownloads = (
   });
 };
 
-const messages = defineMessages('components.ManageSlideOver', {
+const messages = {
   manageModalTitle: 'Manage {mediaType}',
   manageModalRequests: 'Requests',
   manageModalMedia: 'Media',
@@ -48,7 +47,7 @@ const messages = defineMessages('components.ManageSlideOver', {
   removemediaerror: 'Something went wrong while removing the media.',
   downloadstatus: 'Downloads',
   markavailable: 'Mark as Available',
-});
+};
 
 interface ManageSlideOverProps {
   show?: boolean;
@@ -64,7 +63,6 @@ const ManageSlideOver = ({
   revalidate,
 }: ManageSlideOverProps) => {
   const { hasPermission } = useUser();
-  const intl = useIntl();
   const { addToast } = useToasts();
 
   const deleteMedia = async () => {
@@ -74,7 +72,7 @@ const ManageSlideOver = ({
         revalidate();
         onClose();
       } catch {
-        addToast(intl.formatMessage(messages.clearmediadataerror), {
+        addToast(messages.clearmediadataerror, {
           appearance: 'error',
           autoDismiss: true,
         });
@@ -88,7 +86,7 @@ const ManageSlideOver = ({
         await axios.delete(`/api/v1/media/${data.mediaInfo.id}/file`);
       } catch (e) {
         if (!axios.isAxiosError(e) || e.response?.status !== 404) {
-          addToast(intl.formatMessage(messages.removemediaerror), {
+          addToast(messages.removemediaerror, {
             appearance: 'error',
             autoDismiss: true,
           });
@@ -122,9 +120,7 @@ const ManageSlideOver = ({
 
     return (
       <div>
-        <h3 className="mb-2 text-xl font-bold">
-          {intl.formatMessage(messages.manageModalMedia)}
-        </h3>
+        <h3 className="mb-2 text-xl font-bold">{messages.manageModalMedia}</h3>
         <div className="space-y-2">
           <a
             href={serviceUrl}
@@ -134,21 +130,21 @@ const ManageSlideOver = ({
           >
             <Button buttonType="ghost" className="w-full">
               <ServerIcon />
-              <span>{intl.formatMessage(messages.openarr)}</span>
+              <span>{messages.openarr}</span>
             </Button>
           </a>
           {canRemoveFile && (
             <div>
               <ConfirmButton
                 onClick={() => deleteMediaFile()}
-                confirmText={intl.formatMessage(globalMessages.areyousure)}
+                confirmText={globalMessages.areyousure}
                 className="w-full"
               >
                 <TrashIcon />
-                <span>{intl.formatMessage(messages.removearr)}</span>
+                <span>{messages.removearr}</span>
               </ConfirmButton>
               <div className="mt-1 text-xs text-gray-400">
-                {intl.formatMessage(messages.manageModalRemoveMediaWarning)}
+                {messages.manageModalRemoveMediaWarning}
               </div>
             </div>
           )}
@@ -160,8 +156,8 @@ const ManageSlideOver = ({
   return (
     <SlideOver
       show={show}
-      title={intl.formatMessage(messages.manageModalTitle, {
-        mediaType: intl.formatMessage(globalMessages.movie),
+      title={formatMessage(messages.manageModalTitle, {
+        mediaType: globalMessages.movie,
       })}
       onClose={() => onClose()}
       subText={data.title}
@@ -170,7 +166,7 @@ const ManageSlideOver = ({
         {(data?.mediaInfo?.downloadStatus ?? []).length > 0 && (
           <div>
             <h3 className="mb-2 text-xl font-bold">
-              {intl.formatMessage(messages.downloadstatus)}
+              {messages.downloadstatus}
             </h3>
             <div className="overflow-hidden rounded-md border border-gray-700 shadow">
               <ul>
@@ -193,7 +189,7 @@ const ManageSlideOver = ({
         {requests.length > 0 && (
           <div>
             <h3 className="mb-2 text-xl font-bold">
-              {intl.formatMessage(messages.manageModalRequests)}
+              {messages.manageModalRequests}
             </h3>
             <div className="overflow-hidden rounded-md border border-gray-700 shadow">
               <ul>
@@ -216,7 +212,7 @@ const ManageSlideOver = ({
         {hasPermission(Permission.ADMIN) && data?.mediaInfo && (
           <div>
             <h3 className="mb-2 text-xl font-bold">
-              {intl.formatMessage(messages.manageModalAdvanced)}
+              {messages.manageModalAdvanced}
             </h3>
             <div className="space-y-2">
               {data.mediaInfo.status !== MediaStatus.AVAILABLE && (
@@ -226,22 +222,20 @@ const ManageSlideOver = ({
                   buttonType="success"
                 >
                   <CheckCircleIcon />
-                  <span>{intl.formatMessage(messages.markavailable)}</span>
+                  <span>{messages.markavailable}</span>
                 </Button>
               )}
               <div>
                 <ConfirmButton
                   onClick={() => deleteMedia()}
-                  confirmText={intl.formatMessage(globalMessages.areyousure)}
+                  confirmText={globalMessages.areyousure}
                   className="w-full"
                 >
                   <DocumentMinusIcon />
-                  <span>
-                    {intl.formatMessage(messages.manageModalClearMedia)}
-                  </span>
+                  <span>{messages.manageModalClearMedia}</span>
                 </ConfirmButton>
                 <div className="mt-2 text-xs text-gray-400">
-                  {intl.formatMessage(messages.manageModalClearMediaWarning)}
+                  {messages.manageModalClearMediaWarning}
                 </div>
               </div>
             </div>
