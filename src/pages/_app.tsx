@@ -6,17 +6,14 @@ import { InteractionProvider } from '@app/context/InteractionContext';
 import { SettingsProvider } from '@app/context/SettingsContext';
 import { UserContext } from '@app/context/UserContext';
 import type { User } from '@app/hooks/useUser';
-import { Permission, useUser } from '@app/hooks/useUser';
 import '@app/styles/globals.css';
 import { polyfillIntl } from '@app/utils/polyfillIntl';
 import { getHostAndPort } from '@app/utils/urlHelper';
-import { MediaServerType } from '@server/constants/server';
 import type { PublicSettingsResponse } from '@server/interfaces/api/settingsInterfaces';
 import axios from 'axios';
 import type { AppInitialProps, AppProps } from 'next/app';
 import App from 'next/app';
 import Head from 'next/head';
-import { useEffect } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { IntlProvider } from 'react-intl';
 import { SWRConfig } from 'swr';
@@ -40,49 +37,6 @@ const CoreApp: Omit<NextAppComponentType, 'origGetInitialProps'> = ({
   currentSettings,
 }: ExtendedAppProps) => {
   let component: React.ReactNode;
-
-  const { hasPermission } = useUser();
-
-  useEffect(() => {
-    const requestsCount = async () => {
-      const response = await axios.get('/api/v1/request/count');
-      return response.data;
-    };
-
-    // Cast navigator to a type that includes setAppBadge and clearAppBadge
-    // to avoid TypeScript errors while ensuring these methods exist before calling them.
-    const newNavigator = navigator as unknown as {
-      setAppBadge?: (count: number) => Promise<void>;
-      clearAppBadge?: () => Promise<void>;
-    };
-
-    const handleBadgeUpdate = () => {
-      if ('setAppBadge' in newNavigator) {
-        if (
-          !router.pathname.match(/(login|setup)/) &&
-          hasPermission(Permission.ADMIN)
-        ) {
-          requestsCount().then((data) => {
-            if (data.pending > 0) {
-              newNavigator.setAppBadge?.(data.pending);
-            } else {
-              newNavigator.clearAppBadge?.();
-            }
-          });
-        } else {
-          newNavigator.clearAppBadge?.();
-        }
-      }
-    };
-
-    handleBadgeUpdate();
-
-    window.addEventListener('focus', handleBadgeUpdate);
-
-    return () => {
-      window.removeEventListener('focus', handleBadgeUpdate);
-    };
-  }, [hasPermission, router.pathname]);
 
   if (router.pathname.match(/(login|setup)/)) {
     component = <Component {...pageProps} />;
@@ -139,14 +93,10 @@ CoreApp.getInitialProps = async (initialProps) => {
     initialized: false,
     applicationTitle: '',
     applicationUrl: '',
-    hideAvailable: false,
-    hideRequested: false,
     localLogin: true,
     mediaServerLogin: true,
-    mediaServerType: MediaServerType.NOT_CONFIGURED,
     cacheImages: false,
     newPlexLogin: true,
-    youtubeUrl: '',
     plexClientIdentifier: '',
   };
 

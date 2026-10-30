@@ -9,7 +9,5 @@ config/*.json
 *.tsbuildinfo
 .eslintcache
 report.xml
-cypress/videos/
-cypress/screenshots/
 cache/
 next-env.d.ts

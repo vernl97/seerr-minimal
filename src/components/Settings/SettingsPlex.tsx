@@ -33,9 +33,6 @@ const messages = defineMessages('components.Settings', {
   toastPlexRefresh: 'Retrieving server list from Plex…',
   toastPlexRefreshSuccess: 'Plex server list retrieved successfully!',
   toastPlexRefreshFailure: 'Failed to retrieve Plex server list.',
-  toastPlexSyncFailure: 'Failed to sync Plex libraries.',
-  invalidurlerror: 'Unable to connect to {mediaServerName} server.',
-  toggleLibraryFailure: 'Failed to update library.',
   toastPlexConnecting: 'Attempting to connect to Plex…',
   toastPlexConnectingSuccess: 'Plex connection established successfully!',
   toastPlexConnectingFailure: 'Failed to connect to Plex.',
@@ -44,38 +41,12 @@ const messages = defineMessages('components.Settings', {
   hostname: 'Hostname or IP Address',
   port: 'Port',
   enablessl: 'Use SSL',
-  plexlibraries: 'Plex Libraries',
-  plexlibrariesDescription:
-    'The libraries Seerr scans for titles. Set up and save your Plex connection settings, then click the button below if no libraries are listed.',
-  scanning: 'Syncing…',
-  scan: 'Sync Libraries',
-  manualscan: 'Manual Library Scan',
-  manualscanDescription:
-    "Normally, this will only be run once every 24 hours. Seerr will check your Plex server's recently added more aggressively. If this is your first time configuring Plex, a one-time full manual library scan is recommended!",
-  notrunning: 'Not Running',
-  currentlibrary: 'Current Library: {name}',
-  librariesRemaining: 'Libraries Remaining: {count}',
-  startscan: 'Start Scan',
-  cancelscan: 'Cancel Scan',
   validationHostnameRequired: 'You must provide a valid hostname or IP address',
   validationPortRequired: 'You must provide a valid port number',
   webAppUrl: '<WebAppLink>Web App</WebAppLink> URL',
   webAppUrlTip:
     'Optionally direct users to the web app on your server instead of https://app.plex.tv/desktop',
-  tautulliSettings: 'Tautulli Settings',
-  tautulliSettingsDescription:
-    'Optionally configure the settings for your Tautulli server. Seerr fetches watch history data for your Plex media from Tautulli.',
-  urlBase: 'URL Base',
-  tautulliApiKey: 'API Key',
-  externalUrl: 'External URL',
-  validationApiKey: 'You must provide an API key',
   validationUrl: 'You must provide a valid URL',
-  validationUrlTrailingSlash: 'URL must not end in a trailing slash',
-  validationUrlBaseLeadingSlash: 'URL base must have a leading slash',
-  validationUrlBaseTrailingSlash: 'URL base must not end in a trailing slash',
-  toastTautulliSettingsSuccess: 'Tautulli settings saved successfully!',
-  toastTautulliSettingsFailure:
-    'Something went wrong while saving Tautulli settings.',
 });
 
 interface PresetServerDisplay {

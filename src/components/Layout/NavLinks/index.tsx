@@ -38,11 +38,7 @@ const navLinks: NavLink[] = [
   },
 ];
 
-interface NavLinksProps {
-  pendingRequestsCount: number;
-}
-
-const NavLinks = ({ pendingRequestsCount }: NavLinksProps) => {
+const NavLinks = () => {
   const intl = useIntl();
   const router = useRouter();
   const { hasPermission } = useUser();
@@ -69,13 +65,6 @@ const NavLinks = ({ pendingRequestsCount }: NavLinksProps) => {
               }`}
             >
               {intl.formatMessage(menuMessages[link.messagesKey])}
-              {link.messagesKey === 'requests' &&
-                pendingRequestsCount > 0 &&
-                hasPermission(Permission.MANAGE_REQUESTS) && (
-                  <span className="rounded-full bg-orange-400 px-1.5 text-xs font-semibold leading-5 text-gray-900">
-                    {pendingRequestsCount}
-                  </span>
-                )}
             </Link>
           );
         })}

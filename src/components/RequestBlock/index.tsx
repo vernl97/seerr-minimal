@@ -7,11 +7,9 @@ import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import {
   CalendarIcon,
-  CheckIcon,
   EyeIcon,
   TrashIcon,
   UserIcon,
-  XMarkIcon,
 } from '@heroicons/react/24/solid';
 import { MediaRequestStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
@@ -25,8 +23,6 @@ const messages = defineMessages('components.RequestBlock', {
   requestdate: 'Request Date',
   requestedby: 'Requested By',
   lastmodifiedby: 'Last Modified By',
-  approve: 'Approve Request',
-  decline: 'Decline Request',
   delete: 'Delete Request',
 });
 
@@ -39,17 +35,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
   const { user } = useUser();
   const intl = useIntl();
   const [isUpdating, setIsUpdating] = useState(false);
-
-  const updateRequest = async (type: 'approve' | 'decline'): Promise<void> => {
-    setIsUpdating(true);
-    await axios.post(`/api/v1/request/${request.id}/${type}`);
-
-    if (onUpdate) {
-      onUpdate();
-      mutate('/api/v1/request/count');
-    }
-    setIsUpdating(false);
-  };
 
   const deleteRequest = async () => {
     setIsUpdating(true);
@@ -128,59 +113,23 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
             )}
           </div>
           <div className="ml-2 flex flex-shrink-0 flex-wrap">
-            {request.status === MediaRequestStatus.PENDING && (
-              <>
-                <Tooltip content={intl.formatMessage(messages.approve)}>
-                  <Button
-                    buttonType="success"
-                    className="mr-1"
-                    onClick={() => updateRequest('approve')}
-                    disabled={isUpdating}
-                  >
-                    <CheckIcon className="icon-sm" />
-                  </Button>
-                </Tooltip>
-                <Tooltip content={intl.formatMessage(messages.decline)}>
-                  <Button
-                    buttonType="danger"
-                    className="mr-1"
-                    onClick={() => updateRequest('decline')}
-                    disabled={isUpdating}
-                  >
-                    <XMarkIcon />
-                  </Button>
-                </Tooltip>
-              </>
-            )}
-            {request.status !== MediaRequestStatus.PENDING && (
-              <Tooltip content={intl.formatMessage(messages.delete)}>
-                <Button
-                  buttonType="danger"
-                  onClick={() => deleteRequest()}
-                  disabled={isUpdating}
-                >
-                  <TrashIcon className="icon-sm" />
-                </Button>
-              </Tooltip>
-            )}
+            <Tooltip content={intl.formatMessage(messages.delete)}>
+              <Button
+                buttonType="danger"
+                onClick={() => deleteRequest()}
+                disabled={isUpdating}
+              >
+                <TrashIcon className="icon-sm" />
+              </Button>
+            </Tooltip>
           </div>
         </div>
         <div className="mt-2 sm:flex sm:justify-between">
           <div className="sm:flex">
             <div className="mr-6 flex items-center text-sm leading-5">
-              {request.status === MediaRequestStatus.APPROVED && (
+              {request.status === MediaRequestStatus.PROCESSING && (
                 <Badge badgeType="success">
-                  {intl.formatMessage(globalMessages.approved)}
-                </Badge>
-              )}
-              {request.status === MediaRequestStatus.DECLINED && (
-                <Badge badgeType="danger">
-                  {intl.formatMessage(globalMessages.declined)}
-                </Badge>
-              )}
-              {request.status === MediaRequestStatus.PENDING && (
-                <Badge badgeType="warning">
-                  {intl.formatMessage(globalMessages.pending)}
+                  {intl.formatMessage(globalMessages.processing)}
                 </Badge>
               )}
               {request.status === MediaRequestStatus.FAILED && (

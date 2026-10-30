@@ -1,4 +1,3 @@
-import Spinner from '@app/assets/spinner.svg';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
@@ -9,13 +8,8 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
-import {
-  ArrowPathIcon,
-  CheckIcon,
-  TrashIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/solid';
-import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
+import { ArrowPathIcon, TrashIcon } from '@heroicons/react/24/solid';
+import { MediaRequestStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
 import type { RequestResultsResponse } from '@server/interfaces/api/requestInterfaces';
@@ -29,14 +23,12 @@ import useSWR, { mutate } from 'swr';
 
 const messages = defineMessages('components.RequestList.RequestItem', {
   failedretry: 'Something went wrong while retrying the request.',
-  failedmodify: 'Something went wrong while modifying the request.',
   requested: 'Requested',
   requesteddate: 'Requested',
   modified: 'Modified',
   modifieduserdate: '{date} by {user}',
   mediaerror: '{mediaType} Not Found',
   deleterequest: 'Delete Request',
-  cancelRequest: 'Cancel Request',
   tmdbid: 'TMDB ID',
   unknowntitle: 'Unknown Title',
   removearr: 'Remove from {arr}',
@@ -96,12 +88,9 @@ const RequestItemError = ({
                 <span className="card-field-name">
                   {intl.formatMessage(globalMessages.status)}
                 </span>
-                {requestData.status === MediaRequestStatus.DECLINED ||
-                requestData.status === MediaRequestStatus.FAILED ? (
+                {requestData.status === MediaRequestStatus.FAILED ? (
                   <Badge badgeType="danger">
-                    {requestData.status === MediaRequestStatus.DECLINED
-                      ? intl.formatMessage(globalMessages.declined)
-                      : intl.formatMessage(globalMessages.failed)}
+                    {intl.formatMessage(globalMessages.failed)}
                   </Badge>
                 ) : (
                   <StatusBadge
@@ -250,7 +239,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
   });
   const { addToast } = useToasts();
   const intl = useIntl();
-  const { user, hasPermission } = useUser();
+  const { hasPermission } = useUser();
   const url = `/api/v1/movie/${request.media.tmdbId}`;
   const { data: title, error } = useSWR<MovieDetails>(inView ? url : null);
   const { data: requestData, mutate: revalidate } = useSWR<
@@ -266,27 +255,6 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
   });
 
   const [isRetrying, setRetrying] = useState(false);
-  const [updatingType, setUpdatingType] = useState<
-    'approve' | 'decline' | null
-  >(null);
-
-  const modifyRequest = async (type: 'approve' | 'decline') => {
-    setUpdatingType(type);
-    try {
-      await axios.post(`/api/v1/request/${request.id}/${type}`);
-      revalidate();
-      revalidateList();
-      mutate('/api/v1/request/count');
-    } catch {
-      addToast(intl.formatMessage(messages.failedmodify), {
-        autoDismiss: true,
-        appearance: 'error',
-      });
-    } finally {
-      setUpdatingType(null);
-    }
-  };
-
   const deleteRequest = async () => {
     await axios.delete(`/api/v1/request/${request.id}`);
 
@@ -406,24 +374,12 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
               <span className="card-field-name">
                 {intl.formatMessage(globalMessages.status)}
               </span>
-              {requestData.status === MediaRequestStatus.DECLINED ? (
-                <Badge badgeType="danger">
-                  {intl.formatMessage(globalMessages.declined)}
-                </Badge>
-              ) : requestData.status === MediaRequestStatus.FAILED ? (
+              {requestData.status === MediaRequestStatus.FAILED ? (
                 <Badge
                   badgeType="danger"
                   href={`/${requestData.type}/${requestData.media.tmdbId}?manage=1`}
                 >
                   {intl.formatMessage(globalMessages.failed)}
-                </Badge>
-              ) : requestData.status === MediaRequestStatus.PENDING &&
-                requestData.media.status === MediaStatus.DELETED ? (
-                <Badge
-                  badgeType="warning"
-                  href={`/${requestData.type}/${requestData.media.tmdbId}?manage=1`}
-                >
-                  {intl.formatMessage(globalMessages.pending)}
                 </Badge>
               ) : (
                 <StatusBadge
@@ -564,72 +520,32 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                 </span>
               </Button>
             )}
-          {requestData.status !== MediaRequestStatus.PENDING &&
-            hasPermission(Permission.MANAGE_REQUESTS) && (
-              <>
-                <ConfirmButton
-                  onClick={() => deleteRequest()}
-                  confirmText={intl.formatMessage(globalMessages.areyousure)}
-                  className="w-full"
-                >
-                  <TrashIcon />
-                  <span>{intl.formatMessage(messages.deleterequest)}</span>
-                </ConfirmButton>
-                {request.canRemove && (
-                  <ConfirmButton
-                    onClick={() => deleteMediaFile()}
-                    confirmText={intl.formatMessage(globalMessages.areyousure)}
-                    className="w-full"
-                  >
-                    <TrashIcon />
-                    <span>
-                      {intl.formatMessage(messages.removearr, {
-                        arr: request.type === 'movie' ? 'Radarr' : 'Sonarr',
-                      })}
-                    </span>
-                  </ConfirmButton>
-                )}
-              </>
-            )}
-          {requestData.status === MediaRequestStatus.PENDING &&
-            hasPermission(Permission.MANAGE_REQUESTS) && (
-              <div className="flex w-full flex-row space-x-2">
-                <span className="w-full">
-                  <Button
-                    className="w-full"
-                    buttonType="success"
-                    onClick={() => modifyRequest('approve')}
-                    disabled={updatingType !== null}
-                  >
-                    {updatingType === 'approve' ? <Spinner /> : <CheckIcon />}
-                    <span>{intl.formatMessage(globalMessages.approve)}</span>
-                  </Button>
-                </span>
-                <span className="w-full">
-                  <Button
-                    className="w-full"
-                    buttonType="danger"
-                    onClick={() => modifyRequest('decline')}
-                    disabled={updatingType !== null}
-                  >
-                    {updatingType === 'decline' ? <Spinner /> : <XMarkIcon />}
-                    <span>{intl.formatMessage(globalMessages.decline)}</span>
-                  </Button>
-                </span>
-              </div>
-            )}
-          {requestData.status === MediaRequestStatus.PENDING &&
-            !hasPermission(Permission.MANAGE_REQUESTS) &&
-            requestData.requestedBy.id === user?.id && (
+          {hasPermission(Permission.MANAGE_REQUESTS) && (
+            <>
               <ConfirmButton
                 onClick={() => deleteRequest()}
                 confirmText={intl.formatMessage(globalMessages.areyousure)}
                 className="w-full"
               >
-                <XMarkIcon />
-                <span>{intl.formatMessage(messages.cancelRequest)}</span>
+                <TrashIcon />
+                <span>{intl.formatMessage(messages.deleterequest)}</span>
               </ConfirmButton>
-            )}
+              {request.canRemove && (
+                <ConfirmButton
+                  onClick={() => deleteMediaFile()}
+                  confirmText={intl.formatMessage(globalMessages.areyousure)}
+                  className="w-full"
+                >
+                  <TrashIcon />
+                  <span>
+                    {intl.formatMessage(messages.removearr, {
+                      arr: 'Radarr',
+                    })}
+                  </span>
+                </ConfirmButton>
+              )}
+            </>
+          )}
         </div>
       </div>
     </>

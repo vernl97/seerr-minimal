@@ -25,13 +25,9 @@ const Search = () => {
     titles,
     fetchMore,
     error,
-  } = useDiscover<MovieResult>(
-    `/api/v1/search`,
-    {
-      query: router.query.query,
-    },
-    { hideAvailable: false, hideRequested: false }
-  );
+  } = useDiscover<MovieResult>(`/api/v1/search`, {
+    query: router.query.query,
+  });
 
   if (error) {
     return <ErrorPage statusCode={500} />;

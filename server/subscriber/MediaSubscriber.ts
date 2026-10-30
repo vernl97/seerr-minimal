@@ -12,21 +12,6 @@ import { EventSubscriber, In } from 'typeorm';
 
 @EventSubscriber()
 export class MediaSubscriber implements EntitySubscriberInterface<Media> {
-  private async updateChildRequestStatus(manager: EntityManager, event: Media) {
-    const requestRepository = manager.getRepository(MediaRequest);
-
-    const requests = await requestRepository.find({
-      where: { media: { id: event.id } },
-    });
-
-    for (const request of requests) {
-      if (request.status === MediaRequestStatus.PENDING) {
-        request.status = MediaRequestStatus.APPROVED;
-        await requestRepository.save(request);
-      }
-    }
-  }
-
   private async updateRelatedMediaRequest(
     manager: EntityManager,
     event: Media
@@ -39,7 +24,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       },
       where: {
         media: { id: event.id },
-        status: In([MediaRequestStatus.APPROVED, MediaRequestStatus.FAILED]),
+        status: In([MediaRequestStatus.PROCESSING, MediaRequestStatus.FAILED]),
       },
     });
 
@@ -63,32 +48,6 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       for (const request of completedRequests) {
         await requestRepository.save(request);
       }
-    }
-  }
-
-  public async beforeUpdate(event: UpdateEvent<Media>): Promise<void> {
-    if (!event.entity || !event.databaseEntity) {
-      return;
-    }
-
-    try {
-      if (
-        event.entity.status === MediaStatus.AVAILABLE &&
-        event.databaseEntity?.status === MediaStatus.PENDING
-      ) {
-        await withNestedTransaction(event.manager, async (manager) => {
-          await this.updateChildRequestStatus(manager, event.entity as Media);
-        });
-      }
-    } catch (e) {
-      logger.error(
-        'Error while updating child request status in beforeUpdate subscriber',
-        {
-          label: 'Media',
-          mediaId: event.entity.id,
-          errorMessage: e instanceof Error ? e.message : String(e),
-        }
-      );
     }
   }
 

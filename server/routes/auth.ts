@@ -1,5 +1,4 @@
 import PlexTvAPI from '@server/api/plextv';
-import { MediaServerType } from '@server/constants/server';
 import { UserType } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
@@ -39,11 +38,8 @@ authRoutes.post('/plex', async (req, res, next) => {
     });
   }
 
-  if (
-    settings.main.mediaServerType != MediaServerType.NOT_CONFIGURED &&
-    (settings.main.mediaServerLogin === false ||
-      settings.main.mediaServerType != MediaServerType.PLEX)
-  ) {
+  // Setup always signs the first admin in through Plex.
+  if (!settings.main.mediaServerLogin && (await userRepository.count()) > 0) {
     return res.status(500).json({ error: 'Plex login is disabled' });
   }
   try {
@@ -71,8 +67,6 @@ authRoutes.post('/plex', async (req, res, next) => {
         userType: UserType.PLEX,
       });
 
-      settings.main.mediaServerType = MediaServerType.PLEX;
-      await settings.save();
       startJobs();
 
       await userRepository.save(user);
@@ -178,15 +172,6 @@ authRoutes.post('/plex', async (req, res, next) => {
           status: 403,
           message: 'Access denied.',
         });
-      }
-
-      if (
-        settings.main.mediaServerType === MediaServerType.NOT_CONFIGURED &&
-        user.id === mainUser.id
-      ) {
-        settings.main.mediaServerType = MediaServerType.PLEX;
-        await settings.save();
-        startJobs();
       }
     }
 

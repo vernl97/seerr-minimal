@@ -7,6 +7,7 @@ import RequestItem from '@app/components/RequestList/RequestItem';
 import { useUpdateQueryParams } from '@app/hooks/useUpdateQueryParams';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
+import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import {
@@ -36,8 +37,6 @@ const messages = defineMessages('components.RequestList', {
 
 enum Filter {
   ALL = 'all',
-  PENDING = 'pending',
-  APPROVED = 'approved',
   PROCESSING = 'processing',
   AVAILABLE = 'available',
   UNAVAILABLE = 'unavailable',
@@ -90,7 +89,9 @@ const RequestList = () => {
     if (filterString) {
       const filterSettings = JSON.parse(filterString);
 
-      setCurrentFilter(filterSettings.currentFilter);
+      if (Object.values(Filter).includes(filterSettings.currentFilter)) {
+        setCurrentFilter(filterSettings.currentFilter);
+      }
       setCurrentSort(filterSettings.currentSort);
       setCurrentPageSize(filterSettings.currentPageSize);
       if (['asc', 'desc'].includes(filterSettings.currentSortDirection)) {
@@ -122,7 +123,7 @@ const RequestList = () => {
   }
 
   if (!data) {
-    return <LoadingSpinner />;
+    return <ErrorPage statusCode={500} />;
   }
 
   const hasNextPage = data.pageInfo.pages > pageIndex + 1;
@@ -176,12 +177,6 @@ const RequestList = () => {
             >
               <option value="all">
                 {intl.formatMessage(globalMessages.all)}
-              </option>
-              <option value="pending">
-                {intl.formatMessage(globalMessages.pending)}
-              </option>
-              <option value="approved">
-                {intl.formatMessage(globalMessages.approved)}
               </option>
               <option value="completed">
                 {intl.formatMessage(globalMessages.completed)}
@@ -251,17 +246,14 @@ const RequestList = () => {
         </div>
       </div>
 
-      {data.serviceErrors &&
-        data.serviceErrors.radarr.length > 0 &&
+      {data.radarrUnreachable &&
         (hasPermission(Permission.MANAGE_REQUESTS) ||
           hasPermission(Permission.REQUEST_ADVANCED)) && (
           <div className="service-error-banner">
             <ExclamationTriangleIcon className="h-5 w-5 flex-shrink-0" />
             <span>
               {intl.formatMessage(messages.unableToConnect, {
-                services: data.serviceErrors.radarr
-                  .map((s) => s.name)
-                  .join(', '),
+                services: 'Radarr',
               })}
             </span>
           </div>

@@ -12,7 +12,6 @@ import * as Yup from 'yup';
 
 const messages = defineMessages('components.Login', {
   loginwithapp: 'Login with {appName}',
-  username: 'Username',
   email: 'Email Address',
   password: 'Password',
   validationemailrequired: 'You must provide a valid email address',

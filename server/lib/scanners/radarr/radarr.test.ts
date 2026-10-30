@@ -39,11 +39,9 @@ Object.defineProperty(RadarrAPI.prototype, 'getLibraryMoviesByTmdbId', {
 
 setupTestDb();
 
-function configureRadarr(overrides: Partial<RadarrSettings>[] = [{}]): void {
+function configureRadarr(overrides: Partial<RadarrSettings> = {}): void {
   const settings = getSettings();
-  settings.radarr = overrides.map((o, i) => ({
-    id: i,
-    name: `Radarr ${i}`,
+  settings.radarr = {
     hostname: 'localhost',
     port: 7878,
     apiKey: 'test-key',
@@ -53,12 +51,11 @@ function configureRadarr(overrides: Partial<RadarrSettings>[] = [{}]): void {
     activeDirectory: '/movies',
     minimumAvailability: 'released',
     tags: [],
-    isDefault: i === 0,
     syncEnabled: true,
     preventSearch: false,
     externalUrl: '',
-    ...o,
-  })) as RadarrSettings[];
+    ...overrides,
+  } as RadarrSettings;
 }
 
 function fakeRadarrMovie(overrides: Partial<RadarrMovie> = {}): RadarrMovie {
@@ -97,7 +94,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ monitored: false, hasFile: false }),
       ];
@@ -110,7 +107,7 @@ describe('Radarr Scanner', () => {
       assert.strictEqual(updated.status, MediaStatus.UNKNOWN);
     });
 
-    it('declines the attached request so the title can be requested again', async () => {
+    it('removes the attached request so the title can be requested again', async () => {
       const mediaRepository = getRepository(Media);
       const requestRepository = getRepository(MediaRequest);
       const userRepository = getRepository(User);
@@ -128,33 +125,33 @@ describe('Radarr Scanner', () => {
       );
 
       const settings = getSettings();
-      settings.radarr = [];
+      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
-          status: MediaRequestStatus.APPROVED,
+          status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
         })
       );
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 551, monitored: false, hasFile: false }),
       ];
 
       await runWithMockTimers(() => radarrScanner.run());
 
-      const updatedRequest = await requestRepository.findOneOrFail({
+      const updatedRequest = await requestRepository.findOne({
         where: { id: request.id },
       });
 
-      assert.strictEqual(updatedRequest.status, MediaRequestStatus.DECLINED);
+      assert.strictEqual(updatedRequest, null);
     });
 
     it('does not create new media entry when movie is unmonitored and has no file', async () => {
       const mediaRepository = getRepository(Media);
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
 
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 777, monitored: false, hasFile: false }),
@@ -177,7 +174,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 551, monitored: true, hasFile: true }),
       ];
@@ -199,7 +196,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.UNKNOWN;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 552, monitored: true, hasFile: false }),
       ];
@@ -221,7 +218,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.DELETED;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 553, monitored: true, hasFile: false }),
       ];
@@ -243,7 +240,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.AVAILABLE;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 554, monitored: false, hasFile: true }),
       ];
@@ -258,7 +255,7 @@ describe('Radarr Scanner', () => {
   });
 
   describe('orphaned movie cleanup', () => {
-    it('skips cleanup when a standard server has sync disabled', async () => {
+    it('skips cleanup when sync is disabled', async () => {
       const mediaRepository = getRepository(Media);
 
       const media = new Media();
@@ -267,10 +264,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([
-        { syncEnabled: true, id: 0, hostname: 'server-a' },
-        { syncEnabled: false, id: 1, hostname: 'server-b' },
-      ]);
+      configureRadarr({ syncEnabled: false });
 
       getMoviesImpl = async () => [];
 
@@ -282,7 +276,7 @@ describe('Radarr Scanner', () => {
       assert.strictEqual(updated.status, MediaStatus.PROCESSING);
     });
 
-    it('resets PROCESSING to UNKNOWN when movie is not in any Radarr server', async () => {
+    it('resets PROCESSING to UNKNOWN when movie is not in Radarr', async () => {
       const mediaRepository = getRepository(Media);
 
       const media = new Media();
@@ -291,7 +285,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 1, id: 99 })];
 
       await runWithMockTimers(() => radarrScanner.run());
@@ -311,7 +305,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.AVAILABLE;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [];
 
       await runWithMockTimers(() => radarrScanner.run());
@@ -331,7 +325,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 700, monitored: true, hasFile: false }),
       ];
@@ -354,7 +348,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [];
 
       await runWithMockTimers(() => radarrScanner.run());
@@ -363,49 +357,6 @@ describe('Radarr Scanner', () => {
         where: { tmdbId: 800 },
       });
       assert.strictEqual(updated.status, MediaStatus.PROCESSING);
-    });
-
-    it('only resets orphaned movies not found across all servers', async () => {
-      const mediaRepository = getRepository(Media);
-
-      const orphan = new Media();
-      orphan.tmdbId = 901;
-      orphan.mediaType = MediaType.MOVIE;
-      orphan.status = MediaStatus.PROCESSING;
-      await mediaRepository.save(orphan);
-
-      const existing = new Media();
-      existing.tmdbId = 902;
-      existing.mediaType = MediaType.MOVIE;
-      existing.status = MediaStatus.PROCESSING;
-      await mediaRepository.save(existing);
-
-      // Two servers but movie exists on server 1 only
-      configureRadarr([
-        { syncEnabled: true, id: 0, hostname: 'server-a' },
-        { syncEnabled: true, id: 1, hostname: 'server-b' },
-      ]);
-
-      let callCount = 0;
-      getMoviesImpl = async () => {
-        callCount++;
-        if (callCount === 1) {
-          return [fakeRadarrMovie({ tmdbId: 902, id: 10 })];
-        }
-        return [fakeRadarrMovie({ tmdbId: 903, id: 11 })];
-      };
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updatedOrphan = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 901 },
-      });
-      assert.strictEqual(updatedOrphan.status, MediaStatus.UNKNOWN);
-
-      const updatedExisting = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 902 },
-      });
-      assert.strictEqual(updatedExisting.status, MediaStatus.AVAILABLE);
     });
 
     it('does not reset a movie added to Radarr after the scan started', async () => {
@@ -417,7 +368,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 111 })];
       getLibraryMoviesByTmdbIdImpl = async (tmdbId) => [
         fakeRadarrMovie({ tmdbId }),
@@ -440,7 +391,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 111 })];
       getLibraryMoviesByTmdbIdImpl = async () => {
         throw new Error('connect ECONNREFUSED');
@@ -463,7 +414,7 @@ describe('Radarr Scanner', () => {
       media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 111 })];
       getLibraryMoviesByTmdbIdImpl = async () => [
         fakeRadarrMovie({ tmdbId: 111 }),
@@ -480,7 +431,7 @@ describe('Radarr Scanner', () => {
   });
 
   describe('orphaned request handling', () => {
-    it('declines the approved request and resets media to UNKNOWN when the movie is orphaned', async () => {
+    it('removes the processing request and resets media to UNKNOWN when the movie is orphaned', async () => {
       const mediaRepository = getRepository(Media);
       const requestRepository = getRepository(MediaRequest);
       const userRepository = getRepository(User);
@@ -498,17 +449,17 @@ describe('Radarr Scanner', () => {
       );
 
       const settings = getSettings();
-      settings.radarr = [];
+      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
-          status: MediaRequestStatus.APPROVED,
+          status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
         })
       );
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 1, id: 99 })];
 
       await runWithMockTimers(() => radarrScanner.run());
@@ -516,15 +467,15 @@ describe('Radarr Scanner', () => {
       const updatedMedia = await mediaRepository.findOneOrFail({
         where: { tmdbId: 1003596 },
       });
-      const updatedRequest = await requestRepository.findOneOrFail({
+      const updatedRequest = await requestRepository.findOne({
         where: { id: request.id },
       });
 
       assert.strictEqual(updatedMedia.status, MediaStatus.UNKNOWN);
-      assert.strictEqual(updatedRequest.status, MediaRequestStatus.DECLINED);
+      assert.strictEqual(updatedRequest, null);
     });
 
-    it('does not decline the request when the movie still exists in Radarr', async () => {
+    it('does not remove the request when the movie still exists in Radarr', async () => {
       const mediaRepository = getRepository(Media);
       const requestRepository = getRepository(MediaRequest);
       const userRepository = getRepository(User);
@@ -542,17 +493,17 @@ describe('Radarr Scanner', () => {
       );
 
       const settings = getSettings();
-      settings.radarr = [];
+      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
-          status: MediaRequestStatus.APPROVED,
+          status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
         })
       );
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [
         fakeRadarrMovie({ tmdbId: 700, monitored: true, hasFile: false }),
       ];
@@ -562,10 +513,10 @@ describe('Radarr Scanner', () => {
       const updatedRequest = await requestRepository.findOneOrFail({
         where: { id: request.id },
       });
-      assert.strictEqual(updatedRequest.status, MediaRequestStatus.APPROVED);
+      assert.strictEqual(updatedRequest.status, MediaRequestStatus.PROCESSING);
     });
 
-    it('skips cleanup and leaves the request approved when Radarr returns an empty list', async () => {
+    it('skips cleanup and leaves the request processing when Radarr returns an empty list', async () => {
       const mediaRepository = getRepository(Media);
       const requestRepository = getRepository(MediaRequest);
       const userRepository = getRepository(User);
@@ -583,17 +534,17 @@ describe('Radarr Scanner', () => {
       );
 
       const settings = getSettings();
-      settings.radarr = [];
+      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
-          status: MediaRequestStatus.APPROVED,
+          status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
         })
       );
 
-      configureRadarr([{ syncEnabled: true }]);
+      configureRadarr({ syncEnabled: true });
       getMoviesImpl = async () => [];
 
       await runWithMockTimers(() => radarrScanner.run());
@@ -606,10 +557,10 @@ describe('Radarr Scanner', () => {
       });
 
       assert.strictEqual(updatedMedia.status, MediaStatus.PROCESSING);
-      assert.strictEqual(updatedRequest.status, MediaRequestStatus.APPROVED);
+      assert.strictEqual(updatedRequest.status, MediaRequestStatus.PROCESSING);
     });
 
-    it('declineOrphanedRequests throws when the requests relation is not loaded', async () => {
+    it('removeOrphanedRequests throws when the requests relation is not loaded', async () => {
       const media = new Media();
       media.id = 1;
       media.tmdbId = 123;
@@ -619,150 +570,11 @@ describe('Radarr Scanner', () => {
         () =>
           (
             radarrScanner as unknown as {
-              declineOrphanedRequests: (m: Media) => Promise<void>;
+              removeOrphanedRequests: (m: Media) => Promise<void>;
             }
-          ).declineOrphanedRequests(media),
+          ).removeOrphanedRequests(media),
         /without the 'requests' relation loaded/
       );
-    });
-  });
-
-  describe('multi-server reset handling', () => {
-    async function seedProcessingRequest(tmdbId: number, serverId: number) {
-      const mediaRepository = getRepository(Media);
-      const requestRepository = getRepository(MediaRequest);
-      const userRepository = getRepository(User);
-
-      const requestedBy = await userRepository.findOneOrFail({
-        where: { id: 1 },
-      });
-
-      const media = await mediaRepository.save(
-        new Media({
-          tmdbId,
-          mediaType: MediaType.MOVIE,
-          status: MediaStatus.PROCESSING,
-          serviceId: serverId,
-          externalServiceId: 200,
-        })
-      );
-
-      const settings = getSettings();
-      settings.radarr = [];
-
-      return requestRepository.save(
-        new MediaRequest({
-          type: MediaType.MOVIE,
-          status: MediaRequestStatus.APPROVED,
-          media,
-          requestedBy,
-        })
-      );
-    }
-
-    // getMovies takes no server argument and is called once per server.
-    function queueServerResponses(responses: RadarrMovie[][]): void {
-      let call = 0;
-      getMoviesImpl = async () => responses[call++] ?? [];
-    }
-
-    // Distinct hostnames, or run()'s uniqWith collapses the two into one server.
-    function configureTwoServers(): void {
-      configureRadarr([
-        { id: 0, hostname: 'server-a' },
-        { id: 1, hostname: 'server-b' },
-      ]);
-    }
-
-    const abandonedEntry = fakeRadarrMovie({
-      tmdbId: 552,
-      id: 100,
-      titleSlug: 'abandoned-entry',
-      monitored: false,
-      hasFile: false,
-    });
-
-    const downloadingEntry = fakeRadarrMovie({
-      tmdbId: 552,
-      id: 200,
-      titleSlug: 'downloading-entry',
-      monitored: true,
-      hasFile: false,
-    });
-
-    it('leaves the row untouched when the abandoned entry is seen first', async () => {
-      const mediaRepository = getRepository(Media);
-      const requestRepository = getRepository(MediaRequest);
-      const request = await seedProcessingRequest(552, 1);
-
-      configureTwoServers();
-      queueServerResponses([[abandonedEntry], [downloadingEntry]]);
-      getLibraryMoviesByTmdbIdImpl = async () => [downloadingEntry];
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updatedMedia = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 552 },
-      });
-      const updatedRequest = await requestRepository.findOneOrFail({
-        where: { id: request.id },
-      });
-
-      assert.strictEqual(updatedMedia.status, MediaStatus.PROCESSING);
-      assert.strictEqual(updatedMedia.serviceId, 1);
-      assert.strictEqual(updatedMedia.externalServiceId, 200);
-      assert.strictEqual(updatedRequest.status, MediaRequestStatus.APPROVED);
-    });
-
-    it('leaves the row untouched when the abandoned entry is seen second', async () => {
-      const mediaRepository = getRepository(Media);
-      const requestRepository = getRepository(MediaRequest);
-      const request = await seedProcessingRequest(552, 1);
-
-      configureTwoServers();
-      queueServerResponses([[downloadingEntry], [abandonedEntry]]);
-      getLibraryMoviesByTmdbIdImpl = async () => [downloadingEntry];
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updatedMedia = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 552 },
-      });
-      const updatedRequest = await requestRepository.findOneOrFail({
-        where: { id: request.id },
-      });
-
-      assert.strictEqual(updatedMedia.status, MediaStatus.PROCESSING);
-      assert.strictEqual(updatedMedia.serviceId, 0);
-      assert.strictEqual(updatedMedia.externalServiceId, 200);
-      assert.strictEqual(updatedRequest.status, MediaRequestStatus.APPROVED);
-    });
-
-    it('leaves the row untouched when a server has sync disabled', async () => {
-      const mediaRepository = getRepository(Media);
-      const requestRepository = getRepository(MediaRequest);
-      const request = await seedProcessingRequest(552, 1);
-
-      configureRadarr([
-        { id: 0, hostname: 'server-a' },
-        { id: 1, hostname: 'server-b', syncEnabled: false },
-      ]);
-      queueServerResponses([[abandonedEntry]]);
-      getLibraryMoviesByTmdbIdImpl = async () => [abandonedEntry];
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updatedMedia = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 552 },
-      });
-      const updatedRequest = await requestRepository.findOneOrFail({
-        where: { id: request.id },
-      });
-
-      assert.strictEqual(updatedMedia.status, MediaStatus.PROCESSING);
-      assert.strictEqual(updatedMedia.serviceId, 1);
-      assert.strictEqual(updatedMedia.externalServiceId, 200);
-      assert.strictEqual(updatedRequest.status, MediaRequestStatus.APPROVED);
     });
   });
 });

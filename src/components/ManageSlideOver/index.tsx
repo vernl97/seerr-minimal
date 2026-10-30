@@ -14,13 +14,11 @@ import {
   DocumentMinusIcon,
   TrashIcon,
 } from '@heroicons/react/24/solid';
-import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
+import { MediaStatus } from '@server/constants/media';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
-import type { RadarrSettings } from '@server/lib/settings';
 import type { MovieDetails } from '@server/models/Movie';
 import axios from 'axios';
 import { useIntl } from 'react-intl';
-import useSWR from 'swr';
 
 // Radarr can report one download under several queue entries
 const filterDuplicateDownloads = (
@@ -68,9 +66,6 @@ const ManageSlideOver = ({
   const { hasPermission } = useUser();
   const intl = useIntl();
   const { addToast } = useToasts();
-  const { data: radarrData } = useSWR<RadarrSettings[]>(
-    hasPermission(Permission.ADMIN) ? '/api/v1/settings/radarr' : null
-  );
 
   const deleteMedia = async () => {
     if (data.mediaInfo) {
@@ -106,10 +101,8 @@ const ManageSlideOver = ({
     }
   };
 
-  const isDefaultService =
-    radarrData?.some(
-      (radarr) => radarr.isDefault && radarr.id === data.mediaInfo?.serviceId
-    ) ?? false;
+  // serviceUrl is only set while Radarr is configured.
+  const canRemoveFile = hasPermission(Permission.ADMIN);
 
   const markAvailable = async () => {
     if (data.mediaInfo) {
@@ -118,10 +111,7 @@ const ManageSlideOver = ({
     }
   };
 
-  const requests =
-    data.mediaInfo?.requests?.filter(
-      (request) => request.status !== MediaRequestStatus.DECLINED
-    ) ?? [];
+  const requests = data.mediaInfo?.requests ?? [];
 
   const radarrActions = () => {
     const serviceUrl = data.mediaInfo?.serviceUrl;
@@ -147,7 +137,7 @@ const ManageSlideOver = ({
               <span>{intl.formatMessage(messages.openarr)}</span>
             </Button>
           </a>
-          {isDefaultService && (
+          {canRemoveFile && (
             <div>
               <ConfirmButton
                 onClick={() => deleteMediaFile()}

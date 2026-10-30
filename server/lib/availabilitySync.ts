@@ -1,4 +1,4 @@
-import RadarrAPI, { type RadarrMovie } from '@server/api/servarr/radarr';
+import RadarrAPI from '@server/api/servarr/radarr';
 import {
   MediaRequestStatus,
   MediaStatus,
@@ -13,15 +13,20 @@ import logger from '@server/logger';
 
 /**
  * Radarr is the only source of availability, so a movie marked available
- * is reset to DELETED once no Radarr server still has a file for it.
+ * is reset to DELETED once Radarr no longer has a file for it.
  */
 class AvailabilitySync {
   public running = false;
-  private radarrServers: RadarrSettings[];
 
   async run() {
+    const server = getSettings().radarr;
+
+    // Without Radarr nothing could be confirmed, so nothing is reset.
+    if (!server) {
+      return;
+    }
+
     this.running = true;
-    this.radarrServers = getSettings().radarr;
 
     try {
       logger.info(`Starting availability sync...`, {
@@ -33,7 +38,7 @@ class AvailabilitySync {
           throw new Error('Job aborted');
         }
 
-        if (!(await this.mediaExistsInRadarr(media))) {
+        if (!(await this.mediaExistsInRadarr(server, media))) {
           await this.mediaUpdater(media);
         }
       }
@@ -78,13 +83,13 @@ class AvailabilitySync {
     const mediaRepository = getRepository(Media);
 
     try {
-      // An approved request still in flight keeps its Radarr references
+      // A processing request still in flight keeps its Radarr references
       const isMediaProcessing = !!(await getRepository(MediaRequest)
         .createQueryBuilder('request')
         .leftJoinAndSelect('request.media', 'media')
         .where('(media.id = :id)', { id: media.id })
         .andWhere('(request.status = :requestStatus)', {
-          requestStatus: MediaRequestStatus.APPROVED,
+          requestStatus: MediaRequestStatus.PROCESSING,
         })
         .getOne());
 
@@ -94,7 +99,7 @@ class AvailabilitySync {
       }
 
       logger.debug(
-        `The movie [TMDB ID ${media.tmdbId}] was not found in any Radarr instance. Status will be changed to deleted.`,
+        `The movie [TMDB ID ${media.tmdbId}] was not found in Radarr. Status will be changed to deleted.`,
         { label: 'AvailabilitySync' }
       );
 
@@ -107,50 +112,39 @@ class AvailabilitySync {
     }
   }
 
-  private async mediaExistsInRadarr(media: Media): Promise<boolean> {
-    let existsInRadarr = false;
+  private async mediaExistsInRadarr(
+    server: RadarrSettings,
+    media: Media
+  ): Promise<boolean> {
+    const radarrAPI = new RadarrAPI({
+      apiKey: server.apiKey,
+      url: RadarrAPI.buildUrl(server, '/api/v3'),
+    });
 
-    // Check for availability in all of the available radarr servers
-    // If any find the media, we will assume the media exists
-    for (const server of this.radarrServers) {
-      const radarrAPI = new RadarrAPI({
-        apiKey: server.apiKey,
-        url: RadarrAPI.buildUrl(server, '/api/v3'),
-      });
-
-      try {
-        let radarr: RadarrMovie | undefined;
-
-        if (media.externalServiceId) {
-          radarr = await radarrAPI.getMovie({
-            id: media.externalServiceId,
-          });
-        }
-
-        if (radarr && radarr.tmdbId !== media.tmdbId) {
-          continue;
-        }
-
-        if (radarr && radarr.hasFile) {
-          existsInRadarr = true;
-        }
-      } catch (ex) {
-        if (!ex.message.includes('404')) {
-          existsInRadarr = true;
-          logger.debug(
-            `Failure retrieving the movie [TMDB ID ${media.tmdbId}] from Radarr.`,
-            {
-              errorMessage: ex.message,
-              label: 'AvailabilitySync',
-            }
-          );
-        }
+    try {
+      if (!media.externalServiceId) {
+        return false;
       }
 
-      if (existsInRadarr) break;
-    }
+      const radarr = await radarrAPI.getMovie({
+        id: media.externalServiceId,
+      });
 
-    return existsInRadarr;
+      return radarr.tmdbId === media.tmdbId && radarr.hasFile;
+    } catch (ex) {
+      if (ex.message.includes('404')) {
+        return false;
+      }
+
+      logger.debug(
+        `Failure retrieving the movie [TMDB ID ${media.tmdbId}] from Radarr.`,
+        {
+          errorMessage: ex.message,
+          label: 'AvailabilitySync',
+        }
+      );
+      return true;
+    }
   }
 }
 

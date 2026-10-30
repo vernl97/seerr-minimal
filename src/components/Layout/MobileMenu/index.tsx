@@ -1,4 +1,3 @@
-import Badge from '@app/components/Common/Badge';
 import { menuMessages } from '@app/components/Layout/NavLinks';
 import useClickOutside from '@app/hooks/useClickOutside';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -19,13 +18,8 @@ import {
 } from '@heroicons/react/24/solid';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { cloneElement, useEffect, useRef, useState, type JSX } from 'react';
+import { cloneElement, useRef, useState, type JSX } from 'react';
 import { useIntl } from 'react-intl';
-
-interface MobileMenuProps {
-  pendingRequestsCount: number;
-  revalidateRequestsCount: () => void;
-}
 
 interface MenuLink {
   href: string;
@@ -39,10 +33,7 @@ interface MenuLink {
   dataTestId?: string;
 }
 
-const MobileMenu = ({
-  pendingRequestsCount,
-  revalidateRequestsCount,
-}: MobileMenuProps) => {
+const MobileMenu = () => {
   const ref = useRef<HTMLDivElement>(null);
   const intl = useIntl();
   const [isOpen, setIsOpen] = useState(false);
@@ -101,12 +92,6 @@ const MobileMenu = ({
       })
   );
 
-  useEffect(() => {
-    if (pendingRequestsCount) {
-      revalidateRequestsCount();
-    }
-  }, [revalidateRequestsCount, pendingRequestsCount]);
-
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50">
       <Transition
@@ -143,15 +128,6 @@ const MobileMenu = ({
                 className: 'h-5 w-5',
               })}
               <span className="ml-2">{link.content}</span>
-              {link.href === '/requests' &&
-                pendingRequestsCount > 0 &&
-                hasPermission(Permission.MANAGE_REQUESTS) && (
-                  <div className="ml-auto flex">
-                    <Badge className="rounded-md border-indigo-500 bg-gradient-to-br from-indigo-600 to-purple-600">
-                      {pendingRequestsCount}
-                    </Badge>
-                  </div>
-                )}
             </Link>
           );
         })}
@@ -177,25 +153,6 @@ const MobileMenu = ({
                       className: 'h-6 w-6',
                     }
                   )}
-                  {link.href === '/requests' &&
-                    pendingRequestsCount > 0 &&
-                    hasPermission(Permission.MANAGE_REQUESTS) && (
-                      <div className="absolute bottom-3 left-3">
-                        <Badge
-                          className={`bg-gradient-to-br ${
-                            router.pathname.match(link.activeRegExp)
-                              ? 'border-indigo-600 from-indigo-700 to-purple-700'
-                              : 'border-indigo-500 from-indigo-600 to-purple-600'
-                          } flex ${
-                            pendingRequestsCount > 99 ? 'w-6' : 'w-4'
-                          } h-4 items-center justify-center !px-[5px] !py-[7px] text-[8px]`}
-                        >
-                          {pendingRequestsCount > 99
-                            ? '99+'
-                            : pendingRequestsCount}
-                        </Badge>
-                      </div>
-                    )}
                 </Link>
               );
             })}

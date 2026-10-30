@@ -106,90 +106,21 @@ components:
         applicationUrl:
           type: string
           example: https://os.example.com
-        hideAvailable:
-          type: boolean
-          example: false
-        hideRequested:
-          type: boolean
-          example: false
         localLogin:
           type: boolean
           example: true
-        mediaServerType:
-          type: number
-          example: 1
         newPlexLogin:
           type: boolean
           example: true
         defaultPermissions:
           type: number
           example: 32
-    NetworkSettings:
-      type: object
-      properties:
         csrfProtection:
-          type: boolean
-          example: false
-        forceIpv4First:
           type: boolean
           example: false
         trustProxy:
           type: boolean
           example: false
-        proxy:
-          type: object
-          properties:
-            enabled:
-              type: boolean
-              example: false
-            hostname:
-              type: string
-              example: ''
-            port:
-              type: number
-              example: 8080
-            useSsl:
-              type: boolean
-              example: false
-            user:
-              type: string
-              example: ''
-            password:
-              type: string
-              example: ''
-            bypassFilter:
-              type: string
-              example: ''
-            bypassLocalAddresses:
-              type: boolean
-              example: true
-        dnsCache:
-          type: object
-          properties:
-            enabled:
-              type: boolean
-              example: false
-            forceMinTtl:
-              type: number
-              example: 0
-            forceMaxTtl:
-              type: number
-              example: -1
-    PlexLibrary:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-          example: Movies
-        enabled:
-          type: boolean
-          example: false
-      required:
-        - id
-        - name
-        - enabled
     PlexSettings:
       type: object
       properties:
@@ -210,11 +141,6 @@ components:
         useSsl:
           type: boolean
           nullable: true
-        libraries:
-          type: array
-          readOnly: true
-          items:
-            $ref: '#/components/schemas/PlexLibrary'
         webAppUrl:
           type: string
           nullable: true
@@ -347,13 +273,6 @@ components:
     RadarrSettings:
       type: object
       properties:
-        id:
-          type: number
-          example: 0
-          readOnly: true
-        name:
-          type: string
-          example: Radarr Main
         hostname:
           type: string
           example: 127.0.0.1
@@ -380,9 +299,6 @@ components:
         minimumAvailability:
           type: string
           example: In Cinema
-        isDefault:
-          type: boolean
-          example: false
         externalUrl:
           type: string
           example: http://radarr.example.com
@@ -393,7 +309,6 @@ components:
           type: boolean
           example: false
       required:
-        - name
         - hostname
         - port
         - apiKey
@@ -402,7 +317,6 @@ components:
         - activeProfileName
         - activeDirectory
         - minimumAvailability
-        - isDefault
     PublicSettings:
       type: object
       required:
@@ -668,7 +582,7 @@ components:
         status:
           type: number
           example: 0
-          description: Status of the request. 1 = PENDING APPROVAL, 2 = APPROVED, 3 = DECLINED
+          description: Status of the request. 2 = PROCESSING, 4 = FAILED, 5 = COMPLETED
           readOnly: true
         media:
           $ref: '#/components/schemas/MediaInfo'
@@ -706,7 +620,7 @@ components:
         status:
           type: number
           example: 0
-          description: Availability of the media. 1 = `UNKNOWN`, 2 = `PENDING`, 3 = `PROCESSING`, 4 = `PARTIALLY_AVAILABLE`, 5 = `AVAILABLE`, 6 = `DELETED`
+          description: Availability of the media. 1 = `UNKNOWN`, 3 = `PROCESSING`, 4 = `PARTIALLY_AVAILABLE`, 5 = `AVAILABLE`, 6 = `DELETED`
         requests:
           type: array
           readOnly: true
@@ -939,37 +853,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MainSettings'
-  /settings/network:
-    get:
-      summary: Get network settings
-      description: Retrieves all network settings in a JSON object.
-      tags:
-        - settings
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MainSettings'
-    post:
-      summary: Update network settings
-      description: Updates network settings with the provided values.
-      tags:
-        - settings
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/NetworkSettings'
-      responses:
-        '200':
-          description: Values were sucessfully updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NetworkSettings'
   /settings/main/regenerate:
     post:
       summary: Get main settings with newly-generated API key
@@ -1062,7 +945,7 @@ paths:
   /settings/radarr:
     get:
       summary: Get Radarr settings
-      description: Returns all Radarr settings in a JSON array.
+      description: Returns the Radarr settings, or null when Radarr is not configured.
       tags:
         - settings
       responses:
@@ -1071,12 +954,10 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/RadarrSettings'
-    post:
-      summary: Create Radarr instance
-      description: Creates a new Radarr instance from the request body.
+                $ref: '#/components/schemas/RadarrSettings'
+    put:
+      summary: Save Radarr settings
+      description: Replaces the Radarr settings with the request body.
       tags:
         - settings
       requestBody:
@@ -1086,12 +967,19 @@ paths:
             schema:
               $ref: '#/components/schemas/RadarrSettings'
       responses:
-        '201':
-          description: New Radarr instance created
+        '200':
+          description: Radarr settings saved
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/RadarrSettings'
+    delete:
+      summary: Remove Radarr settings
+      tags:
+        - settings
+      responses:
+        '204':
+          description: Radarr settings removed
   /settings/radarr/test:
     post:
       summary: Test Radarr configuration
@@ -1136,73 +1024,6 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ServiceProfile'
-  /settings/radarr/{radarrId}:
-    put:
-      summary: Update Radarr instance
-      description: Updates an existing Radarr instance with the provided values.
-      tags:
-        - settings
-      parameters:
-        - in: path
-          name: radarrId
-          required: true
-          schema:
-            type: integer
-          description: Radarr instance ID
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/RadarrSettings'
-      responses:
-        '200':
-          description: Radarr instance updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RadarrSettings'
-    delete:
-      summary: Delete Radarr instance
-      description: Deletes an existing Radarr instance based on the radarrId parameter.
-      tags:
-        - settings
-      parameters:
-        - in: path
-          name: radarrId
-          required: true
-          schema:
-            type: integer
-          description: Radarr instance ID
-      responses:
-        '200':
-          description: Radarr instance updated
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/RadarrSettings'
-  /settings/radarr/{radarrId}/profiles:
-    get:
-      summary: Get available Radarr profiles
-      description: Returns a list of profiles available on the Radarr server instance in a JSON array.
-      tags:
-        - settings
-      parameters:
-        - in: path
-          name: radarrId
-          required: true
-          schema:
-            type: integer
-          description: Radarr instance ID
-      responses:
-        '200':
-          description: Returned list of profiles
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ServiceProfile'
   /settings/public:
     get:
       summary: Get public settings
@@ -1786,11 +1607,6 @@ paths:
             type: number
             example: 1
             default: 1
-        - in: query
-          name: language
-          schema:
-            type: string
-            example: en
       responses:
         '200':
           description: Results
@@ -1841,9 +1657,7 @@ paths:
             nullable: true
             enum:
               - all
-              - approved
               - available
-              - pending
               - processing
               - unavailable
               - failed
@@ -1900,7 +1714,7 @@ paths:
       description: |
         Creates a new request with the provided media ID and type. The `REQUEST` permission is required.
 
-        If the user has the `ADMIN` or `AUTO_APPROVE` permissions, their request will be auomatically approved.
+        The request is sent to Radarr immediately.
       tags:
         - request
       requestBody:
@@ -1932,7 +1746,7 @@ paths:
     get:
       summary: Gets request counts
       description: |
-        Returns the number of requests by status including pending, approved, available, and completed requests.
+        Returns the number of requests by status including processing, available, and completed requests.
       tags:
         - request
       responses:
@@ -1948,12 +1762,6 @@ paths:
                   movie:
                     type: number
                   tv:
-                    type: number
-                  pending:
-                    type: number
-                  approved:
-                    type: number
-                  declined:
                     type: number
                   processing:
                     type: number
@@ -1984,7 +1792,7 @@ paths:
                 $ref: '#/components/schemas/MediaRequest'
     delete:
       summary: Delete request
-      description: Removes a request. If the user has the `MANAGE_REQUESTS` permission, any request can be removed. Otherwise, only pending requests can be removed.
+      description: Removes a request. If the user has the `MANAGE_REQUESTS` permission, any request can be removed.
       tags:
         - request
       parameters:
@@ -2024,43 +1832,6 @@ paths:
                 $ref: '#/components/schemas/MediaRequest'
         '409':
           description: Only failed requests can be retried
-  /request/{requestId}/{status}:
-    post:
-      summary: Update a request's status
-      description: |
-        Updates a request's status to approved or declined. Also returns the request in a JSON object.
-
-        Requires the `MANAGE_REQUESTS` permission or `ADMIN`.
-      tags:
-        - request
-      parameters:
-        - in: path
-          name: requestId
-          description: Request ID
-          required: true
-          schema:
-            type: string
-            example: '1'
-        - in: path
-          name: status
-          description: New status
-          required: true
-          schema:
-            type: string
-            enum:
-              - approve
-              - decline
-      responses:
-        '200':
-          description: Request status changed
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MediaRequest'
-        '400':
-          description: Status must be approve or decline
-        '409':
-          description: Only pending requests can be approved or declined
   /movie/{movieId}:
     get:
       summary: Get movie details
@@ -2074,11 +1845,6 @@ paths:
           schema:
             type: number
             example: 337401
-        - in: query
-          name: language
-          schema:
-            type: string
-            example: en
       responses:
         '200':
           description: Movie details
@@ -2116,7 +1882,6 @@ paths:
               - partial
               - allavailable
               - processing
-              - pending
               - deleted
         - in: query
           name: sort
@@ -2200,7 +1965,6 @@ paths:
               - available
               - partial
               - processing
-              - pending
               - unknown
               - deleted
       responses:

@@ -5,7 +5,7 @@ A stripped-down fork of [Seerr](https://github.com/seerr-team/seerr) for request
 - Search for a movie, open it, request it, and follow your requests on the home page.
 - Sign in with Plex (users can be imported from your Plex server) or with a local email/password account.
 - Requests go to [Radarr](https://radarr.video/); whether a movie is available is read from Radarr.
-- Admins approve or decline requests, manage users and quotas, and configure notification agents (Discord, email, Gotify, ntfy, Pushbullet, Pushover, Slack, Telegram, webhook, web push).
+- Requests are sent to Radarr immediately. Admins manage users and configure Radarr.
 - Light and dark theme, following your system setting, with a toggle in the header.
 - Supports **SQLite** (default) and **PostgreSQL**.
 
@@ -38,9 +38,9 @@ Then open `http://<host>:5055` and complete the three setup steps:
 
 1. **Sign in** with the Plex account that owns your server; it becomes the admin.
 2. **Configure Plex**: pick your server (used for sign-in and to check that imported users have access).
-3. **Configure Radarr**: add at least one Radarr server and mark it as default (add a second one marked 4K if you want 4K requests).
+3. **Configure Radarr**: add your Radarr server; every request is sent there.
 
-Radarr is scanned hourly to pick up downloaded movies; the schedule can be changed under Settings → Jobs & Cache. The "Version Check" option under Settings → General compares against upstream Seerr and can be turned off.
+Radarr is scanned hourly to pick up downloaded movies. Behind a reverse proxy, turn on "Enable Proxy Support" under Settings → General so client IPs are logged correctly.
 
 ### PostgreSQL
 

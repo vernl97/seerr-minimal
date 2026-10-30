@@ -1,13 +1,10 @@
 import MovieRequestModal from '@app/components/RequestModal/MovieRequestModal';
 import { Transition } from '@headlessui/react';
 import type { MediaStatus } from '@server/constants/media';
-import type { MediaRequest } from '@server/entity/MediaRequest';
-import type { NonFunctionProperties } from '@server/interfaces/api/common';
 
 interface RequestModalProps {
   show: boolean;
   tmdbId: number;
-  editRequest?: NonFunctionProperties<MediaRequest>;
   onComplete?: (newStatus: MediaStatus) => void;
   onCancel?: () => void;
   onUpdating?: (isUpdating: boolean) => void;
@@ -16,7 +13,6 @@ interface RequestModalProps {
 const RequestModal = ({
   show,
   tmdbId,
-  editRequest,
   onComplete,
   onUpdating,
   onCancel,
@@ -37,7 +33,6 @@ const RequestModal = ({
         onCancel={onCancel}
         tmdbId={tmdbId}
         onUpdating={onUpdating}
-        editRequest={editRequest}
       />
     </Transition>
   );

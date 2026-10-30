@@ -22,6 +22,11 @@ const removeNotificationsAndExtras = (settings: any): AllSettings => {
     }
   }
 
+  // 0011 later turns the server list into a single object
+  if (!Array.isArray(settings.radarr)) {
+    return settings;
+  }
+
   // Keep only the regular Radarr servers; a 4K one survives only when it is
   // the sole server, so requests still have somewhere to go
   const radarr: LegacyRadarr[] = settings.radarr ?? [];

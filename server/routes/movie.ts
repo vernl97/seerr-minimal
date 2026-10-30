@@ -13,7 +13,6 @@ movieRoutes.get('/:id', async (req, res, next) => {
   try {
     const tmdbMovie = await tmdb.getMovie({
       movieId: Number(req.params.id),
-      language: req.query.language as string,
     });
 
     const media = await Media.getMedia(tmdbMovie.id, MediaType.MOVIE);

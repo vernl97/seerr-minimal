@@ -13,16 +13,11 @@ export const messages = defineMessages('components.PermissionEdit', {
   usersDescription:
     'Grant permission to manage users. Users with this permission cannot modify users with or grant the Admin privilege.',
   managerequests: 'Manage Requests',
-  managerequestsDescription:
-    'Grant permission to manage media requests. All requests made by a user with this permission will be automatically approved.',
+  managerequestsDescription: 'Grant permission to manage media requests.',
   request: 'Request',
   requestDescription: 'Grant permission to submit requests for media.',
   requestMovies: 'Request Movies',
   requestMoviesDescription: 'Grant permission to submit requests for movies.',
-  autoapprove: 'Auto-Approve',
-  autoapproveDescription: 'Grant automatic approval for all media requests.',
-  autoapproveMovies: 'Auto-Approve Movies',
-  autoapproveMoviesDescription: 'Grant automatic approval for movie requests.',
   viewrequests: 'View Requests',
   viewrequestsDescription:
     'Grant permission to view media requests submitted by other users.',
@@ -90,29 +85,6 @@ export const PermissionEdit = ({
           name: intl.formatMessage(messages.requestMovies),
           description: intl.formatMessage(messages.requestMoviesDescription),
           permission: Permission.REQUEST_MOVIE,
-        },
-      ],
-    },
-    {
-      id: 'autoapprove',
-      name: intl.formatMessage(messages.autoapprove),
-      description: intl.formatMessage(messages.autoapproveDescription),
-      permission: Permission.AUTO_APPROVE,
-      requires: [{ permissions: [Permission.REQUEST] }],
-      children: [
-        {
-          id: 'autoapprovemovies',
-          name: intl.formatMessage(messages.autoapproveMovies),
-          description: intl.formatMessage(
-            messages.autoapproveMoviesDescription
-          ),
-          permission: Permission.AUTO_APPROVE_MOVIE,
-          requires: [
-            {
-              permissions: [Permission.REQUEST, Permission.REQUEST_MOVIE],
-              type: 'or',
-            },
-          ],
         },
       ],
     },

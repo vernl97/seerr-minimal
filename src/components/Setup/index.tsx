@@ -6,8 +6,8 @@ import SettingsPlex from '@app/components/Settings/SettingsPlex';
 import SettingsServices from '@app/components/Settings/SettingsServices';
 import SetupSteps from '@app/components/Setup/SetupSteps';
 import useSettings from '@app/hooks/useSettings';
+import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
-import { MediaServerType } from '@server/constants/server';
 import type { PlexSettings } from '@server/lib/settings';
 import axios from 'axios';
 import Image from 'next/image';
@@ -31,6 +31,7 @@ const Setup = () => {
   const intl = useIntl();
   const [isUpdating, setIsUpdating] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
+  const { user } = useUser();
   const router = useRouter();
   const settings = useSettings();
 
@@ -65,18 +66,11 @@ const Setup = () => {
       router.push('/');
     }
 
-    if (
-      settings.currentSettings.mediaServerType === MediaServerType.PLEX &&
-      currentStep < 2
-    ) {
+    // The admin is signed in once the Plex step is done.
+    if (user && currentStep < 2) {
       setCurrentStep(2);
     }
-  }, [
-    settings.currentSettings.mediaServerType,
-    settings.currentSettings.initialized,
-    router,
-    currentStep,
-  ]);
+  }, [user, settings.currentSettings.initialized, router, currentStep]);
 
   if (settings.currentSettings.initialized) return <></>;
 

@@ -10,7 +10,6 @@ const messages = defineMessages('components.Settings', {
   menuUsers: 'Users',
   menuPlexSettings: 'Plex',
   menuServices: 'Services',
-  menuNetwork: 'Network',
 });
 
 type SettingsLayoutProps = {
@@ -39,11 +38,6 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
       text: intl.formatMessage(messages.menuServices),
       route: '/settings/services',
       regex: /^\/settings\/services/,
-    },
-    {
-      text: intl.formatMessage(messages.menuNetwork),
-      route: '/settings/network',
-      regex: /^\/settings\/network/,
     },
   ];
 

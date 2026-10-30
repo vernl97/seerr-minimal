@@ -15,7 +15,7 @@ interface RequestPosterProps {
 
 type Tone = 'online' | 'busy' | 'asleep' | 'muted';
 
-export type RequestState = 'available' | 'onTheWay' | 'pending' | 'problem';
+export type RequestState = 'available' | 'onTheWay' | 'problem';
 
 export const requestState = (
   request: NonFunctionProperties<MediaRequest>
@@ -23,18 +23,13 @@ export const requestState = (
   const mediaStatus = request.media.status;
 
   if (
-    request.status === MediaRequestStatus.DECLINED ||
     request.status === MediaRequestStatus.FAILED ||
-    (mediaStatus === MediaStatus.DELETED &&
-      request.status !== MediaRequestStatus.PENDING)
+    mediaStatus === MediaStatus.DELETED
   ) {
     return 'problem';
   }
   if (mediaStatus === MediaStatus.AVAILABLE) {
     return 'available';
-  }
-  if (request.status === MediaRequestStatus.PENDING) {
-    return 'pending';
   }
   return 'onTheWay';
 };
@@ -59,24 +54,20 @@ const RequestPoster = ({ request }: RequestPosterProps) => {
   // Same colour language as the server starter: blue when it's there,
   // ginger while it's on its way, pink when something went wrong
   const [label, tone]: [string, Tone] =
-    request.status === MediaRequestStatus.DECLINED
-      ? [intl.formatMessage(globalMessages.declined), 'asleep']
-      : request.status === MediaRequestStatus.FAILED
-        ? [intl.formatMessage(globalMessages.failed), 'asleep']
-        : mediaStatus === MediaStatus.AVAILABLE
-          ? [intl.formatMessage(globalMessages.available), 'online']
-          : request.status === MediaRequestStatus.PENDING
-            ? [intl.formatMessage(globalMessages.pending), 'muted']
-            : mediaStatus === MediaStatus.DELETED
-              ? [intl.formatMessage(globalMessages.deleted), 'asleep']
-              : [
-                  intl.formatMessage(
-                    downloading
-                      ? globalMessages.processing
-                      : globalMessages.requested
-                  ),
-                  'busy',
-                ];
+    request.status === MediaRequestStatus.FAILED
+      ? [intl.formatMessage(globalMessages.failed), 'asleep']
+      : mediaStatus === MediaStatus.AVAILABLE
+        ? [intl.formatMessage(globalMessages.available), 'online']
+        : mediaStatus === MediaStatus.DELETED
+          ? [intl.formatMessage(globalMessages.deleted), 'asleep']
+          : [
+              intl.formatMessage(
+                downloading
+                  ? globalMessages.processing
+                  : globalMessages.requested
+              ),
+              'busy',
+            ];
 
   return (
     <div ref={ref}>

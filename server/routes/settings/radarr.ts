@@ -6,30 +6,30 @@ import { Router } from 'express';
 
 const radarrRoutes = Router();
 
+// The response is null until Radarr is configured.
 radarrRoutes.get('/', (_req, res) => {
-  const settings = getSettings();
-
-  res.status(200).json(settings.radarr);
+  res.status(200).json(getSettings().radarr ?? null);
 });
 
-radarrRoutes.post('/', async (req, res) => {
+radarrRoutes.put<undefined, RadarrSettings, RadarrSettings>(
+  '/',
+  async (req, res) => {
+    const settings = getSettings();
+
+    settings.radarr = req.body;
+    await settings.save();
+
+    return res.status(200).json(settings.radarr);
+  }
+);
+
+radarrRoutes.delete('/', async (_req, res) => {
   const settings = getSettings();
 
-  const newRadarr = req.body as RadarrSettings;
-  const lastItem = settings.radarr[settings.radarr.length - 1];
-  newRadarr.id = lastItem ? lastItem.id + 1 : 0;
-
-  // If we are setting this as the default, clear any previous default first
-  if (req.body.isDefault) {
-    settings.radarr.forEach((radarrInstance) => {
-      radarrInstance.isDefault = false;
-    });
-  }
-
-  settings.radarr = [...settings.radarr, newRadarr];
+  settings.radarr = undefined;
   await settings.save();
 
-  return res.status(201).json(newRadarr);
+  return res.status(204).send();
 });
 
 radarrRoutes.post<
@@ -68,79 +68,6 @@ radarrRoutes.post<
 
     next({ status: 500, message: 'Failed to connect to Radarr' });
   }
-});
-
-radarrRoutes.put<{ id: string }, RadarrSettings, RadarrSettings>(
-  '/:id',
-  async (req, res, next) => {
-    const settings = getSettings();
-
-    const radarrIndex = settings.radarr.findIndex(
-      (r) => r.id === Number(req.params.id)
-    );
-
-    if (radarrIndex === -1) {
-      return next({ status: '404', message: 'Settings instance not found' });
-    }
-
-    // If we are setting this as the default, clear any previous default first
-    if (req.body.isDefault) {
-      settings.radarr.forEach((radarrInstance) => {
-        radarrInstance.isDefault = false;
-      });
-    }
-
-    settings.radarr[radarrIndex] = {
-      ...req.body,
-      id: Number(req.params.id),
-    } as RadarrSettings;
-    await settings.save();
-
-    return res.status(200).json(settings.radarr[radarrIndex]);
-  }
-);
-
-radarrRoutes.get<{ id: string }>('/:id/profiles', async (req, res, next) => {
-  const settings = getSettings();
-
-  const radarrSettings = settings.radarr.find(
-    (r) => r.id === Number(req.params.id)
-  );
-
-  if (!radarrSettings) {
-    return next({ status: '404', message: 'Settings instance not found' });
-  }
-
-  const radarr = new RadarrAPI({
-    apiKey: radarrSettings.apiKey,
-    url: RadarrAPI.buildUrl(radarrSettings, '/api/v3'),
-  });
-
-  const profiles = await radarr.getProfiles();
-
-  return res.status(200).json(
-    profiles.map((profile) => ({
-      id: profile.id,
-      name: profile.name,
-    }))
-  );
-});
-
-radarrRoutes.delete<{ id: string }>('/:id', async (req, res, next) => {
-  const settings = getSettings();
-
-  const radarrIndex = settings.radarr.findIndex(
-    (r) => r.id === Number(req.params.id)
-  );
-
-  if (radarrIndex === -1) {
-    return next({ status: '404', message: 'Settings instance not found' });
-  }
-
-  const removed = settings.radarr.splice(radarrIndex, 1);
-  await settings.save();
-
-  return res.status(200).json(removed[0]);
 });
 
 export default radarrRoutes;

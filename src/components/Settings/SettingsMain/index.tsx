@@ -2,6 +2,7 @@ import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
+import Tooltip from '@app/components/Common/Tooltip';
 import CopyButton from '@app/components/Settings/CopyButton';
 import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import useToasts from '@app/hooks/useToasts';
@@ -31,15 +32,16 @@ const messages = defineMessages('components.Settings.SettingsMain', {
   toastApiKeyFailure: 'Something went wrong while generating a new API key.',
   toastSettingsSuccess: 'Settings saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving settings.',
-  hideAvailable: 'Hide Available Media',
-  hideAvailableTip:
-    'Hide available media from the discover pages but not search results',
-  hideRequested: 'Hide Requested Media',
-  hideRequestedTip:
-    'Hide media that has been requested from the discover pages but not search results',
   cacheImages: 'Enable Image Caching',
   cacheImagesTip:
     'Cache externally sourced images (requires a significant amount of disk space)',
+  trustProxy: 'Enable Proxy Support',
+  trustProxyTip:
+    'Allow Seerr to correctly register client IP addresses behind a proxy',
+  csrfProtection: 'Enable CSRF Protection',
+  csrfProtectionTip: 'Set external API access to read-only (requires HTTPS)',
+  csrfProtectionHoverTip:
+    'Do NOT enable this setting unless you understand what you are doing!',
   validationApplicationTitle: 'You must provide an application title',
   validationApplicationUrl: 'You must provide a valid URL',
   validationApplicationUrlTrailingSlash: 'URL must not end in a trailing slash',
@@ -114,9 +116,9 @@ const SettingsMain = () => {
           initialValues={{
             applicationTitle: data?.applicationTitle,
             applicationUrl: data?.applicationUrl,
-            hideAvailable: data?.hideAvailable,
-            hideRequested: data?.hideRequested,
             cacheImages: data?.cacheImages,
+            trustProxy: data?.trustProxy,
+            csrfProtection: data?.csrfProtection,
           }}
           enableReinitialize
           validationSchema={MainSettingsSchema}
@@ -125,9 +127,9 @@ const SettingsMain = () => {
               await axios.post('/api/v1/settings/main', {
                 applicationTitle: values.applicationTitle,
                 applicationUrl: values.applicationUrl,
-                hideAvailable: values.hideAvailable,
-                hideRequested: values.hideRequested,
                 cacheImages: values.cacheImages,
+                trustProxy: values.trustProxy,
+                csrfProtection: values.csrfProtection,
               });
               mutate('/api/v1/settings/public');
 
@@ -251,44 +253,55 @@ const SettingsMain = () => {
                   </div>
                 </div>
                 <div className="form-row">
-                  <label htmlFor="hideAvailable" className="checkbox-label">
+                  <label htmlFor="trustProxy" className="checkbox-label">
                     <span className="mr-2">
-                      {intl.formatMessage(messages.hideAvailable)}
+                      {intl.formatMessage(messages.trustProxy)}
                     </span>
-                    <SettingsBadge badgeType="experimental" />
+                    <SettingsBadge badgeType="restartRequired" />
                     <span className="label-tip">
-                      {intl.formatMessage(messages.hideAvailableTip)}
+                      {intl.formatMessage(messages.trustProxyTip)}
                     </span>
                   </label>
                   <div className="form-input-area">
                     <Field
                       type="checkbox"
-                      id="hideAvailable"
-                      name="hideAvailable"
+                      id="trustProxy"
+                      name="trustProxy"
                       onChange={() => {
-                        setFieldValue('hideAvailable', !values.hideAvailable);
+                        setFieldValue('trustProxy', !values.trustProxy);
                       }}
                     />
                   </div>
                 </div>
                 <div className="form-row">
-                  <label htmlFor="hideRequested" className="checkbox-label">
+                  <label htmlFor="csrfProtection" className="checkbox-label">
                     <span className="mr-2">
-                      {intl.formatMessage(messages.hideRequested)}
+                      {intl.formatMessage(messages.csrfProtection)}
                     </span>
+                    <SettingsBadge badgeType="advanced" className="mr-2" />
+                    <SettingsBadge badgeType="restartRequired" />
                     <span className="label-tip">
-                      {intl.formatMessage(messages.hideRequestedTip)}
+                      {intl.formatMessage(messages.csrfProtectionTip)}
                     </span>
                   </label>
                   <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="hideRequested"
-                      name="hideRequested"
-                      onChange={() => {
-                        setFieldValue('hideRequested', !values.hideRequested);
-                      }}
-                    />
+                    <Tooltip
+                      content={intl.formatMessage(
+                        messages.csrfProtectionHoverTip
+                      )}
+                    >
+                      <Field
+                        type="checkbox"
+                        id="csrfProtection"
+                        name="csrfProtection"
+                        onChange={() => {
+                          setFieldValue(
+                            'csrfProtection',
+                            !values.csrfProtection
+                          );
+                        }}
+                      />
+                    </Tooltip>
                   </div>
                 </div>
                 <div className="actions">

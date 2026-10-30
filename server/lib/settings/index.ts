@@ -1,4 +1,3 @@
-import { MediaServerType } from '@server/constants/server';
 import { Permission } from '@server/lib/permissions';
 import { runMigrations } from '@server/lib/settings/migrator';
 import { randomBytes, randomUUID } from 'crypto';
@@ -21,9 +20,7 @@ export interface PlexSettings {
   webAppUrl?: string;
 }
 
-export interface DVRSettings {
-  id: number;
-  name: string;
+export interface RadarrSettings {
   hostname: string;
   port: number;
   apiKey: string;
@@ -33,26 +30,11 @@ export interface DVRSettings {
   activeProfileName: string;
   activeDirectory: string;
   tags: number[];
-  isDefault: boolean;
   externalUrl?: string;
   syncEnabled: boolean;
   preventSearch: boolean;
   tagRequests: boolean;
-}
-
-export interface RadarrSettings extends DVRSettings {
   minimumAvailability: string;
-}
-
-export interface ProxySettings {
-  enabled: boolean;
-  hostname: string;
-  port: number;
-  useSsl: boolean;
-  user: string;
-  password: string;
-  bypassFilter: string;
-  bypassLocalAddresses: boolean;
 }
 
 export interface MainSettings {
@@ -61,13 +43,11 @@ export interface MainSettings {
   applicationUrl: string;
   cacheImages: boolean;
   defaultPermissions: number;
-  hideAvailable: boolean;
-  hideRequested: boolean;
   localLogin: boolean;
   mediaServerLogin: boolean;
   newPlexLogin: boolean;
-  mediaServerType: number;
-  youtubeUrl: string;
+  csrfProtection: boolean;
+  trustProxy: boolean;
 }
 
 export interface ProxySettings {
@@ -79,21 +59,6 @@ export interface ProxySettings {
   password: string;
   bypassFilter: string;
   bypassLocalAddresses: boolean;
-}
-
-export interface DnsCacheSettings {
-  enabled: boolean;
-  forceMinTtl?: number;
-  forceMaxTtl?: number;
-}
-
-export interface NetworkSettings {
-  csrfProtection: boolean;
-  forceIpv4First: boolean;
-  trustProxy: boolean;
-  proxy: ProxySettings;
-  dnsCache: DnsCacheSettings;
-  apiRequestTimeout: number;
 }
 
 interface PublicSettings {
@@ -103,14 +68,10 @@ interface PublicSettings {
 interface FullPublicSettings extends PublicSettings {
   applicationTitle: string;
   applicationUrl: string;
-  hideAvailable: boolean;
-  hideRequested: boolean;
   localLogin: boolean;
   mediaServerLogin: boolean;
-  mediaServerType: number;
   cacheImages: boolean;
   newPlexLogin: boolean;
-  youtubeUrl: string;
   plexClientIdentifier: string;
 }
 
@@ -131,10 +92,9 @@ export interface AllSettings {
   sessionSecret?: string;
   main: MainSettings;
   plex: PlexSettings;
-  radarr: RadarrSettings[];
+  radarr?: RadarrSettings;
   public: PublicSettings;
   jobs: Record<JobId, JobSettings>;
-  network: NetworkSettings;
   migrations: string[];
 }
 
@@ -156,13 +116,11 @@ class Settings {
         applicationUrl: '',
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
-        hideAvailable: false,
-        hideRequested: false,
         localLogin: true,
         mediaServerLogin: true,
         newPlexLogin: true,
-        mediaServerType: MediaServerType.NOT_CONFIGURED,
-        youtubeUrl: '',
+        csrfProtection: false,
+        trustProxy: false,
       },
       plex: {
         name: '',
@@ -170,7 +128,6 @@ class Settings {
         port: 32400,
         useSsl: false,
       },
-      radarr: [],
       public: {
         initialized: false,
       },
@@ -193,27 +150,6 @@ class Settings {
         'image-cache-cleanup': {
           schedule: '0 0 5 * * *',
         },
-      },
-      network: {
-        csrfProtection: false,
-        forceIpv4First: false,
-        trustProxy: false,
-        proxy: {
-          enabled: false,
-          hostname: '',
-          port: 8080,
-          useSsl: false,
-          user: '',
-          password: '',
-          bypassFilter: '',
-          bypassLocalAddresses: true,
-        },
-        dnsCache: {
-          enabled: false,
-          forceMinTtl: 0,
-          forceMaxTtl: -1,
-        },
-        apiRequestTimeout: 10000,
       },
       migrations: [],
     };
@@ -238,11 +174,11 @@ class Settings {
     this.data.plex = mergeSettings(this.data.plex, data);
   }
 
-  get radarr(): RadarrSettings[] {
+  get radarr(): RadarrSettings | undefined {
     return this.data.radarr;
   }
 
-  set radarr(data: RadarrSettings[]) {
+  set radarr(data: RadarrSettings | undefined) {
     this.data.radarr = data;
   }
 
@@ -259,14 +195,10 @@ class Settings {
       ...this.data.public,
       applicationTitle: this.data.main.applicationTitle,
       applicationUrl: this.data.main.applicationUrl,
-      hideAvailable: this.data.main.hideAvailable,
-      hideRequested: this.data.main.hideRequested,
       localLogin: this.data.main.localLogin,
       mediaServerLogin: this.data.main.mediaServerLogin,
-      mediaServerType: this.main.mediaServerType,
       cacheImages: this.data.main.cacheImages,
       newPlexLogin: this.data.main.newPlexLogin,
-      youtubeUrl: this.data.main.youtubeUrl,
       plexClientIdentifier: this.data.clientId,
     };
   }
@@ -277,14 +209,6 @@ class Settings {
 
   set jobs(data: Record<JobId, JobSettings>) {
     this.data.jobs = mergeSettings(this.data.jobs, data);
-  }
-
-  get network(): NetworkSettings {
-    return this.data.network;
-  }
-
-  set network(data: NetworkSettings) {
-    this.data.network = mergeSettings(this.data.network, data);
   }
 
   get migrations(): string[] {

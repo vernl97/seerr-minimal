@@ -1,5 +1,4 @@
 import RadarrLogo from '@app/assets/services/radarr.svg';
-import Alert from '@app/components/Common/Alert';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
@@ -20,22 +19,16 @@ const messages = defineMessages('components.Settings', {
   services: 'Services',
   radarrsettings: 'Radarr Settings',
   serviceSettingsDescription:
-    'Configure your {serverType} server(s) below. You can connect multiple {serverType} servers, but only one of them can be marked as default; new requests are sent there.',
+    'Configure the Radarr server that every request is sent to.',
   deleteserverconfirm: 'Are you sure you want to delete this server?',
   ssl: 'SSL',
-  default: 'Default',
   address: 'Address',
   activeProfile: 'Active Profile',
   addradarr: 'Add Radarr Server',
-  noDefaultServer:
-    'At least one {serverType} server must be marked as default in order for {mediaType} requests to be processed.',
-  mediaTypeMovie: 'movie',
   deleteServer: 'Delete {serverType} Server',
 });
 
 interface ServerInstanceProps {
-  name: string;
-  isDefault?: boolean;
   hostname: string;
   port: number;
   isSSL?: boolean;
@@ -45,7 +38,7 @@ interface ServerInstanceProps {
   onDelete: () => void;
 }
 
-export interface DVRTestResponse {
+export interface RadarrTestResponse {
   profiles: {
     id: number;
     name: string;
@@ -61,14 +54,10 @@ export interface DVRTestResponse {
   urlBase?: string;
 }
 
-export type RadarrTestResponse = DVRTestResponse;
-
 const ServerInstance = ({
-  name,
   hostname,
   port,
   profileName,
-  isDefault = false,
   isSSL = false,
   externalUrl,
   onEdit,
@@ -92,10 +81,9 @@ const ServerInstance = ({
                 rel="noopener noreferrer"
                 className="transition duration-300 hover:text-white hover:underline"
               >
-                {name}
+                Radarr
               </a>
             </h3>
-            {isDefault && <Badge>{intl.formatMessage(messages.default)}</Badge>}
             {isSSL && (
               <Badge badgeType="success">
                 {intl.formatMessage(messages.ssl)}
@@ -163,7 +151,7 @@ const SettingsServices = () => {
     data: radarrData,
     error: radarrError,
     mutate: revalidateRadarr,
-  } = useSWR<RadarrSettings[]>('/api/v1/settings/radarr');
+  } = useSWR<RadarrSettings | null>('/api/v1/settings/radarr');
   const [editRadarrModal, setEditRadarrModal] = useState<{
     open: boolean;
     radarr: RadarrSettings | null;
@@ -171,20 +159,10 @@ const SettingsServices = () => {
     open: false,
     radarr: null,
   });
-  const [deleteServerModal, setDeleteServerModal] = useState<{
-    open: boolean;
-    type: 'radarr';
-    serverId: number | null;
-  }>({
-    open: false,
-    type: 'radarr',
-    serverId: null,
-  });
+  const [deleteServerModal, setDeleteServerModal] = useState(false);
   const deleteServer = async () => {
-    await axios.delete(
-      `/api/v1/settings/${deleteServerModal.type}/${deleteServerModal.serverId}`
-    );
-    setDeleteServerModal({ open: false, serverId: null, type: 'radarr' });
+    await axios.delete('/api/v1/settings/radarr');
+    setDeleteServerModal(false);
     revalidateRadarr();
     mutate('/api/v1/settings/public');
   };
@@ -202,9 +180,7 @@ const SettingsServices = () => {
           {intl.formatMessage(messages.radarrsettings)}
         </h3>
         <p className="description">
-          {intl.formatMessage(messages.serviceSettingsDescription, {
-            serverType: 'Radarr',
-          })}
+          {intl.formatMessage(messages.serviceSettingsDescription)}
         </p>
       </div>
       {editRadarrModal.open && (
@@ -220,7 +196,7 @@ const SettingsServices = () => {
       )}
       <Transition
         as={Fragment}
-        show={deleteServerModal.open}
+        show={deleteServerModal}
         enter="transition-opacity ease-in-out duration-300"
         enterFrom="opacity-0"
         enterTo="opacity-100"
@@ -232,13 +208,7 @@ const SettingsServices = () => {
           okText={intl.formatMessage(globalMessages.delete)}
           okButtonType="danger"
           onOk={() => deleteServer()}
-          onCancel={() =>
-            setDeleteServerModal({
-              open: false,
-              serverId: null,
-              type: 'radarr',
-            })
-          }
+          onCancel={() => setDeleteServerModal(false)}
           title={intl.formatMessage(messages.deleteServer, {
             serverType: 'Radarr',
           })}
@@ -248,38 +218,21 @@ const SettingsServices = () => {
       </Transition>
       <div className="section">
         {!radarrData && !radarrError && <LoadingSpinner />}
-        {radarrData && !radarrError && (
-          <>
-            {radarrData.length > 0 &&
-              !radarrData.some((radarr) => radarr.isDefault) && (
-                <Alert
-                  title={intl.formatMessage(messages.noDefaultServer, {
-                    serverType: 'Radarr',
-                    mediaType: intl.formatMessage(messages.mediaTypeMovie),
-                  })}
-                />
-              )}
-            <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-              {radarrData.map((radarr) => (
-                <ServerInstance
-                  key={`radarr-config-${radarr.id}`}
-                  name={radarr.name}
-                  hostname={radarr.hostname}
-                  port={radarr.port}
-                  profileName={radarr.activeProfileName}
-                  isSSL={radarr.useSsl}
-                  isDefault={radarr.isDefault}
-                  externalUrl={radarr.externalUrl}
-                  onEdit={() => setEditRadarrModal({ open: true, radarr })}
-                  onDelete={() =>
-                    setDeleteServerModal({
-                      open: true,
-                      serverId: radarr.id,
-                      type: 'radarr',
-                    })
-                  }
-                />
-              ))}
+        {radarrData !== undefined && !radarrError && (
+          <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
+            {radarrData ? (
+              <ServerInstance
+                hostname={radarrData.hostname}
+                port={radarrData.port}
+                profileName={radarrData.activeProfileName}
+                isSSL={radarrData.useSsl}
+                externalUrl={radarrData.externalUrl}
+                onEdit={() =>
+                  setEditRadarrModal({ open: true, radarr: radarrData })
+                }
+                onDelete={() => setDeleteServerModal(true)}
+              />
+            ) : (
               <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44">
                 <div className="flex h-full w-full items-center justify-center">
                   <Button
@@ -294,8 +247,8 @@ const SettingsServices = () => {
                   </Button>
                 </div>
               </li>
-            </ul>
-          </>
+            )}
+          </ul>
         )}
       </div>
     </>

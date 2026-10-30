@@ -1,7 +1,7 @@
 import ExternalAPI from '@server/api/externalapi';
 import type { AvailableCacheIds } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
-import { getSettings, type DVRSettings } from '@server/lib/settings';
+import type { RadarrSettings } from '@server/lib/settings';
 
 export interface SystemStatus {
   version: string;
@@ -79,7 +79,7 @@ interface QueueResponse<QueueItemAppendT> {
 }
 
 class ServarrBase<QueueItemAppendT> extends ExternalAPI {
-  static buildUrl(settings: DVRSettings, path?: string): string {
+  static buildUrl(settings: RadarrSettings, path?: string): string {
     return `${settings.useSsl ? 'https' : 'http'}://${settings.hostname}:${
       settings.port
     }${settings.baseUrl ?? ''}${path}`;
@@ -98,16 +98,14 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
     cacheName: AvailableCacheIds;
     apiName: string;
   }) {
-    const timeout = getSettings().network.apiRequestTimeout;
-
     super(
       url,
       {
         apikey: apiKey,
       },
       {
-        nodeCache: cacheManager.getCache(cacheName).data,
-        timeout,
+        nodeCache: cacheManager.getCache(cacheName),
+        timeout: 10000,
       }
     );
 

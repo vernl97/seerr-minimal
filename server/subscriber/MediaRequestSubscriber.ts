@@ -38,31 +38,17 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     manager: EntityManager
   ): Promise<void> {
     if (
-      entity.status === MediaRequestStatus.APPROVED &&
+      entity.status === MediaRequestStatus.PROCESSING &&
       entity.type === MediaType.MOVIE
     ) {
       try {
         const mediaRepository = manager.getRepository(Media);
         const settings = getSettings();
-        if (settings.radarr.length === 0 && !settings.radarr[0]) {
-          logger.info(
-            'No Radarr server configured, skipping request processing',
-            {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-            }
-          );
-          return;
-        }
-
-        const radarrSettings = settings.radarr.find(
-          (radarr) => radarr.isDefault
-        );
+        const radarrSettings = settings.radarr;
 
         if (!radarrSettings) {
-          logger.warn(
-            'There is no default Radarr server configured. Did you set any of your Radarr servers as default?',
+          logger.info(
+            'No Radarr server configured, skipping request processing',
             {
               label: 'Media Request',
               requestId: entity.id,
@@ -182,7 +168,6 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
             media.externalServiceId = radarrMovie.id;
             media.externalServiceSlug = radarrMovie.titleSlug;
-            media.serviceId = radarrSettings.id;
             await mediaRepository.save(media);
           })
           .catch(async () => {
@@ -268,21 +253,13 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     }
 
     if (
-      entity.status === MediaRequestStatus.APPROVED &&
+      entity.status === MediaRequestStatus.PROCESSING &&
       // Do not update the status if the item is already partially available or available
       media.status !== MediaStatus.AVAILABLE &&
       media.status !== MediaStatus.PARTIALLY_AVAILABLE &&
       media.status !== MediaStatus.PROCESSING
     ) {
       media.status = MediaStatus.PROCESSING;
-      await mediaRepository.save(media);
-    }
-
-    if (
-      entity.status === MediaRequestStatus.DECLINED &&
-      media.status !== MediaStatus.DELETED
-    ) {
-      media.status = MediaStatus.UNKNOWN;
       await mediaRepository.save(media);
     }
   }
@@ -297,9 +274,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
     });
 
     const hasActive = fullMedia.requests.some(
-      (request) =>
-        request.status !== MediaRequestStatus.COMPLETED &&
-        request.status !== MediaRequestStatus.DECLINED
+      (request) => request.status !== MediaRequestStatus.COMPLETED
     );
 
     if (

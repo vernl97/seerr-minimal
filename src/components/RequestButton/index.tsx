@@ -2,26 +2,11 @@ import ButtonWithDropdown from '@app/components/Common/ButtonWithDropdown';
 import RequestModal from '@app/components/RequestModal';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownTrayIcon } from '@heroicons/react/24/outline';
-import {
-  CheckIcon,
-  InformationCircleIcon,
-  XMarkIcon,
-} from '@heroicons/react/24/solid';
-import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
+import { MediaStatus } from '@server/constants/media';
 import type Media from '@server/entity/Media';
-import type { MediaRequest } from '@server/entity/MediaRequest';
-import axios from 'axios';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useIntl } from 'react-intl';
-import { mutate } from 'swr';
-
-const messages = defineMessages('components.RequestButton', {
-  viewrequest: 'View Request',
-  approverequest: 'Approve Request',
-  declinerequest: 'Decline Request',
-});
 
 interface ButtonOption {
   id: string;
@@ -38,81 +23,16 @@ interface RequestButtonProps {
 
 const RequestButton = ({ tmdbId, onUpdate, media }: RequestButtonProps) => {
   const intl = useIntl();
-  const { user, hasPermission } = useUser();
+  const { hasPermission } = useUser();
   const [showRequestModal, setShowRequestModal] = useState(false);
-  const [editRequest, setEditRequest] = useState(false);
-
-  // All pending requests
-  const activeRequests = media?.requests.filter(
-    (request) => request.status === MediaRequestStatus.PENDING
-  );
-
-  // Current user's pending request, or the first pending request
-  const activeRequest = useMemo(() => {
-    return activeRequests && activeRequests.length > 0
-      ? (activeRequests.find(
-          (request) => request.requestedBy.id === user?.id
-        ) ?? activeRequests[0])
-      : undefined;
-  }, [activeRequests, user]);
-  const modifyRequest = async (
-    request: MediaRequest,
-    type: 'approve' | 'decline'
-  ) => {
-    const response = await axios.post(`/api/v1/request/${request.id}/${type}`);
-
-    if (response) {
-      onUpdate();
-      mutate('/api/v1/request/count');
-    }
-  };
 
   const buttons: ButtonOption[] = [];
-
-  // If there are pending requests, show request management options first
-  if (
-    activeRequest &&
-    (activeRequest.requestedBy.id === user?.id ||
-      (activeRequests?.length === 1 &&
-        hasPermission(Permission.MANAGE_REQUESTS)))
-  ) {
-    buttons.push({
-      id: 'active-request',
-      text: intl.formatMessage(messages.viewrequest),
-      action: () => {
-        setEditRequest(true);
-        setShowRequestModal(true);
-      },
-      svg: <InformationCircleIcon />,
-    });
-  }
-
-  if (activeRequest && hasPermission(Permission.MANAGE_REQUESTS)) {
-    buttons.push(
-      {
-        id: 'approve-request',
-        text: intl.formatMessage(messages.approverequest),
-        action: () => {
-          modifyRequest(activeRequest, 'approve');
-        },
-        svg: <CheckIcon />,
-      },
-      {
-        id: 'decline-request',
-        text: intl.formatMessage(messages.declinerequest),
-        action: () => {
-          modifyRequest(activeRequest, 'decline');
-        },
-        svg: <XMarkIcon />,
-      }
-    );
-  }
 
   // Standard request button
   if (
     (!media ||
       media.status === MediaStatus.UNKNOWN ||
-      (media.status === MediaStatus.DELETED && !activeRequest)) &&
+      media.status === MediaStatus.DELETED) &&
     hasPermission([Permission.REQUEST, Permission.REQUEST_MOVIE], {
       type: 'or',
     })
@@ -121,7 +41,6 @@ const RequestButton = ({ tmdbId, onUpdate, media }: RequestButtonProps) => {
       id: 'request',
       text: intl.formatMessage(globalMessages.request),
       action: () => {
-        setEditRequest(false);
         setShowRequestModal(true);
       },
       svg: <ArrowDownTrayIcon />,
@@ -139,7 +58,6 @@ const RequestButton = ({ tmdbId, onUpdate, media }: RequestButtonProps) => {
       <RequestModal
         tmdbId={tmdbId}
         show={showRequestModal}
-        editRequest={editRequest ? activeRequest : undefined}
         onComplete={() => {
           onUpdate();
           setShowRequestModal(false);

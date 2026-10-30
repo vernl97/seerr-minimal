@@ -400,7 +400,7 @@ router.delete<{ id: string }>(
       /**
        * Requests are usually deleted through a cascade constraint. Those however, do
        * not trigger the removal event so listeners to not run and the parent Media
-       * will not be updated back to unknown for titles that were still pending. So
+       * will not be updated back to unknown for titles that were still in progress. So
        * we manually remove all requests from the user here so the parent media's
        * properly reflect the change.
        */

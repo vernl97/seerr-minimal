@@ -42,8 +42,6 @@ function fakeTmdbMovie(tmdbId: number): TmdbMovieDetails {
     id: tmdbId,
     genres: [],
     original_language: 'en',
-    keywords: { keywords: [] },
-    external_ids: {},
   } as unknown as TmdbMovieDetails;
 }
 
@@ -99,7 +97,7 @@ async function loginAs(email: string, password: string) {
   }
 }
 
-async function seedRequest(status = MediaRequestStatus.PENDING) {
+async function seedRequest(status = MediaRequestStatus.PROCESSING) {
   const userRepo = getRepository(User);
   const mediaRepo = getRepository(Media);
   const requestRepo = getRepository(MediaRequest);
@@ -133,16 +131,7 @@ async function seedRequest(status = MediaRequestStatus.PENDING) {
 }
 
 describe('DELETE /request/:requestId', () => {
-  it('allows the owner to delete their own pending request', async () => {
-    const mediaRequest = await seedRequest();
-
-    const agent = await loginAs('demo@seerr.dev', 'test1234');
-    const res = await agent.delete(`/request/${mediaRequest.id}`);
-
-    assert.strictEqual(res.status, 204);
-  });
-
-  it('allows an admin to delete any pending request', async () => {
+  it('allows an admin to delete any request', async () => {
     const mediaRequest = await seedRequest();
 
     const agent = await loginAs('admin@seerr.dev', 'test1234');
@@ -151,7 +140,7 @@ describe('DELETE /request/:requestId', () => {
     assert.strictEqual(res.status, 204);
   });
 
-  it('prevents a non-owner non-admin from deleting a pending request', async () => {
+  it('prevents a non-owner non-admin from deleting a request', async () => {
     const userRepo = getRepository(User);
     const mediaRepo = getRepository(Media);
     const requestRepo = getRepository(MediaRequest);
@@ -172,7 +161,7 @@ describe('DELETE /request/:requestId', () => {
     const mediaRequest = await requestRepo.save(
       new MediaRequest({
         type: MediaType.MOVIE,
-        status: MediaRequestStatus.PENDING,
+        status: MediaRequestStatus.PROCESSING,
         media,
         requestedBy: owner,
       })
@@ -184,8 +173,8 @@ describe('DELETE /request/:requestId', () => {
     assert.strictEqual(res.status, 401);
   });
 
-  it('prevents the owner from deleting an approved request', async () => {
-    const mediaRequest = await seedRequest(MediaRequestStatus.APPROVED);
+  it('prevents the owner from deleting their own request', async () => {
+    const mediaRequest = await seedRequest();
 
     const agent = await loginAs('demo@seerr.dev', 'test1234');
     const res = await agent.delete(`/request/${mediaRequest.id}`);
@@ -215,105 +204,8 @@ describe('DELETE /request/:requestId', () => {
   });
 });
 
-describe('POST /request/:requestId/:status', () => {
-  const cases = [
-    { action: 'approve', expected: MediaRequestStatus.APPROVED },
-    { action: 'decline', expected: MediaRequestStatus.DECLINED },
-  ] as const;
-
-  for (const { action, expected } of cases) {
-    it(`transitions to ${action}d and records the acting user`, async () => {
-      const repo = getRepository(MediaRequest);
-      const pending = await seedRequest();
-      const admin = await loginAs('admin@seerr.dev', 'test1234');
-
-      const res = await admin.post(`/request/${pending.id}/${action}`);
-
-      assert.strictEqual(res.status, 200);
-      assert.strictEqual(res.body.status, expected);
-      assert.strictEqual(res.body.modifiedBy.email, 'admin@seerr.dev');
-
-      const persisted = await repo.findOneOrFail({
-        where: { id: pending.id },
-        relations: { modifiedBy: true },
-      });
-
-      assert.strictEqual(persisted.status, expected);
-      assert.strictEqual(persisted.modifiedBy?.email, 'admin@seerr.dev');
-      assert.ok(persisted.updatedAt > pending.updatedAt);
-    });
-  }
-
-  it('rejects a status the route does not define', async () => {
-    const repo = getRepository(MediaRequest);
-    const pending = await seedRequest();
-    const admin = await loginAs('admin@seerr.dev', 'test1234');
-
-    const res = await admin.post(`/request/${pending.id}/frobnicate`);
-
-    assert.strictEqual(res.status, 400);
-    assert.match(res.body.message, /approve/i);
-
-    const persisted = await repo.findOneOrFail({
-      where: { id: pending.id },
-      relations: { modifiedBy: true },
-    });
-    assert.strictEqual(persisted.status, MediaRequestStatus.PENDING);
-    assert.ok(!persisted.modifiedBy);
-  });
-
-  it('refuses to act on a request that is no longer pending', async () => {
-    const repo = getRepository(MediaRequest);
-    const approved = await seedRequest(MediaRequestStatus.APPROVED);
-    const admin = await loginAs('admin@seerr.dev', 'test1234');
-
-    const res = await admin.post(`/request/${approved.id}/decline`);
-
-    assert.strictEqual(res.status, 409);
-    assert.match(res.body.message, /pending/i);
-
-    const persisted = await repo.findOneOrFail({ where: { id: approved.id } });
-    assert.strictEqual(persisted.status, MediaRequestStatus.APPROVED);
-  });
-
-  it('applies only one of a concurrent approve and decline', async () => {
-    const repo = getRepository(MediaRequest);
-    const pending = await seedRequest();
-    const admin = await loginAs('admin@seerr.dev', 'test1234');
-
-    const [approve, decline] = await Promise.all([
-      admin.post(`/request/${pending.id}/approve`),
-      admin.post(`/request/${pending.id}/decline`),
-    ]);
-
-    assert.deepStrictEqual([approve.status, decline.status].sort(), [200, 409]);
-
-    const persisted = await repo.findOneOrFail({ where: { id: pending.id } });
-    assert.strictEqual(
-      persisted.status,
-      approve.status === 200
-        ? MediaRequestStatus.APPROVED
-        : MediaRequestStatus.DECLINED
-    );
-  });
-
-  it('rejects the removed pending verb even on a non-pending request', async () => {
-    const repo = getRepository(MediaRequest);
-    const declined = await seedRequest(MediaRequestStatus.DECLINED);
-    const admin = await loginAs('admin@seerr.dev', 'test1234');
-
-    const res = await admin.post(`/request/${declined.id}/pending`);
-
-    assert.strictEqual(res.status, 400);
-    assert.match(res.body.message, /approve/i);
-
-    const persisted = await repo.findOneOrFail({ where: { id: declined.id } });
-    assert.strictEqual(persisted.status, MediaRequestStatus.DECLINED);
-  });
-});
-
 describe('POST /request/:requestId/retry', () => {
-  it('re-approves a failed request and records the acting user', async () => {
+  it('re-queues a failed request and records the acting user', async () => {
     const repo = getRepository(MediaRequest);
     const failed = await seedRequest(MediaRequestStatus.FAILED);
     const admin = await loginAs('admin@seerr.dev', 'test1234');
@@ -321,7 +213,7 @@ describe('POST /request/:requestId/retry', () => {
     const res = await admin.post(`/request/${failed.id}/retry`);
 
     assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.status, MediaRequestStatus.APPROVED);
+    assert.strictEqual(res.body.status, MediaRequestStatus.PROCESSING);
     assert.strictEqual(res.body.modifiedBy.email, 'admin@seerr.dev');
 
     const persisted = await repo.findOneOrFail({
@@ -329,23 +221,23 @@ describe('POST /request/:requestId/retry', () => {
       relations: { modifiedBy: true },
     });
 
-    assert.strictEqual(persisted.status, MediaRequestStatus.APPROVED);
+    assert.strictEqual(persisted.status, MediaRequestStatus.PROCESSING);
     assert.strictEqual(persisted.modifiedBy?.email, 'admin@seerr.dev');
     assert.ok(persisted.updatedAt > failed.updatedAt);
   });
 
   it('refuses to retry a request that has not failed', async () => {
     const repo = getRepository(MediaRequest);
-    const pending = await seedRequest();
+    const inFlight = await seedRequest();
     const admin = await loginAs('admin@seerr.dev', 'test1234');
 
-    const res = await admin.post(`/request/${pending.id}/retry`);
+    const res = await admin.post(`/request/${inFlight.id}/retry`);
 
     assert.strictEqual(res.status, 409);
     assert.match(res.body.message, /failed/i);
 
-    const persisted = await repo.findOneOrFail({ where: { id: pending.id } });
-    assert.strictEqual(persisted.status, MediaRequestStatus.PENDING);
+    const persisted = await repo.findOneOrFail({ where: { id: inFlight.id } });
+    assert.strictEqual(persisted.status, MediaRequestStatus.PROCESSING);
   });
 
   it('sends a concurrently retried request to *arr once', async (t) => {
@@ -368,7 +260,7 @@ describe('POST /request/:requestId/retry', () => {
     assert.strictEqual(sendToRadarr.mock.callCount(), 1);
 
     const persisted = await repo.findOneOrFail({ where: { id: failed.id } });
-    assert.strictEqual(persisted.status, MediaRequestStatus.APPROVED);
+    assert.strictEqual(persisted.status, MediaRequestStatus.PROCESSING);
   });
 });
 
@@ -400,13 +292,13 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
       })
     );
 
-    media.status = MediaStatus.PENDING;
+    media.status = MediaStatus.PROCESSING;
     await mediaRepo.save(media);
 
     const newRequest = await requestRepo.save(
       new MediaRequest({
         type: MediaType.MOVIE,
-        status: MediaRequestStatus.APPROVED,
+        status: MediaRequestStatus.PROCESSING,
         media,
         requestedBy: admin,
       })
@@ -463,14 +355,14 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
       new Media({
         mediaType: MediaType.MOVIE,
         tmdbId: 99002,
-        status: MediaStatus.PENDING,
+        status: MediaStatus.PROCESSING,
       })
     );
 
     const req1 = await requestRepo.save(
       new MediaRequest({
         type: MediaType.MOVIE,
-        status: MediaRequestStatus.PENDING,
+        status: MediaRequestStatus.PROCESSING,
         media,
         requestedBy: admin,
       })
@@ -479,7 +371,7 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
     await requestRepo.save(
       new MediaRequest({
         type: MediaType.MOVIE,
-        status: MediaRequestStatus.PENDING,
+        status: MediaRequestStatus.PROCESSING,
         media,
         requestedBy: admin,
       })
@@ -491,7 +383,7 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
     assert.strictEqual(res.status, 204);
 
     const updated = await mediaRepo.findOneOrFail({ where: { id: media.id } });
-    assert.strictEqual(updated.status, MediaStatus.PENDING);
+    assert.strictEqual(updated.status, MediaStatus.PROCESSING);
   });
 
   it('does not reset media status when status is PARTIALLY_AVAILABLE and only completed requests remain', async () => {

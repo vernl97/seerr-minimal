@@ -34,9 +34,6 @@ Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
         genres: [],
         original_language: 'en',
         overview: 'overview',
-        keywords: { keywords: [] },
-        external_ids: {},
-        release_dates: { results: [] },
         credits: { cast: [], crew: [] },
         production_companies: [],
         production_countries: [],
@@ -131,7 +128,7 @@ async function seedMedia(mediaType: MediaType, tmdbId: number) {
       media,
       requestedBy: owner,
       modifiedBy: owner,
-      status: MediaRequestStatus.APPROVED,
+      status: MediaRequestStatus.PROCESSING,
     })
   );
 

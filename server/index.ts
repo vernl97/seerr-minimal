@@ -10,11 +10,7 @@ import routes from '@server/routes';
 import imageproxy from '@server/routes/imageproxy';
 import { appDataPermissions } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
-import createCustomProxyAgent, {
-  setForceIpv4First,
-} from '@server/utils/customProxyAgent';
 import { isPgsql } from '@server/utils/dbType';
-import { initializeDnsCache } from '@server/utils/dnsCache';
 import restartFlag from '@server/utils/restartFlag';
 import '@server/utils/userAgent';
 import { getClientIp } from '@supercharge/request-ip';
@@ -64,25 +60,7 @@ app
 
     // Load Settings
     const settings = await getSettings().load();
-    restartFlag.initializeSettings(settings);
-
-    setForceIpv4First(settings.network.forceIpv4First);
-
-    // Add DNS caching
-    if (settings.network.dnsCache?.enabled) {
-      initializeDnsCache({
-        forceMinTtl: settings.network.dnsCache.forceMinTtl,
-        forceMaxTtl: settings.network.dnsCache.forceMaxTtl,
-      });
-    }
-
-    // Register HTTP proxy
-    if (settings.network.proxy.enabled) {
-      await createCustomProxyAgent(
-        settings.network.proxy,
-        settings.network.forceIpv4First
-      );
-    }
+    restartFlag.initializeSettings(settings.main);
 
     const userRepository = getRepository(User);
     const totalUsers = await userRepository.count();
@@ -98,7 +76,7 @@ app
     }
 
     const server = express();
-    if (settings.network.trustProxy) {
+    if (settings.main.trustProxy) {
       server.enable('trust proxy');
     }
     server.use(cookieParser());
@@ -122,7 +100,7 @@ app
         next();
       }
     });
-    if (settings.network.csrfProtection) {
+    if (settings.main.csrfProtection) {
       server.use(
         csurf({
           cookie: {
@@ -154,7 +132,7 @@ app
         cookie: {
           maxAge: 1000 * 60 * 60 * 24 * 30,
           httpOnly: true,
-          sameSite: settings.network.csrfProtection ? 'strict' : 'lax',
+          sameSite: settings.main.csrfProtection ? 'strict' : 'lax',
           secure: 'auto',
         },
         store: new TypeormStore({

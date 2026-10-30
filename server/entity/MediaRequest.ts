@@ -83,14 +83,14 @@ export class MediaRequest {
     if (!media) {
       media = new Media({
         tmdbId: tmdbMedia.id,
-        status: MediaStatus.PENDING,
+        status: MediaStatus.PROCESSING,
         mediaType: requestBody.mediaType,
       });
     } else if (
       media.status === MediaStatus.UNKNOWN ||
       media.status === MediaStatus.DELETED
     ) {
-      media.status = MediaStatus.PENDING;
+      media.status = MediaStatus.PROCESSING;
     }
 
     const existing = await requestRepository
@@ -104,11 +104,8 @@ export class MediaRequest {
       .getMany();
 
     if (existing && existing.length > 0) {
-      // If there is an existing movie request that isn't declined, don't allow a new one.
-      if (
-        existing[0].status !== MediaRequestStatus.DECLINED &&
-        existing[0].status !== MediaRequestStatus.COMPLETED
-      ) {
+      // If there is an existing movie request that isn't completed, don't allow a new one.
+      if (existing[0].status !== MediaRequestStatus.COMPLETED) {
         logger.warn('Duplicate request for media blocked', {
           tmdbId: tmdbMedia.id,
           mediaType: requestBody.mediaType,
@@ -138,24 +135,12 @@ export class MediaRequest {
 
     await mediaRepository.save(media);
 
-    // If the user is an admin or has the "auto approve" permission, automatically approve the request
-    const autoApprove = user.hasPermission(
-      [
-        Permission.AUTO_APPROVE,
-        Permission.AUTO_APPROVE_MOVIE,
-        Permission.MANAGE_REQUESTS,
-      ],
-      { type: 'or' }
-    );
-
     const request = new MediaRequest({
       type: MediaType.MOVIE,
       media,
       requestedBy: user,
-      status: autoApprove
-        ? MediaRequestStatus.APPROVED
-        : MediaRequestStatus.PENDING,
-      modifiedBy: autoApprove ? user : undefined,
+      status: MediaRequestStatus.PROCESSING,
+      modifiedBy: user,
       isAutoRequest: options.isAutoRequest ?? false,
     });
 

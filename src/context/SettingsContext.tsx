@@ -1,4 +1,3 @@
-import { MediaServerType } from '@server/constants/server';
 import type { PublicSettingsResponse } from '@server/interfaces/api/settingsInterfaces';
 import React from 'react';
 import useSWR from 'swr';
@@ -12,14 +11,10 @@ const defaultSettings = {
   initialized: false,
   applicationTitle: 'Seerr',
   applicationUrl: '',
-  hideAvailable: false,
-  hideRequested: false,
   localLogin: true,
   mediaServerLogin: true,
-  mediaServerType: MediaServerType.NOT_CONFIGURED,
   cacheImages: false,
   newPlexLogin: true,
-  youtubeUrl: '',
   plexClientIdentifier: '',
 };
 

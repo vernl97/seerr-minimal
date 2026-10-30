@@ -9,7 +9,6 @@ import { ArrowLeftIcon } from '@heroicons/react/24/solid';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
-import useSWR from 'swr';
 
 type LayoutProps = {
   children: React.ReactNode;
@@ -19,13 +18,6 @@ const Layout = ({ children }: LayoutProps) => {
   const [isScrolled, setIsScrolled] = useState(false);
   const router = useRouter();
   const { currentSettings } = useSettings();
-  const { data: requestResponse, mutate: revalidateRequestsCount } = useSWR(
-    '/api/v1/request/count',
-    {
-      revalidateOnMount: true,
-    }
-  );
-
   useEffect(() => {
     const updateScrolled = () => {
       if (window.pageYOffset > 20) {
@@ -46,10 +38,7 @@ const Layout = ({ children }: LayoutProps) => {
     <div className="flex min-h-full min-w-0 flex-col bg-gray-900">
       <div className="pwa-only fixed inset-0 z-20 h-1 w-full border-gray-700 md:border-t" />
       <div className="sm:hidden">
-        <MobileMenu
-          pendingRequestsCount={requestResponse?.pending ?? 0}
-          revalidateRequestsCount={() => revalidateRequestsCount()}
-        />
+        <MobileMenu />
       </div>
 
       <PullToRefresh />
@@ -81,7 +70,7 @@ const Layout = ({ children }: LayoutProps) => {
             {currentSettings.applicationTitle}
           </Link>
           <div className="hidden lg:block">
-            <NavLinks pendingRequestsCount={requestResponse?.pending ?? 0} />
+            <NavLinks />
           </div>
           {/* Home has its own big search box */}
           <div
@@ -98,7 +87,7 @@ const Layout = ({ children }: LayoutProps) => {
         </div>
       </header>
       <div className="mx-auto hidden w-full max-w-screen-2xl px-4 sm:block sm:px-8 lg:hidden">
-        <NavLinks pendingRequestsCount={requestResponse?.pending ?? 0} />
+        <NavLinks />
       </div>
 
       <main

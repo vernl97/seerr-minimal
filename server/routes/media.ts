@@ -37,9 +37,6 @@ mediaRoutes.get('/', async (req, res, next) => {
     case 'processing':
       statusFilter = MediaStatus.PROCESSING;
       break;
-    case 'pending':
-      statusFilter = MediaStatus.PENDING;
-      break;
   }
 
   let sortFilter: FindOneOptions<Media>['order'] = {
@@ -90,7 +87,7 @@ mediaRoutes.get('/', async (req, res, next) => {
 mediaRoutes.post<
   {
     id: string;
-    status: 'available' | 'processing' | 'pending' | 'unknown';
+    status: 'available' | 'processing' | 'unknown';
   },
   Media
 >(
@@ -114,9 +111,6 @@ mediaRoutes.post<
         break;
       case 'processing':
         media.status = MediaStatus.PROCESSING;
-        break;
-      case 'pending':
-        media.status = MediaStatus.PENDING;
         break;
       case 'unknown':
         media.status = MediaStatus.UNKNOWN;
@@ -167,26 +161,9 @@ mediaRoutes.delete(
         where: { id: Number(req.params.id) },
       });
 
-      let serviceSettings = settings.radarr.find((radarr) => radarr.isDefault);
-
-      if (
-        media.serviceId &&
-        media.serviceId >= 0 &&
-        serviceSettings?.id !== media.serviceId
-      ) {
-        serviceSettings = settings.radarr.find(
-          (radarr) => radarr.id === media.serviceId
-        );
-      }
+      const serviceSettings = settings.radarr;
 
       if (!serviceSettings) {
-        logger.info(
-          'There is no default Radarr server configured. Did you set any of your Radarr servers as default?',
-          {
-            label: 'Media Request',
-            mediaId: media.id,
-          }
-        );
         return next({
           status: 409,
           message: 'No Radarr server configured to delete media files',

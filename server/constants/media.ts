@@ -1,9 +1,8 @@
 export enum MediaRequestStatus {
-  PENDING = 1,
-  APPROVED,
-  DECLINED,
-  FAILED,
-  COMPLETED,
+  // Values 1 and 3 are retired; keep the numbers stable for stored data.
+  PROCESSING = 2,
+  FAILED = 4,
+  COMPLETED = 5,
 }
 
 export enum MediaType {
@@ -13,8 +12,8 @@ export enum MediaType {
 
 export enum MediaStatus {
   UNKNOWN = 1,
-  PENDING,
-  PROCESSING,
+  // Value 2 is retired.
+  PROCESSING = 3,
   PARTIALLY_AVAILABLE,
   AVAILABLE,
   BLOCKLISTED,

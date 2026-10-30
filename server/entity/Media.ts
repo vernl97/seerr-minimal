@@ -1,9 +1,5 @@
 import RadarrAPI from '@server/api/servarr/radarr';
-import {
-  MediaRequestStatus,
-  MediaStatus,
-  MediaType,
-} from '@server/constants/media';
+import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import type { User } from '@server/entity/User';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
@@ -27,8 +23,7 @@ import { MediaRequest } from './MediaRequest';
 class Media {
   public static async getRelatedMedia(
     user: User | undefined,
-    items: { tmdbId: number; mediaType: string }[],
-    { includeActiveRequest = false }: { includeActiveRequest?: boolean } = {}
+    items: { tmdbId: number; mediaType: string }[]
   ): Promise<Media[]> {
     const mediaRepository = getRepository(Media);
 
@@ -47,31 +42,6 @@ class Media {
       const relatedMedia = media.filter((m) =>
         items.some((i) => i.tmdbId === m.tmdbId && i.mediaType === m.mediaType)
       );
-
-      if (
-        includeActiveRequest &&
-        getSettings().main.hideRequested &&
-        relatedMedia.length > 0
-      ) {
-        const activeRequestMediaIds = await mediaRepository
-          .createQueryBuilder('media')
-          .select('media.id', 'id')
-          .distinct(true)
-          .innerJoin('media.requests', 'request')
-          .where('media.id IN (:...mediaIds)', {
-            mediaIds: relatedMedia.map((m) => m.id),
-          })
-          .andWhere('request.status IN (:...statuses)', {
-            statuses: [MediaRequestStatus.PENDING, MediaRequestStatus.APPROVED],
-          })
-          .getRawMany<{ id: number }>();
-
-        const activeIds = new Set(activeRequestMediaIds.map((row) => row.id));
-
-        relatedMedia.forEach((m) => {
-          m.hasActiveRequest = activeIds.has(m.id);
-        });
-      }
 
       return relatedMedia;
     } catch (e) {
@@ -144,16 +114,12 @@ class Media {
   public mediaAddedAt: Date;
 
   @Column({ nullable: true, type: 'int' })
-  public serviceId?: number | null;
-
-  @Column({ nullable: true, type: 'int' })
   public externalServiceId?: number | null;
 
   @Column({ nullable: true, type: 'varchar' })
   public externalServiceSlug?: string | null;
 
   public serviceUrl?: string;
-  public hasActiveRequest?: boolean;
   public downloadStatus?: DownloadingItem[] = [];
 
   constructor(init?: Partial<Media>) {
@@ -161,7 +127,6 @@ class Media {
   }
 
   public resetServiceData(): void {
-    this.serviceId = null;
     this.externalServiceId = null;
     this.externalServiceSlug = null;
   }
@@ -169,17 +134,12 @@ class Media {
   @AfterLoad()
   public setServiceUrl(): void {
     if (this.mediaType === MediaType.MOVIE) {
-      if (this.serviceId !== null && this.externalServiceSlug !== null) {
-        const settings = getSettings();
-        const server = settings.radarr.find(
-          (radarr) => radarr.id === this.serviceId
-        );
+      const server = getSettings().radarr;
 
-        if (server) {
-          this.serviceUrl = server.externalUrl
-            ? `${server.externalUrl}/movie/${this.externalServiceSlug}`
-            : RadarrAPI.buildUrl(server, `/movie/${this.externalServiceSlug}`);
-        }
+      if (server && this.externalServiceSlug) {
+        this.serviceUrl = server.externalUrl
+          ? `${server.externalUrl}/movie/${this.externalServiceSlug}`
+          : RadarrAPI.buildUrl(server, `/movie/${this.externalServiceSlug}`);
       }
     }
   }
@@ -189,12 +149,9 @@ class Media {
     if (this.mediaType === MediaType.MOVIE) {
       if (
         this.externalServiceId !== undefined &&
-        this.externalServiceId !== null &&
-        this.serviceId !== undefined &&
-        this.serviceId !== null
+        this.externalServiceId !== null
       ) {
         this.downloadStatus = downloadTracker.getMovieProgress(
-          this.serviceId,
           this.externalServiceId
         );
       }

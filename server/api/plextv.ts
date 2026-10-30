@@ -111,7 +111,7 @@ class PlexTvAPI extends ExternalAPI {
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        nodeCache: cacheManager.getCache('plextv').data,
+        nodeCache: cacheManager.getCache('plextv'),
       }
     );
 

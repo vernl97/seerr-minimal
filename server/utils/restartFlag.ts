@@ -1,23 +1,23 @@
-import type { AllSettings, NetworkSettings } from '@server/lib/settings';
+import type { MainSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 
+// Both are applied once when the Express app is built.
 class RestartFlag {
-  private networkSettings: NetworkSettings;
+  private bootSettings: Pick<MainSettings, 'csrfProtection' | 'trustProxy'>;
 
-  public initializeSettings(settings: AllSettings): void {
-    this.networkSettings = {
-      ...settings.network,
-      proxy: { ...settings.network.proxy },
-    };
+  public initializeSettings({
+    csrfProtection,
+    trustProxy,
+  }: MainSettings): void {
+    this.bootSettings = { csrfProtection, trustProxy };
   }
 
   public isSet(): boolean {
-    const networkSettings = getSettings().network;
+    const { main } = getSettings();
 
     return (
-      this.networkSettings.csrfProtection !== networkSettings.csrfProtection ||
-      this.networkSettings.trustProxy !== networkSettings.trustProxy ||
-      this.networkSettings.proxy.enabled !== networkSettings.proxy.enabled
+      this.bootSettings.csrfProtection !== main.csrfProtection ||
+      this.bootSettings.trustProxy !== main.trustProxy
     );
   }
 }

@@ -31,7 +31,6 @@ import {
   PencilIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/solid';
-import { MediaServerType } from '@server/constants/server';
 import type { UserResultsResponse } from '@server/interfaces/api/userInterfaces';
 import { hasPermission } from '@server/lib/permissions';
 import axios from 'axios';
@@ -582,21 +581,18 @@ const UserList = () => {
               <UserPlusIcon />
               <span>{intl.formatMessage(messages.createlocaluser)}</span>
             </Button>
-            {settings.currentSettings.mediaServerType ===
-              MediaServerType.PLEX && (
-              <Button
-                className="flex-grow lg:mr-2"
-                buttonType="primary"
-                onClick={() => setShowImportModal(true)}
-              >
-                <InboxArrowDownIcon />
-                <span>
-                  {intl.formatMessage(messages.importfrommediaserver, {
-                    mediaServerName: 'Plex',
-                  })}
-                </span>
-              </Button>
-            )}
+            <Button
+              className="flex-grow lg:mr-2"
+              buttonType="primary"
+              onClick={() => setShowImportModal(true)}
+            >
+              <InboxArrowDownIcon />
+              <span>
+                {intl.formatMessage(messages.importfrommediaserver, {
+                  mediaServerName: 'Plex',
+                })}
+              </span>
+            </Button>
           </div>
           <div className="mb-2 flex flex-grow flex-col gap-2 sm:flex-row lg:mb-0 lg:flex-grow-0">
             <div className="flex flex-grow lg:flex-grow-0">

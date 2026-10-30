@@ -1,25 +1,10 @@
 import type {
   TmdbMovieDetails,
-  TmdbMovieReleaseResult,
   TmdbProductionCompany,
 } from '@server/api/themoviedb/interfaces';
 import type Media from '@server/entity/Media';
-import type {
-  Cast,
-  Crew,
-  ExternalIds,
-  Genre,
-  Keyword,
-  ProductionCompany,
-  WatchProviders,
-} from './common';
-import {
-  mapCast,
-  mapCrew,
-  mapExternalIds,
-  mapVideos,
-  mapWatchProviders,
-} from './common';
+import type { Cast, Crew, Genre, ProductionCompany } from './common';
+import { mapCast, mapCrew, mapVideos } from './common';
 
 export interface Video {
   url?: string;
@@ -57,7 +42,6 @@ export interface MovieDetails {
     name: string;
   }[];
   releaseDate: string;
-  releases: TmdbMovieReleaseResult;
   revenue: number;
   runtime?: number;
   spokenLanguages: {
@@ -74,17 +58,7 @@ export interface MovieDetails {
     cast: Cast[];
     crew: Crew[];
   };
-  collection?: {
-    id: number;
-    name: string;
-    posterPath?: string;
-    backdropPath?: string;
-  };
   mediaInfo?: Media;
-  externalIds: ExternalIds;
-  mediaUrl?: string;
-  watchProviders?: WatchProviders[];
-  keywords: Keyword[];
 }
 
 export const mapProductionCompany = (
@@ -114,7 +88,6 @@ export const mapMovieDetails = (
   productionCompanies: movie.production_companies.map(mapProductionCompany),
   productionCountries: movie.production_countries,
   releaseDate: movie.release_date,
-  releases: movie.release_dates,
   revenue: movie.revenue,
   spokenLanguages: movie.spoken_languages,
   status: movie.status,
@@ -133,19 +106,5 @@ export const mapMovieDetails = (
     cast: movie.credits.cast.map(mapCast),
     crew: movie.credits.crew.map(mapCrew),
   },
-  collection: movie.belongs_to_collection
-    ? {
-        id: movie.belongs_to_collection.id,
-        name: movie.belongs_to_collection.name,
-        posterPath: movie.belongs_to_collection.poster_path,
-        backdropPath: movie.belongs_to_collection.backdrop_path,
-      }
-    : undefined,
-  externalIds: mapExternalIds(movie.external_ids),
   mediaInfo: media,
-  watchProviders: mapWatchProviders(movie['watch/providers']?.results ?? {}),
-  keywords: movie.keywords.keywords.map((keyword) => ({
-    id: keyword.id,
-    name: keyword.name,
-  })),
 });

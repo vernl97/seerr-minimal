@@ -1,7 +1,6 @@
 import Spinner from '@app/assets/spinner.svg';
 import { CheckCircleIcon } from '@heroicons/react/20/solid';
 import {
-  BellIcon,
   ClockIcon,
   EyeSlashIcon,
   MinusSmallIcon,
@@ -41,12 +40,6 @@ const StatusBadgeMini = ({
         'bg-indigo-400 border-indigo-400 ring-indigo-400 text-gray-900'
       );
       indicatorIcon = <CheckCircleIcon />;
-      break;
-    case MediaStatus.PENDING:
-      badgeStyle.push(
-        'bg-gray-700 border-gray-500 ring-gray-500 text-gray-100'
-      );
-      indicatorIcon = <BellIcon />;
       break;
     case MediaStatus.BLOCKLISTED:
       badgeStyle.push('bg-red-500/80 border-white ring-white text-white');

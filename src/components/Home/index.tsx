@@ -1,11 +1,9 @@
-import CachedImage from '@app/components/Common/CachedImage';
 import PageTitle from '@app/components/Common/PageTitle';
 import RequestPoster, {
   requestState,
   type RequestState,
 } from '@app/components/Home/RequestPoster';
-import RequestCard from '@app/components/RequestCard';
-import { Permission, useUser } from '@app/hooks/useUser';
+import { useUser } from '@app/hooks/useUser';
 import defineMessages from '@app/utils/defineMessages';
 import { MagnifyingGlassIcon } from '@heroicons/react/24/solid';
 import type { RequestResultsResponse } from '@server/interfaces/api/requestInterfaces';
@@ -18,20 +16,17 @@ import useSWR from 'swr';
 const messages = defineMessages('components.Home', {
   home: 'Home',
   greeting: 'What are we watching next?',
-  greetingName: 'What are we watching next, {name}?',
   searchhint:
     'Search for a movie, open it and hit request. It shows up below once Radarr has it.',
   searchplaceholder: 'Search movies…',
   search: 'Search',
-  awaitingapproval: 'Waiting for approval',
   myrequests: 'Your requests',
   viewall: 'View all',
   norequests: 'Nothing requested yet.',
   norequestshint: 'Search for a movie above to make your first request.',
   statavailable: 'Ready to watch',
   statontheway: 'On the way',
-  statpending: 'Waiting for approval',
-  statproblem: 'Declined or failed',
+  statproblem: 'Failed',
 });
 
 const stats: {
@@ -41,7 +36,6 @@ const stats: {
 }[] = [
   { state: 'available', message: 'statavailable', color: 'text-indigo-400' },
   { state: 'onTheWay', message: 'statontheway', color: 'text-orange-400' },
-  { state: 'pending', message: 'statpending', color: 'text-gray-300' },
   { state: 'problem', message: 'statproblem', color: 'text-purple-400' },
 ];
 
@@ -51,19 +45,9 @@ const sectionHeading =
 const Home = () => {
   const intl = useIntl();
   const router = useRouter();
-  const { user, hasPermission } = useUser();
+  const { user } = useUser();
   const [query, setQuery] = useState('');
-  const canManage = hasPermission(Permission.MANAGE_REQUESTS);
 
-  const { data: backdrops } = useSWR<string[]>('/api/v1/backdrops', {
-    revalidateOnFocus: false,
-  });
-  const { data: pending } = useSWR<RequestResultsResponse>(
-    canManage
-      ? '/api/v1/request?filter=pending&take=6&sort=added&skip=0'
-      : null,
-    { revalidateOnMount: true }
-  );
   const { data: requests } = useSWR<RequestResultsResponse>(
     user
       ? `/api/v1/request?filter=all&take=100&sort=added&skip=0&requestedBy=${user.id}`
@@ -78,16 +62,12 @@ const Home = () => {
     }
   };
 
-  const backdrop = backdrops?.[0];
   const stateCounts = (requests?.results ?? []).reduce(
     (counts, request) => {
       counts[requestState(request)] += 1;
       return counts;
     },
-    { available: 0, onTheWay: 0, pending: 0, problem: 0 } as Record<
-      RequestState,
-      number
-    >
+    { available: 0, onTheWay: 0, problem: 0 } as Record<RequestState, number>
   );
 
   return (
@@ -95,31 +75,13 @@ const Home = () => {
       <PageTitle title={intl.formatMessage(messages.home)} />
 
       <section className="relative -mx-4 mt-2 overflow-hidden px-4 py-12 sm:-mx-8 sm:rounded-2xl sm:px-12 sm:py-16 lg:mx-0 lg:py-20">
-        {backdrop && (
-          <div className="absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,black_60%,transparent)]">
-            <CachedImage
-              type="tmdb"
-              alt=""
-              src={`https://image.tmdb.org/t/p/w1920_and_h800_multi_faces${backdrop}`}
-              fill
-              priority
-              style={{ objectFit: 'cover' }}
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-gray-900 via-gray-900/85 to-gray-900/40" />
-            <div className="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent" />
-          </div>
-        )}
         <div className="grid items-end gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className="max-w-2xl">
             <h1
               className="font-serif text-4xl font-medium leading-tight text-gray-200 sm:text-5xl"
               style={{ fontVariationSettings: "'SOFT' 50" }}
             >
-              {user?.displayName
-                ? intl.formatMessage(messages.greetingName, {
-                    name: user.displayName.split(' ')[0],
-                  })
-                : intl.formatMessage(messages.greeting)}
+              {intl.formatMessage(messages.greeting)}
             </h1>
             <p className="mt-4 text-lg text-gray-400">
               {intl.formatMessage(messages.searchhint)}
@@ -172,32 +134,6 @@ const Home = () => {
           )}
         </div>
       </section>
-
-      {canManage && pending && pending.results.length > 0 && (
-        <section className="mt-12">
-          <div className="mb-5 flex items-baseline justify-between gap-4">
-            <h2 className={sectionHeading}>
-              {intl.formatMessage(messages.awaitingapproval)}
-              <span className="ml-3 align-middle font-sans text-base font-semibold text-orange-400">
-                {pending.pageInfo.results}
-              </span>
-            </h2>
-            <Link
-              href="/requests?filter=pending"
-              className="text-sm font-medium text-gray-400 hover:text-gray-100"
-            >
-              {intl.formatMessage(messages.viewall)} →
-            </Link>
-          </div>
-          <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 2xl:grid-cols-3">
-            {pending.results.map((request) => (
-              <li key={`pending-${request.id}`}>
-                <RequestCard request={request} fluid />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <section className="mt-12">
         <div className="mb-5 flex items-baseline justify-between gap-4">

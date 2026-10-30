@@ -7,11 +7,10 @@
     "applicationUrl": "",
     "cacheImages": false,
     "defaultPermissions": 32,
-    "hideAvailable": false,
     "localLogin": true,
     "newPlexLogin": true,
     "trustProxy": false,
-    "mediaServerType": 1
+    "csrfProtection": false
   },
   "plex": {
     "name": "Seerr",
@@ -20,7 +19,6 @@
     "useSsl": false,
     "machineId": "test"
   },
-  "radarr": [],
   "public": {
     "initialized": true
   },
@@ -39,27 +37,6 @@
     },
     "image-cache-cleanup": {
       "schedule": "0 0 5 * * *"
-    }
-  },
-  "network": {
-    "csrfProtection": false,
-    "trustProxy": false,
-    "forceIpv4First": false,
-    "dnsServers": "",
-    "proxy": {
-      "enabled": false,
-      "hostname": "",
-      "port": 8080,
-      "useSsl": false,
-      "user": "",
-      "password": "",
-      "bypassFilter": "",
-      "bypassLocalAddresses": true
-    },
-    "dnsCache": {
-      "enabled": false,
-      "forceMinTtl": 0,
-      "forceMaxTtl": -1
     }
   }
 }

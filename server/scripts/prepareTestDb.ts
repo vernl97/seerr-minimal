@@ -5,7 +5,7 @@ import path from 'path';
 const prepareDb = async () => {
   // Copy over test settings.json
   copyFileSync(
-    path.join(__dirname, '../../cypress/config/settings.cypress.json'),
+    path.join(__dirname, 'testSettings.json'),
     path.join(__dirname, '../../config/settings.json')
   );
 

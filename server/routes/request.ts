@@ -37,18 +37,11 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
       let statusFilter: MediaRequestStatus[];
 
       switch (req.query.filter) {
-        case 'approved':
         case 'processing':
-          statusFilter = [MediaRequestStatus.APPROVED];
-          break;
-        case 'pending':
-          statusFilter = [MediaRequestStatus.PENDING];
+          statusFilter = [MediaRequestStatus.PROCESSING];
           break;
         case 'unavailable':
-          statusFilter = [
-            MediaRequestStatus.PENDING,
-            MediaRequestStatus.APPROVED,
-          ];
+          statusFilter = [MediaRequestStatus.PROCESSING];
           break;
         case 'failed':
           statusFilter = [MediaRequestStatus.FAILED];
@@ -60,9 +53,7 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
           break;
         default:
           statusFilter = [
-            MediaRequestStatus.PENDING,
-            MediaRequestStatus.APPROVED,
-            MediaRequestStatus.DECLINED,
+            MediaRequestStatus.PROCESSING,
             MediaRequestStatus.FAILED,
             MediaRequestStatus.COMPLETED,
           ];
@@ -78,7 +69,6 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         case 'unavailable':
           mediaStatusFilter = [
             MediaStatus.UNKNOWN,
-            MediaStatus.PENDING,
             MediaStatus.PROCESSING,
             MediaStatus.PARTIALLY_AVAILABLE,
           ];
@@ -89,7 +79,6 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         default:
           mediaStatusFilter = [
             MediaStatus.UNKNOWN,
-            MediaStatus.PENDING,
             MediaStatus.PROCESSING,
             MediaStatus.PARTIALLY_AVAILABLE,
             MediaStatus.AVAILABLE,
@@ -172,29 +161,24 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
 
       const settings = getSettings();
 
-      // get all quality profiles for every configured radarr server
-      const radarrServers = await Promise.all(
-        settings.radarr.map(async (radarrSetting) => {
-          const radarr = new RadarrAPI({
-            apiKey: radarrSetting.apiKey,
-            url: RadarrAPI.buildUrl(radarrSetting, '/api/v3'),
-          });
+      const radarrSettings = settings.radarr;
 
-          return {
-            id: radarrSetting.id,
-            profiles: await radarr.getProfiles().catch(() => undefined),
-          };
-        })
-      );
+      // A failed profile lookup is the cheapest way to tell Radarr is down
+      const radarrUnreachable = radarrSettings
+        ? await new RadarrAPI({
+            apiKey: radarrSettings.apiKey,
+            url: RadarrAPI.buildUrl(radarrSettings, '/api/v3'),
+          })
+            .getProfiles()
+            .then(() => false)
+            .catch(() => true)
+        : false;
 
       // add canRemove prop if user has permission
       const mappedRequests = req.user?.hasPermission(Permission.MANAGE_REQUESTS)
         ? requests.map((r) => ({
             ...r,
-            // check if the radarr server for this request is configured
-            canRemove: radarrServers.some(
-              (server) => server.id === r.media.serviceId
-            ),
+            canRemove: !!radarrSettings && r.media.externalServiceId != null,
           }))
         : requests;
 
@@ -206,16 +190,7 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
           page: Math.ceil(skip / pageSize) + 1,
         },
         results: mappedRequests,
-        serviceErrors: {
-          radarr: radarrServers
-            .filter((s) => !s.profiles)
-            .map((s) => ({
-              id: s.id,
-              name:
-                settings.radarr.find((r) => r.id === s.id)?.name ||
-                `Radarr ${s.id}`,
-            })),
-        },
+        radarrUnreachable,
       });
     } catch (e) {
       next({ status: 500, message: e.message });
@@ -269,27 +244,9 @@ requestRoutes.get('/count', async (_req, res, next) => {
       })
       .getCount();
 
-    const pendingCount = await query
-      .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.PENDING,
-      })
-      .getCount();
-
-    const approvedCount = await query
-      .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.APPROVED,
-      })
-      .getCount();
-
-    const declinedCount = await query
-      .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.DECLINED,
-      })
-      .getCount();
-
     const processingCount = await query
       .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.APPROVED,
+        requestStatus: MediaRequestStatus.PROCESSING,
       })
       .andWhere('media.status != :availableStatus', {
         availableStatus: MediaStatus.AVAILABLE,
@@ -298,7 +255,7 @@ requestRoutes.get('/count', async (_req, res, next) => {
 
     const availableCount = await query
       .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.APPROVED,
+        requestStatus: MediaRequestStatus.PROCESSING,
       })
       .andWhere('media.status = :availableStatus', {
         availableStatus: MediaStatus.AVAILABLE,
@@ -314,9 +271,6 @@ requestRoutes.get('/count', async (_req, res, next) => {
     return res.status(200).json({
       total: totalCount,
       movie: movieCount,
-      pending: pendingCount,
-      approved: approvedCount,
-      declined: declinedCount,
       processing: processingCount,
       available: availableCount,
       completed: completedCount,
@@ -373,11 +327,7 @@ requestRoutes.delete('/:requestId', async (req, res, next) => {
         relations: { requestedBy: true, modifiedBy: true },
       });
 
-      if (
-        !req.user?.hasPermission(Permission.MANAGE_REQUESTS) &&
-        (request.requestedBy.id !== req.user?.id ||
-          request.status !== MediaRequestStatus.PENDING)
-      ) {
+      if (!req.user?.hasPermission(Permission.MANAGE_REQUESTS)) {
         return next({
           status: 401,
           message: 'You do not have permission to delete this request.',
@@ -421,7 +371,7 @@ requestRoutes.post<{
         }
 
         // this also triggers updating the parent media's status & sending to *arr
-        request.status = MediaRequestStatus.APPROVED;
+        request.status = MediaRequestStatus.PROCESSING;
         request.modifiedBy = req.user;
         await requestRepository.save(request);
 
@@ -429,62 +379,6 @@ requestRoutes.post<{
       });
     } catch (e) {
       logger.error('Error processing request retry', {
-        label: 'Media Request',
-        message: e.message,
-      });
-      next({ status: 404, message: 'Request not found.' });
-    }
-  }
-);
-
-requestRoutes.post<{
-  requestId: string;
-  status: 'approve' | 'decline';
-}>(
-  '/:requestId/:status',
-  isAuthenticated(Permission.MANAGE_REQUESTS),
-  async (req, res, next) => {
-    const requestRepository = getRepository(MediaRequest);
-    const requestId = Number(req.params.requestId);
-
-    try {
-      return await requestLock.dispatch(requestKey(requestId), async () => {
-        const request = await requestRepository.findOneOrFail({
-          where: { id: requestId },
-          relations: { requestedBy: true, modifiedBy: true },
-        });
-
-        let newStatus: MediaRequestStatus;
-
-        switch (req.params.status) {
-          case 'approve':
-            newStatus = MediaRequestStatus.APPROVED;
-            break;
-          case 'decline':
-            newStatus = MediaRequestStatus.DECLINED;
-            break;
-          default:
-            return next({
-              status: 400,
-              message: 'Status must be approve or decline.',
-            });
-        }
-
-        if (request.status !== MediaRequestStatus.PENDING) {
-          return next({
-            status: 409,
-            message: 'Only pending requests can be approved or declined.',
-          });
-        }
-
-        request.status = newStatus;
-        request.modifiedBy = req.user;
-        await requestRepository.save(request);
-
-        return res.status(200).json(request);
-      });
-    } catch (e) {
-      logger.error('Error processing request update', {
         label: 'Media Request',
         message: e.message,
       });

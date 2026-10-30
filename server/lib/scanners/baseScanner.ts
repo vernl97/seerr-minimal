@@ -1,4 +1,3 @@
-import TheMovieDb from '@server/api/themoviedb';
 import {
   MediaRequestStatus,
   MediaStatus,
@@ -29,7 +28,6 @@ export interface RunnableScanner<T> {
 interface ProcessOptions {
   mediaAddedAt?: Date;
   imdbId?: string;
-  serviceId?: number;
   externalServiceId?: number;
   externalServiceSlug?: string;
   title?: string;
@@ -47,10 +45,9 @@ class BaseScanner<T> {
   protected sessionId: string;
   protected running = false;
   // Only the *arr scanners know whether a title is still being pursued.
-  protected declineRequestsOnStatusReset = false;
+  protected removeRequestsOnStatusReset = false;
   private statusResetCandidates = new Set<number>();
   readonly asyncLock = new AsyncLock();
-  readonly tmdb = new TheMovieDb();
 
   protected constructor(
     scannerName: string,
@@ -82,7 +79,6 @@ class BaseScanner<T> {
     {
       mediaAddedAt,
       imdbId,
-      serviceId,
       externalServiceId,
       externalServiceSlug,
       processing = false,
@@ -101,7 +97,7 @@ class BaseScanner<T> {
         const abandonedEntry = !processing && !hasFile;
         // One server cannot speak for the others; settled after the whole run.
         const deferredReset =
-          this.declineRequestsOnStatusReset &&
+          this.removeRequestsOnStatusReset &&
           abandonedEntry &&
           previousStatus === MediaStatus.PROCESSING;
 
@@ -141,11 +137,6 @@ class BaseScanner<T> {
 
         // Letting an abandoned entry claim these would make them scan-order dependent.
         if (!deferredReset) {
-          if (serviceId !== undefined && existing.serviceId !== serviceId) {
-            existing.serviceId = serviceId;
-            changedExisting = true;
-          }
-
           if (
             externalServiceId !== undefined &&
             existing.externalServiceId !== externalServiceId
@@ -185,7 +176,6 @@ class BaseScanner<T> {
           ? MediaStatus.PROCESSING
           : MediaStatus.AVAILABLE;
         newMedia.mediaType = MediaType.MOVIE;
-        newMedia.serviceId = serviceId;
         newMedia.externalServiceId = externalServiceId;
         newMedia.externalServiceSlug = externalServiceSlug;
 
@@ -200,39 +190,37 @@ class BaseScanner<T> {
   }
 
   /**
-   * Declines APPROVED requests bound to media that has been orphaned before completion.
-   * DECLINED clears the duplicate-request guard so the user can re-request it.
+   * Deletes PROCESSING requests bound to media that has been orphaned before completion,
+   * so the user can request it again.
    * Callers must load the requests relation on the media.
    */
-  protected async declineOrphanedRequests(
+  protected async removeOrphanedRequests(
     media: Media,
     reason = 'not found in any Radarr server'
   ): Promise<void> {
     if (media.requests === undefined) {
       throw new Error(
-        `declineOrphanedRequests called for media ${media.id} without the 'requests' relation loaded`
+        `removeOrphanedRequests called for media ${media.id} without the 'requests' relation loaded`
       );
     }
 
     const requestRepository = getRepository(MediaRequest);
 
     const orphanedRequests = (media.requests ?? []).filter(
-      (request) => request.status === MediaRequestStatus.APPROVED
+      (request) => request.status === MediaRequestStatus.PROCESSING
     );
 
     for (const request of orphanedRequests) {
-      request.status = MediaRequestStatus.DECLINED;
-      request.media = media;
-      await requestRepository.save(request);
+      await requestRepository.remove(request);
       this.log(
-        `Declined orphaned movie request ${request.id} for ${media.tmdbId} ${reason}.`,
+        `Removed orphaned movie request ${request.id} for ${media.tmdbId} ${reason}.`,
         'info'
       );
     }
   }
 
   private recordStatusReset(mediaId: number): void {
-    if (!this.declineRequestsOnStatusReset) {
+    if (!this.removeRequestsOnStatusReset) {
       return;
     }
 
@@ -263,7 +251,7 @@ class BaseScanner<T> {
         continue;
       }
 
-      await this.declineOrphanedRequests(
+      await this.removeOrphanedRequests(
         media,
         'reset to UNKNOWN after the Radarr entry went unmonitored with nothing downloaded'
       );

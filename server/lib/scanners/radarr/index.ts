@@ -8,105 +8,64 @@ import type {
   StatusBase,
 } from '@server/lib/scanners/baseScanner';
 import BaseScanner from '@server/lib/scanners/baseScanner';
-import type { RadarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
-import { uniqWith } from 'lodash';
-
-type SyncStatus = StatusBase & {
-  currentServer: RadarrSettings;
-  servers: RadarrSettings[];
-};
 
 class RadarrScanner
   extends BaseScanner<RadarrMovie>
-  implements RunnableScanner<SyncStatus>
+  implements RunnableScanner<StatusBase>
 {
-  protected declineRequestsOnStatusReset = true;
-  private servers: RadarrSettings[];
-  private currentServer: RadarrSettings;
+  protected removeRequestsOnStatusReset = true;
   private radarrApi: RadarrAPI;
   private scannedTmdbIds: Set<number> = new Set();
-  // Distinct from the scanned sets, which also include unmonitored titles.
+  // Distinct from the scanned set, which also includes unmonitored titles.
   private processingTmdbIds: Set<number> = new Set();
-  private didScanStandard = false;
-  private serverReturnedEmpty = false;
+  // Orphan cleanup and resets only run after a full, non-empty scan.
+  private didScan = false;
 
   constructor() {
     super('Radarr Scan', { bundleSize: 50 });
   }
 
-  public status(): SyncStatus {
+  public status(): StatusBase {
     return {
       running: this.running,
       progress: this.progress,
       total: this.items.length,
-      currentServer: this.currentServer,
-      servers: this.servers,
     };
   }
 
   public async run(): Promise<void> {
-    const settings = getSettings();
+    const server = getSettings().radarr;
     const sessionId = this.startRun();
     this.scannedTmdbIds.clear();
     this.processingTmdbIds.clear();
-    this.didScanStandard = false;
-    this.serverReturnedEmpty = false;
+    this.didScan = false;
 
     try {
-      this.servers = uniqWith(settings.radarr, (radarrA, radarrB) => {
-        return (
-          radarrA.hostname === radarrB.hostname &&
-          radarrA.port === radarrB.port &&
-          radarrA.baseUrl === radarrB.baseUrl
-        );
+      if (!server?.syncEnabled) {
+        this.log('Radarr is not configured or sync is disabled. Skipping.');
+        return;
+      }
+
+      this.radarrApi = new RadarrAPI({
+        apiKey: server.apiKey,
+        url: RadarrAPI.buildUrl(server, '/api/v3'),
       });
 
-      for (const server of this.servers) {
-        this.currentServer = server;
-        if (server.syncEnabled) {
-          this.log(
-            `Beginning to process Radarr server: ${server.name}`,
-            'info'
-          );
+      this.items = await this.radarrApi.getMovies();
 
-          this.radarrApi = new RadarrAPI({
-            apiKey: server.apiKey,
-            url: RadarrAPI.buildUrl(server, '/api/v3'),
-          });
-
-          this.items = await this.radarrApi.getMovies();
-
-          this.didScanStandard = true;
-
-          if (this.items.length === 0) {
-            this.serverReturnedEmpty = true;
-            this.log(
-              `Radarr server ${server.name} returned no movies. Orphan cleanup will be skipped.`,
-              'warn'
-            );
-          }
-
-          await this.loop(this.processRadarrMovie.bind(this), { sessionId });
-        } else {
-          this.log(`Sync not enabled. Skipping Radarr server: ${server.name}`);
-        }
+      if (this.items.length === 0) {
+        this.log(
+          'Radarr returned no movies. Orphan cleanup will be skipped.',
+          'warn'
+        );
       }
 
-      // Only run cleanup if all servers have sync enabled.
-      // If any server is skipped, we can't distinguish truly orphaned media from
-      // media that exists on an unscanned server (e.g. separate instances for
-      // anime, regional content, or different languages).
-      if (
-        !this.servers.every((s) => s.syncEnabled) ||
-        this.serverReturnedEmpty
-      ) {
-        this.didScanStandard = false;
-      }
+      await this.loop(this.processRadarrMovie.bind(this), { sessionId });
+      this.didScan = this.items.length > 0;
 
       await this.resolveStatusResets(
-        (media) =>
-          this.didScanStandard && !this.processingTmdbIds.has(media.tmdbId)
+        (media) => this.didScan && !this.processingTmdbIds.has(media.tmdbId)
       );
 
       await this.cleanupOrphanedMovies();
@@ -128,7 +87,6 @@ class RadarrScanner
 
     try {
       await this.processMovie(radarrMovie.tmdbId, {
-        serviceId: this.currentServer.id,
         externalServiceId: radarrMovie.id,
         externalServiceSlug: radarrMovie.titleSlug,
         title: radarrMovie.title,
@@ -143,37 +101,26 @@ class RadarrScanner
     }
   }
 
-  private async existsInAnyServer(tmdbId: number): Promise<boolean> {
-    const servers = this.servers.filter((server) => server.syncEnabled);
+  // Catches movies added to Radarr after the scan fetched its list.
+  private async existsInRadarr(tmdbId: number): Promise<boolean> {
+    try {
+      const movies = await this.radarrApi.getLibraryMoviesByTmdbId(tmdbId);
 
-    for (const server of servers) {
-      try {
-        const api = new RadarrAPI({
-          apiKey: server.apiKey,
-          url: RadarrAPI.buildUrl(server, '/api/v3'),
-        });
-        const movies = await api.getLibraryMoviesByTmdbId(tmdbId);
-
-        if (movies.some((movie) => movie.tmdbId === tmdbId)) {
-          return true;
-        }
-      } catch (e) {
-        this.log(
-          `Could not confirm movie ${tmdbId} against Radarr server ${server.name}. Skipping cleanup for it.`,
-          'warn',
-          { errorMessage: e.message }
-        );
-        return true;
-      }
+      return movies.some((movie) => movie.tmdbId === tmdbId);
+    } catch (e) {
+      this.log(
+        `Could not confirm movie ${tmdbId} against Radarr. Skipping cleanup for it.`,
+        'warn',
+        { errorMessage: e.message }
+      );
+      return true;
     }
-
-    return false;
   }
 
   private async cleanupOrphanedMovies(): Promise<void> {
     const mediaRepository = getRepository(Media);
 
-    if (this.didScanStandard) {
+    if (this.didScan) {
       const processingMovies = await mediaRepository.find({
         where: { mediaType: MediaType.MOVIE, status: MediaStatus.PROCESSING },
         relations: { requests: true },
@@ -181,22 +128,22 @@ class RadarrScanner
 
       for (const media of processingMovies) {
         if (!this.scannedTmdbIds.has(media.tmdbId)) {
-          if (await this.existsInAnyServer(media.tmdbId)) {
+          if (await this.existsInRadarr(media.tmdbId)) {
             continue;
           }
 
           media.status = MediaStatus.UNKNOWN;
           await mediaRepository.save(media);
-          await this.declineOrphanedRequests(media);
+          await this.removeOrphanedRequests(media);
           this.log(
-            `Movie ${media.tmdbId} not found in any Radarr server. Status reset to UNKNOWN.`,
+            `Movie ${media.tmdbId} not found in Radarr. Status reset to UNKNOWN.`,
             'info'
           );
         }
       }
     } else {
       this.log(
-        'Skipping orphaned movie cleanup: not every Radarr server was scanned.',
+        'Skipping orphaned movie cleanup: Radarr was not fully scanned.',
         'info'
       );
     }

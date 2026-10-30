@@ -20,9 +20,8 @@ type OptionType = {
 };
 
 const messages = defineMessages('components.Settings.RadarrModal', {
-  createradarr: 'Add New Radarr Server',
+  createradarr: 'Add Radarr Server',
   editradarr: 'Edit Radarr Server',
-  validationNameRequired: 'You must provide a server name',
   validationHostnameRequired: 'You must provide a valid hostname or IP address',
   validationPortRequired: 'You must provide a valid port number',
   validationApiKeyRequired: 'You must provide an API key',
@@ -33,8 +32,6 @@ const messages = defineMessages('components.Settings.RadarrModal', {
   toastRadarrTestSuccess: 'Radarr connection established successfully!',
   toastRadarrTestFailure: 'Failed to connect to Radarr.',
   add: 'Add Server',
-  defaultserver: 'Default Server',
-  servername: 'Server Name',
   hostname: 'Hostname or IP Address',
   port: 'Port',
   ssl: 'Use SSL',
@@ -47,7 +44,6 @@ const messages = defineMessages('components.Settings.RadarrModal', {
   minimumAvailability: 'Minimum Availability',
   selectQualityProfile: 'Select quality profile',
   selectRootFolder: 'Select root folder',
-  selectMinimumAvailability: 'Select minimum availability',
   loadingprofiles: 'Loading quality profiles…',
   testFirstQualityProfiles: 'Test connection to load quality profiles',
   loadingrootfolders: 'Loading root folders…',
@@ -76,7 +72,7 @@ const messages = defineMessages('components.Settings.RadarrModal', {
   syncEnabledHelp:
     'Scan Radarr for existing media and request status so users cannot request content already available.',
   enableSearchHelp:
-    'Automatically trigger a search in Radarr when a request is approved.',
+    'Automatically trigger a search in Radarr when a request is sent.',
 });
 
 interface RadarrModalProps {
@@ -98,9 +94,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
   });
 
   const RadarrSettingsSchema = Yup.object().shape({
-    name: Yup.string().required(
-      intl.formatMessage(messages.validationNameRequired)
-    ),
     hostname: Yup.string().required(
       intl.formatMessage(messages.validationHostnameRequired)
     ),
@@ -220,7 +213,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
     >
       <Formik
         initialValues={{
-          name: radarr?.name,
           hostname: radarr?.hostname,
           port: radarr?.port ?? 7878,
           ssl: radarr?.useSsl ?? false,
@@ -230,7 +222,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
           rootFolder: radarr?.activeDirectory,
           minimumAvailability: radarr?.minimumAvailability ?? 'released',
           tags: radarr?.tags ?? [],
-          isDefault: radarr?.isDefault ?? false,
           externalUrl: radarr?.externalUrl,
           syncEnabled: radarr?.syncEnabled ?? false,
           enableSearch: !radarr?.preventSearch,
@@ -244,7 +235,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
             )?.name;
 
             const submission = {
-              name: values.name,
               hostname: values.hostname,
               port: Number(values.port),
               apiKey: values.apiKey,
@@ -255,20 +245,12 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
               activeDirectory: values.rootFolder,
               minimumAvailability: values.minimumAvailability,
               tags: values.tags,
-              isDefault: values.isDefault,
               externalUrl: values.externalUrl,
               syncEnabled: values.syncEnabled,
               preventSearch: !values.enableSearch,
               tagRequests: values.tagRequests,
             };
-            if (!radarr) {
-              await axios.post('/api/v1/settings/radarr', submission);
-            } else {
-              await axios.put(
-                `/api/v1/settings/radarr/${radarr.id}`,
-                submission
-              );
-            }
+            await axios.put('/api/v1/settings/radarr', submission);
 
             onSave();
           } catch {
@@ -330,43 +312,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
               )}
             >
               <div className="mb-6">
-                <div className="form-row">
-                  <label htmlFor="isDefault" className="checkbox-label">
-                    {intl.formatMessage(messages.defaultserver)}
-                  </label>
-                  <div className="form-input-area">
-                    <Field type="checkbox" id="isDefault" name="isDefault" />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="name" className="text-label">
-                    {intl.formatMessage(messages.servername)}
-                    <span className="label-required">*</span>
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <Field
-                        id="name"
-                        name="name"
-                        type="text"
-                        autoComplete="off"
-                        data-form-type="other"
-                        data-1pignore="true"
-                        data-lpignore="true"
-                        data-bwignore="true"
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
-                          setIsValidated(false);
-                          setFieldValue('name', e.target.value);
-                        }}
-                      />
-                    </div>
-                    {errors.name &&
-                      touched.name &&
-                      typeof errors.name === 'string' && (
-                        <div className="error">{errors.name}</div>
-                      )}
-                  </div>
-                </div>
                 <div className="form-row">
                   <label htmlFor="hostname" className="text-label">
                     {intl.formatMessage(messages.hostname)}

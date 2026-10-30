@@ -6,9 +6,7 @@ export interface RequestResultsResponse extends PaginatedResponse {
   results: (NonFunctionProperties<MediaRequest> & {
     canRemove?: boolean;
   })[];
-  serviceErrors: {
-    radarr: { id: number; name: string }[];
-  };
+  radarrUnreachable: boolean;
 }
 
 export type MediaRequestBody = {

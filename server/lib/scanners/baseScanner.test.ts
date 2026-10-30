@@ -16,11 +16,11 @@ import { describe, it } from 'node:test';
 setupTestDb();
 
 class HarnessScanner extends BaseScanner<unknown> {
-  public constructor(declineRequestsOnStatusReset?: boolean) {
+  public constructor(removeRequestsOnStatusReset?: boolean) {
     super('Harness Scan');
 
-    if (declineRequestsOnStatusReset !== undefined) {
-      this.declineRequestsOnStatusReset = declineRequestsOnStatusReset;
+    if (removeRequestsOnStatusReset !== undefined) {
+      this.removeRequestsOnStatusReset = removeRequestsOnStatusReset;
     }
   }
 
@@ -56,12 +56,12 @@ async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
   // sendToRadarr runs on insert and only bails when no server is configured,
   // so leftover settings from another test would reach TMDB and fail the request.
   const settings = getSettings();
-  settings.radarr = [];
+  settings.radarr = undefined;
 
   return requestRepository.save(
     new MediaRequest({
       type: MediaType.MOVIE,
-      status: MediaRequestStatus.APPROVED,
+      status: MediaRequestStatus.PROCESSING,
       media,
       requestedBy,
     })
@@ -69,7 +69,7 @@ async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
 }
 
 describe('BaseScanner', () => {
-  describe('declineRequestsOnStatusReset gate', () => {
+  describe('removeRequestsOnStatusReset gate', () => {
     it('resets a movie in the loop for a scanner that has not opted in', async () => {
       const mediaRepository = getRepository(Media);
       const requestRepository = getRepository(MediaRequest);
@@ -85,7 +85,7 @@ describe('BaseScanner', () => {
       });
 
       assert.strictEqual(media.status, MediaStatus.UNKNOWN);
-      assert.strictEqual(updated.status, MediaRequestStatus.APPROVED);
+      assert.strictEqual(updated.status, MediaRequestStatus.PROCESSING);
     });
 
     it('defers a movie reset to the resolve pass for a scanner that has opted in', async () => {
@@ -106,12 +106,12 @@ describe('BaseScanner', () => {
       const afterResolve = await mediaRepository.findOneOrFail({
         where: { tmdbId: 7004 },
       });
-      const updated = await requestRepository.findOneOrFail({
+      const updated = await requestRepository.findOne({
         where: { id: request.id },
       });
 
       assert.strictEqual(afterResolve.status, MediaStatus.UNKNOWN);
-      assert.strictEqual(updated.status, MediaRequestStatus.DECLINED);
+      assert.strictEqual(updated, null);
     });
   });
 });

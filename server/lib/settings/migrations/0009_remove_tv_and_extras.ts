@@ -45,8 +45,11 @@ const removeTvAndExtras = (settings: any): AllSettings => {
     }
   }
 
-  for (const radarr of settings.radarr ?? []) {
-    delete radarr.overrideRule;
+  // 0011 later turns the server list into a single object
+  if (Array.isArray(settings.radarr)) {
+    for (const radarr of settings.radarr) {
+      delete radarr.overrideRule;
+    }
   }
 
   return settings;
