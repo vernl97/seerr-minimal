@@ -8,6 +8,7 @@ import type { MainSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { validateBody } from '@server/utils/validateBody';
 import { Router } from 'express';
 import { URL } from 'url';
 import radarrRoutes from './radarr';
@@ -39,14 +40,26 @@ settingsRoutes.get('/main', (req, res, next) => {
   res.status(200).json(filteredMainSettings(req.user, settings.main));
 });
 
-settingsRoutes.post('/main', async (req, res) => {
-  const settings = getSettings();
+settingsRoutes.post(
+  '/main',
+  validateBody({
+    applicationTitle: 'string?',
+    applicationUrl: 'string?',
+    localLogin: 'boolean?',
+    mediaServerLogin: 'boolean?',
+    newPlexLogin: 'boolean?',
+    csrfProtection: 'boolean?',
+    trustProxy: 'boolean?',
+  }),
+  async (req, res) => {
+    const settings = getSettings();
 
-  settings.main = req.body;
-  await settings.save();
+    settings.main = req.body;
+    await settings.save();
 
-  return res.status(200).json(settings.main);
-});
+    return res.status(200).json(settings.main);
+  }
+);
 
 settingsRoutes.post('/main/regenerate', async (req, res, next) => {
   const settings = getSettings();
@@ -66,42 +79,51 @@ settingsRoutes.get('/plex', (_req, res) => {
   res.status(200).json(settings.plex);
 });
 
-settingsRoutes.post('/plex', async (req, res, next) => {
-  const userRepository = getRepository(User);
-  const settings = getSettings();
-  try {
-    const admin = await userRepository.findOneOrFail({
-      select: { id: true, plexToken: true },
-      where: { id: 1 },
-    });
+settingsRoutes.post(
+  '/plex',
+  validateBody({
+    ip: 'string',
+    port: 'number',
+    useSsl: 'boolean?',
+    webAppUrl: 'string?',
+  }),
+  async (req, res, next) => {
+    const userRepository = getRepository(User);
+    const settings = getSettings();
+    try {
+      const admin = await userRepository.findOneOrFail({
+        select: { id: true, plexToken: true },
+        where: { id: 1 },
+      });
 
-    Object.assign(settings.plex, req.body);
+      Object.assign(settings.plex, req.body);
 
-    const plexClient = new PlexAPI({ plexToken: admin.plexToken });
+      const plexClient = new PlexAPI({ plexToken: admin.plexToken });
 
-    const result = await plexClient.getStatus();
+      const result = await plexClient.getStatus();
 
-    if (!result?.MediaContainer?.machineIdentifier) {
-      throw new Error('Server not found');
+      if (!result?.MediaContainer?.machineIdentifier) {
+        throw new Error('Server not found');
+      }
+
+      settings.plex.machineId = result.MediaContainer.machineIdentifier;
+      settings.plex.name = result.MediaContainer.friendlyName;
+
+      await settings.save();
+    } catch (e) {
+      logger.error('Something went wrong testing Plex connection', {
+        label: 'API',
+        errorMessage: e.message,
+      });
+      return next({
+        status: 500,
+        message: 'Unable to connect to Plex.',
+      });
     }
 
-    settings.plex.machineId = result.MediaContainer.machineIdentifier;
-    settings.plex.name = result.MediaContainer.friendlyName;
-
-    await settings.save();
-  } catch (e) {
-    logger.error('Something went wrong testing Plex connection', {
-      label: 'API',
-      errorMessage: e.message,
-    });
-    return next({
-      status: 500,
-      message: 'Unable to connect to Plex.',
-    });
+    return res.status(200).json(settings.plex);
   }
-
-  return res.status(200).json(settings.plex);
-});
+);
 
 settingsRoutes.get('/plex/devices/servers', async (req, res, next) => {
   const userRepository = getRepository(User);

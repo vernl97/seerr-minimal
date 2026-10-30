@@ -14,13 +14,9 @@ import { TypeormStore } from 'connect-typeorm/out';
 import cookieParser from 'cookie-parser';
 import type { NextFunction, Request, Response } from 'express';
 import express from 'express';
-import * as OpenApiValidator from 'express-openapi-validator';
 import type { Store } from 'express-session';
 import session from 'express-session';
 import next from 'next';
-import path from 'path';
-
-const API_SPEC_PATH = path.join(__dirname, '../seerr-api.yml');
 
 logger.info(`Starting Seerr version ${getAppVersion()}`);
 const dev = process.env.NODE_ENV !== 'production';
@@ -124,25 +120,10 @@ app
         }).connect(sessionRespository) as Store,
       })
     );
-    // API docs are only served in development
-    if (dev) {
-      const [swaggerUi, yaml, fs] = await Promise.all([
-        import('swagger-ui-express'),
-        import('js-yaml'),
-        import('fs/promises'),
-      ]);
-      const apiDocs = yaml.load(
-        await fs.readFile(API_SPEC_PATH, 'utf-8')
-      ) as Record<string, unknown>;
-      server.use('/api-docs', swaggerUi.serve, swaggerUi.setup(apiDocs));
-    }
-    server.use(
-      OpenApiValidator.middleware({
-        apiSpec: API_SPEC_PATH,
-        validateRequests: true,
-      })
-    );
     server.use('/api/v1', routes);
+    server.use('/api/v1', (_req, _res, next) =>
+      next({ status: 404, message: 'Not found.' })
+    );
 
     // Do not set cookies so CDNs can cache them
 

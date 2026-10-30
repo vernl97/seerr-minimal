@@ -32,9 +32,9 @@ Commits follow Conventional Commits (nothing enforces it; run `pnpm format` and 
 
 ## Architecture
 
-**Bootstrap (`server/index.ts`)**: initializes the TypeORM `dataSource`, runs DB migrations (production only), loads and migrates settings, starts scheduled jobs (`server/job/schedule.ts`: Radarr scan, availability sync, download sync, Plex token refresh) once a user exists, then mounts security headers, CSRF, sessions, Swagger UI at `/api-docs` (dev only), **express-openapi-validator against `seerr-api.yml`**, `/api/v1` routes and the Next handler. Posters load straight from `image.tmdb.org` (`Common/CachedImage` is just an unoptimised `next/image`).
+**Bootstrap (`server/index.ts`)**: initializes the TypeORM `dataSource`, runs DB migrations (production only), loads and migrates settings, starts scheduled jobs (`server/job/schedule.ts`: Radarr scan, availability sync, download sync, Plex token refresh) once a user exists, then mounts security headers, CSRF, sessions, `/api/v1` routes (unknown paths there return a JSON 404) and the Next handler. Posters load straight from `image.tmdb.org` (`Common/CachedImage` is just an unoptimised `next/image`).
 
-- Every API request is validated against `seerr-api.yml`. Adding or changing an endpoint, query param or body shape requires updating the spec, or requests are rejected.
+- There is no OpenAPI spec. Every route that takes a JSON body declares it with `validateBody({ field: 'string', other: 'number?' })` (`server/utils/validateBody.ts`), which returns 400 on a wrong type and strips unlisted keys, so a new body field must be added there or the handler never sees it. Query and path params are parsed in the handlers (`Number(...)`, `switch` with a default).
 - `server/routes/index.ts` wires sub-routers and applies `checkUser` + `isAuthenticated(Permission.X)` (`server/middleware/auth.ts`, bitflags in `server/lib/permissions.ts`; TV/issue/blocklist/4K bits still exist in the enum because they are stored in the DB). The UI only knows two roles: admins (`ADMIN`, set by the owner with one toggle on a user's Permissions page) and everyone else (`REQUEST`, given to every new user).
 - Request bodies still carry `mediaType`; `MediaRequest.request()` rejects anything but `movie`.
 

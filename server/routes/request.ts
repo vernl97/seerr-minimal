@@ -19,6 +19,7 @@ import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import requestLock, { requestKey } from '@server/utils/requestLock';
+import { validateBody } from '@server/utils/validateBody';
 import { Router } from 'express';
 import { Brackets } from 'typeorm';
 
@@ -223,6 +224,7 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
 
 requestRoutes.post<never, MediaRequest, MediaRequestBody>(
   '/',
+  validateBody({ mediaId: 'number', mediaType: 'string' }),
   async (req, res, next) => {
     try {
       if (!req.user) {

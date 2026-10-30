@@ -54,7 +54,7 @@ pnpm install
 pnpm dev
 ```
 
-The app runs at http://localhost:5055 and, in development only, the API docs at http://localhost:5055/api-docs. `pnpm typecheck`, `pnpm lint` and `pnpm test` cover the checks; see [CLAUDE.md](./CLAUDE.md) for commands and architecture notes.
+The app runs at http://localhost:5055. `pnpm typecheck`, `pnpm lint` and `pnpm test` cover the checks; see [CLAUDE.md](./CLAUDE.md) for commands and architecture notes.
 
 ## Credits
 

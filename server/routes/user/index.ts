@@ -11,6 +11,7 @@ import { Permission, hasPermission } from '@server/lib/permissions';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { gravatarUrl } from '@server/utils/gravatar';
+import { validateBody } from '@server/utils/validateBody';
 import { Router } from 'express';
 import userSettingsRoutes from './usersettings';
 
@@ -149,6 +150,7 @@ router.get('/', async (req, res, next) => {
 router.post(
   '/',
   isAuthenticated(Permission.MANAGE_USERS),
+  validateBody({ username: 'string', email: 'string?', password: 'string' }),
   async (req, res, next) => {
     try {
       const body = req.body;
@@ -280,46 +282,6 @@ export const canMakePermissionsChange = (
   // Only let the owner grant admin privileges
   !(hasPermission(Permission.ADMIN, permissions) && user?.id !== 1);
 
-router.put<{ id: string }>(
-  '/:id',
-  isAuthenticated(Permission.MANAGE_USERS),
-  async (req, res, next) => {
-    try {
-      const userRepository = getRepository(User);
-
-      const user = await userRepository.findOneOrFail({
-        where: { id: Number(req.params.id) },
-      });
-
-      // Only let the owner user modify themselves
-      if (user.id === 1 && req.user?.id !== 1) {
-        return next({
-          status: 403,
-          message: 'You do not have permission to modify this user',
-        });
-      }
-
-      if (!canMakePermissionsChange(req.body.permissions, req.user)) {
-        return next({
-          status: 403,
-          message: 'You do not have permission to grant this level of access',
-        });
-      }
-
-      Object.assign(user, {
-        username: req.body.username,
-        permissions: req.body.permissions,
-      });
-
-      await userRepository.save(user);
-
-      return res.status(200).json(user.filter());
-    } catch {
-      next({ status: 404, message: 'User not found.' });
-    }
-  }
-);
-
 router.delete<{ id: string }>(
   '/:id',
   isAuthenticated(Permission.MANAGE_USERS),
@@ -387,6 +349,7 @@ router.delete<{ id: string }>(
 router.post(
   '/import-from-plex',
   isAuthenticated(Permission.MANAGE_USERS),
+  validateBody({ plexIds: 'string[]?' }),
   async (req, res, next) => {
     try {
       const userRepository = getRepository(User);

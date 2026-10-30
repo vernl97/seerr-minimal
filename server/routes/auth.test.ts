@@ -77,6 +77,13 @@ describe('POST /auth/local', () => {
     assert.strictEqual((await agent.get('/whoami')).status, 200);
   });
 
+  it('rejects a body with the wrong shape', async () => {
+    const res = await request(app)
+      .post('/auth/local')
+      .send({ email: { $ne: '' }, password: 'test1234' });
+    assert.strictEqual(res.status, 400);
+  });
+
   it('blocks an email after repeated wrong passwords', async () => {
     const email = 'admin@seerr.dev';
     for (let i = 0; i < 10; i++) {

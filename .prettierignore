@@ -3,5 +3,4 @@ node_modules
 dist
 config
 pnpm-lock.yaml
-seerr-api.yml
 next-env.d.ts

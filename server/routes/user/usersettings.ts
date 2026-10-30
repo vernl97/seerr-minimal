@@ -12,6 +12,7 @@ import {
   isOwnProfile,
   isOwnProfileOrAdmin,
 } from '@server/utils/profileMiddleware';
+import { validateBody } from '@server/utils/validateBody';
 import { Router } from 'express';
 import { Not } from 'typeorm';
 import { canMakePermissionsChange } from '.';
@@ -47,56 +48,61 @@ userSettingsRoutes.post<
   { id: string },
   UserSettingsGeneralResponse,
   UserSettingsGeneralResponse
->('/main', isOwnProfileOrAdmin(), async (req, res, next) => {
-  const userRepository = getRepository(User);
+>(
+  '/main',
+  isOwnProfileOrAdmin(),
+  validateBody({ username: 'string?', email: 'string?' }),
+  async (req, res, next) => {
+    const userRepository = getRepository(User);
 
-  try {
-    const user = await userRepository.findOne({
-      where: { id: Number(req.params.id) },
-    });
-
-    if (!user) {
-      return next({ status: 404, message: 'User not found.' });
-    }
-
-    // "Owner" user settings cannot be modified by other users
-    if (user.id === 1 && req.user?.id !== 1) {
-      return next({
-        status: 403,
-        message: "You do not have permission to modify this user's settings.",
+    try {
+      const user = await userRepository.findOne({
+        where: { id: Number(req.params.id) },
       });
-    }
 
-    const oldEmail = user.email;
-    user.username = req.body.username;
-    if (user.userType !== UserType.PLEX) {
-      user.email = req.body.email || user.email;
-    }
+      if (!user) {
+        return next({ status: 404, message: 'User not found.' });
+      }
 
-    const existingUser = await userRepository.findOne({
-      where: { email: user.email, id: Not(user.id) },
-    });
+      // "Owner" user settings cannot be modified by other users
+      if (user.id === 1 && req.user?.id !== 1) {
+        return next({
+          status: 403,
+          message: "You do not have permission to modify this user's settings.",
+        });
+      }
 
-    if (oldEmail !== user.email && existingUser) {
-      throw new ApiError(400, ApiErrorCode.InvalidEmail);
-    }
+      const oldEmail = user.email;
+      user.username = req.body.username;
+      if (user.userType !== UserType.PLEX) {
+        user.email = req.body.email || user.email;
+      }
 
-    const savedUser = await userRepository.save(user);
-
-    return res.status(200).json({
-      username: savedUser.username,
-      email: savedUser.email,
-    });
-  } catch (e) {
-    if (e.errorCode) {
-      return next({
-        status: e.statusCode,
-        message: e.errorCode,
+      const existingUser = await userRepository.findOne({
+        where: { email: user.email, id: Not(user.id) },
       });
+
+      if (oldEmail !== user.email && existingUser) {
+        throw new ApiError(400, ApiErrorCode.InvalidEmail);
+      }
+
+      const savedUser = await userRepository.save(user);
+
+      return res.status(200).json({
+        username: savedUser.username,
+        email: savedUser.email,
+      });
+    } catch (e) {
+      if (e.errorCode) {
+        return next({
+          status: e.statusCode,
+          message: e.errorCode,
+        });
+      }
+      return next({ status: 500, message: e.message });
     }
-    return next({ status: 500, message: e.message });
   }
-});
+);
 
 userSettingsRoutes.get<{ id: string }, { hasPassword: boolean }>(
   '/password',
@@ -125,83 +131,89 @@ userSettingsRoutes.post<
   { id: string },
   null,
   { currentPassword?: string; newPassword: string }
->('/password', isOwnProfileOrAdmin(), async (req, res, next) => {
-  const userRepository = getRepository(User);
+>(
+  '/password',
+  isOwnProfileOrAdmin(),
+  validateBody({ currentPassword: 'string?', newPassword: 'string' }),
+  async (req, res, next) => {
+    const userRepository = getRepository(User);
 
-  try {
-    const user = await userRepository.findOne({
-      where: { id: Number(req.params.id) },
-    });
-
-    const userWithPassword = await userRepository.findOne({
-      select: ['id', 'password'],
-      where: { id: Number(req.params.id) },
-    });
-
-    if (!user || !userWithPassword) {
-      return next({ status: 404, message: 'User not found.' });
-    }
-
-    if (req.body.newPassword.length < 8) {
-      return next({
-        status: 400,
-        message: 'Password must be at least 8 characters.',
+    try {
+      const user = await userRepository.findOne({
+        where: { id: Number(req.params.id) },
       });
-    }
 
-    if (
-      (user.id === 1 && req.user?.id !== 1) ||
-      (user.hasPermission(Permission.ADMIN) &&
-        user.id !== req.user?.id &&
-        req.user?.id !== 1)
-    ) {
-      return next({
-        status: 403,
-        message: "You do not have permission to modify this user's password.",
+      const userWithPassword = await userRepository.findOne({
+        select: ['id', 'password'],
+        where: { id: Number(req.params.id) },
       });
-    }
 
-    // If the user has the permission to manage users and they are not
-    // editing themselves, we will just set the new password
-    if (
-      req.user?.hasPermission(Permission.MANAGE_USERS) &&
-      req.user?.id !== user.id
-    ) {
+      if (!user || !userWithPassword) {
+        return next({ status: 404, message: 'User not found.' });
+      }
+
+      if (req.body.newPassword.length < 8) {
+        return next({
+          status: 400,
+          message: 'Password must be at least 8 characters.',
+        });
+      }
+
+      if (
+        (user.id === 1 && req.user?.id !== 1) ||
+        (user.hasPermission(Permission.ADMIN) &&
+          user.id !== req.user?.id &&
+          req.user?.id !== 1)
+      ) {
+        return next({
+          status: 403,
+          message: "You do not have permission to modify this user's password.",
+        });
+      }
+
+      // If the user has the permission to manage users and they are not
+      // editing themselves, we will just set the new password
+      if (
+        req.user?.hasPermission(Permission.MANAGE_USERS) &&
+        req.user?.id !== user.id
+      ) {
+        await user.setPassword(req.body.newPassword);
+        await userRepository.save(user);
+        logger.debug('Password overriden by user.', {
+          label: 'User Settings',
+          userEmail: user.email,
+          changingUser: req.user.email,
+        });
+        return res.status(204).send();
+      }
+
+      // If the user has a password, we need to check the currentPassword is correct
+      if (
+        user.password &&
+        (!req.body.currentPassword ||
+          !(await userWithPassword.passwordMatch(req.body.currentPassword)))
+      ) {
+        logger.debug(
+          'Attempt to change password for user failed. Invalid current password provided.',
+          { label: 'User Settings', userEmail: user.email }
+        );
+        return next({ status: 403, message: 'Current password is invalid.' });
+      }
+
       await user.setPassword(req.body.newPassword);
       await userRepository.save(user);
-      logger.debug('Password overriden by user.', {
-        label: 'User Settings',
-        userEmail: user.email,
-        changingUser: req.user.email,
-      });
+
       return res.status(204).send();
+    } catch (e) {
+      next({ status: 500, message: e.message });
     }
-
-    // If the user has a password, we need to check the currentPassword is correct
-    if (
-      user.password &&
-      (!req.body.currentPassword ||
-        !(await userWithPassword.passwordMatch(req.body.currentPassword)))
-    ) {
-      logger.debug(
-        'Attempt to change password for user failed. Invalid current password provided.',
-        { label: 'User Settings', userEmail: user.email }
-      );
-      return next({ status: 403, message: 'Current password is invalid.' });
-    }
-
-    await user.setPassword(req.body.newPassword);
-    await userRepository.save(user);
-
-    return res.status(204).send();
-  } catch (e) {
-    next({ status: 500, message: e.message });
   }
-});
+);
 
 userSettingsRoutes.post<{ authToken: string }>(
   '/linked-accounts/plex',
   isOwnProfile(),
+  validateBody({ authToken: 'string' }),
   async (req, res) => {
     const userRepository = getRepository(User);
 
@@ -314,6 +326,7 @@ userSettingsRoutes.post<
 >(
   '/permissions',
   isAuthenticated(Permission.MANAGE_USERS),
+  validateBody({ permissions: 'number' }),
   async (req, res, next) => {
     const userRepository = getRepository(User);
 

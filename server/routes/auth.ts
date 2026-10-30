@@ -7,6 +7,7 @@ import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import { validateBody } from '@server/utils/validateBody';
 import type { Request } from 'express';
 import { Router } from 'express';
 import { LRUCache } from 'lru-cache';
@@ -50,102 +51,143 @@ authRoutes.get('/me', isAuthenticated(), async (req, res) => {
   return res.status(200).json(user);
 });
 
-authRoutes.post('/plex', async (req, res, next) => {
-  const settings = getSettings();
-  const userRepository = getRepository(User);
-  const body = req.body as { authToken?: string };
+authRoutes.post(
+  '/plex',
+  validateBody({ authToken: 'string' }),
+  async (req, res, next) => {
+    const settings = getSettings();
+    const userRepository = getRepository(User);
+    const body = req.body as { authToken?: string };
 
-  if (!body.authToken) {
-    return next({
-      status: 500,
-      message: 'Authentication token required.',
-    });
-  }
-
-  // Setup always signs the first admin in through Plex.
-  if (!settings.main.mediaServerLogin && (await userRepository.count()) > 0) {
-    return res.status(500).json({ error: 'Plex login is disabled' });
-  }
-  try {
-    // First we need to use this auth token to get the user's email from plex.tv
-    const plextv = new PlexTvAPI(body.authToken);
-    const account = await plextv.getUser();
-
-    // Next let's see if the user already exists
-    let user = await userRepository
-      .createQueryBuilder('user')
-      .where('user.plexId = :id', { id: account.id })
-      .orWhere('user.email = :email', {
-        email: account.email.toLowerCase(),
-      })
-      .getOne();
-
-    if (!user && !(await userRepository.count())) {
-      user = new User({
-        email: account.email,
-        plexUsername: account.username,
-        plexId: account.id,
-        plexToken: account.authToken,
-        permissions: Permission.ADMIN,
-        avatar: account.thumb,
-        userType: UserType.PLEX,
+    if (!body.authToken) {
+      return next({
+        status: 500,
+        message: 'Authentication token required.',
       });
+    }
 
-      startJobs();
+    // Setup always signs the first admin in through Plex.
+    if (!settings.main.mediaServerLogin && (await userRepository.count()) > 0) {
+      return res.status(500).json({ error: 'Plex login is disabled' });
+    }
+    try {
+      // First we need to use this auth token to get the user's email from plex.tv
+      const plextv = new PlexTvAPI(body.authToken);
+      const account = await plextv.getUser();
 
-      await userRepository.save(user);
-    } else {
-      const mainUser = await userRepository.findOneOrFail({
-        select: { id: true, plexToken: true, plexId: true, email: true },
-        where: { id: 1 },
-      });
-      const mainPlexTv = new PlexTvAPI(mainUser.plexToken ?? '');
+      // Next let's see if the user already exists
+      let user = await userRepository
+        .createQueryBuilder('user')
+        .where('user.plexId = :id', { id: account.id })
+        .orWhere('user.email = :email', {
+          email: account.email.toLowerCase(),
+        })
+        .getOne();
 
-      if (!account.id) {
-        logger.error('Plex ID was missing from Plex.tv response', {
-          label: 'API',
-          ip: req.ip,
+      if (!user && !(await userRepository.count())) {
+        user = new User({
           email: account.email,
           plexUsername: account.username,
+          plexId: account.id,
+          plexToken: account.authToken,
+          permissions: Permission.ADMIN,
+          avatar: account.thumb,
+          userType: UserType.PLEX,
         });
 
-        return next({
-          status: 500,
-          message: 'Something went wrong. Try again.',
-        });
-      }
+        startJobs();
 
-      if (
-        account.id === mainUser.plexId ||
-        (account.email === mainUser.email && !mainUser.plexId) ||
-        (await mainPlexTv.checkUserAccess(account.id))
-      ) {
-        if (user) {
-          if (!user.plexId) {
-            logger.info(
-              'Found matching Plex user; updating user with Plex data',
+        await userRepository.save(user);
+      } else {
+        const mainUser = await userRepository.findOneOrFail({
+          select: { id: true, plexToken: true, plexId: true, email: true },
+          where: { id: 1 },
+        });
+        const mainPlexTv = new PlexTvAPI(mainUser.plexToken ?? '');
+
+        if (!account.id) {
+          logger.error('Plex ID was missing from Plex.tv response', {
+            label: 'API',
+            ip: req.ip,
+            email: account.email,
+            plexUsername: account.username,
+          });
+
+          return next({
+            status: 500,
+            message: 'Something went wrong. Try again.',
+          });
+        }
+
+        if (
+          account.id === mainUser.plexId ||
+          (account.email === mainUser.email && !mainUser.plexId) ||
+          (await mainPlexTv.checkUserAccess(account.id))
+        ) {
+          if (user) {
+            if (!user.plexId) {
+              logger.info(
+                'Found matching Plex user; updating user with Plex data',
+                {
+                  label: 'API',
+                  ip: req.ip,
+                  email: user.email,
+                  userId: user.id,
+                  plexId: account.id,
+                  plexUsername: account.username,
+                }
+              );
+            }
+
+            user.plexToken = body.authToken;
+            user.plexId = account.id;
+            user.avatar = account.thumb;
+            user.email = account.email;
+            user.plexUsername = account.username;
+            user.userType = UserType.PLEX;
+
+            await userRepository.save(user);
+          } else if (!settings.main.newPlexLogin) {
+            logger.warn(
+              'Failed sign-in attempt by unimported Plex user with access to the media server',
               {
                 label: 'API',
                 ip: req.ip,
-                email: user.email,
-                userId: user.id,
+                email: account.email,
                 plexId: account.id,
                 plexUsername: account.username,
               }
             );
+            return next({
+              status: 403,
+              message: 'Access denied.',
+            });
+          } else {
+            logger.info(
+              'Sign-in attempt from Plex user with access to the media server; creating new Seerr user',
+              {
+                label: 'API',
+                ip: req.ip,
+                email: account.email,
+                plexId: account.id,
+                plexUsername: account.username,
+              }
+            );
+            user = new User({
+              email: account.email,
+              plexUsername: account.username,
+              plexId: account.id,
+              plexToken: account.authToken,
+              permissions: Permission.REQUEST,
+              avatar: account.thumb,
+              userType: UserType.PLEX,
+            });
+
+            await userRepository.save(user);
           }
-
-          user.plexToken = body.authToken;
-          user.plexId = account.id;
-          user.avatar = account.thumb;
-          user.email = account.email;
-          user.plexUsername = account.username;
-          user.userType = UserType.PLEX;
-
-          await userRepository.save(user);
-        } else if (!settings.main.newPlexLogin) {
+        } else {
           logger.warn(
-            'Failed sign-in attempt by unimported Plex user with access to the media server',
+            'Failed sign-in attempt by Plex user without access to the media server',
             {
               label: 'API',
               ip: req.ip,
@@ -158,126 +200,93 @@ authRoutes.post('/plex', async (req, res, next) => {
             status: 403,
             message: 'Access denied.',
           });
-        } else {
-          logger.info(
-            'Sign-in attempt from Plex user with access to the media server; creating new Seerr user',
-            {
-              label: 'API',
-              ip: req.ip,
-              email: account.email,
-              plexId: account.id,
-              plexUsername: account.username,
-            }
-          );
-          user = new User({
-            email: account.email,
-            plexUsername: account.username,
-            plexId: account.id,
-            plexToken: account.authToken,
-            permissions: Permission.REQUEST,
-            avatar: account.thumb,
-            userType: UserType.PLEX,
-          });
-
-          await userRepository.save(user);
         }
-      } else {
-        logger.warn(
-          'Failed sign-in attempt by Plex user without access to the media server',
-          {
-            label: 'API',
-            ip: req.ip,
-            email: account.email,
-            plexId: account.id,
-            plexUsername: account.username,
-          }
-        );
+      }
+
+      await logIn(req, user.id);
+
+      return res.status(200).json(user?.filter() ?? {});
+    } catch (e) {
+      logger.error('Something went wrong authenticating with Plex account', {
+        label: 'API',
+        errorMessage: e.message,
+        ip: req.ip,
+      });
+      return next({
+        status: 500,
+        message: 'Unable to authenticate.',
+      });
+    }
+  }
+);
+
+authRoutes.post(
+  '/local',
+  validateBody({ email: 'string', password: 'string' }),
+  async (req, res, next) => {
+    const settings = getSettings();
+    const userRepository = getRepository(User);
+    const body = req.body as { email?: string; password?: string };
+
+    if (!settings.main.localLogin) {
+      return res.status(500).json({ error: 'Password sign-in is disabled.' });
+    } else if (!body.email || !body.password) {
+      return res.status(500).json({
+        error: 'You must provide both an email address and a password.',
+      });
+    }
+    const throttleKey = `${req.ip}|${body.email.toLowerCase()}`;
+    if ((failedLogins.get(throttleKey) ?? 0) >= MAX_FAILED_LOGINS) {
+      logger.warn('Too many failed sign-in attempts', {
+        label: 'API',
+        ip: req.ip,
+        email: body.email,
+      });
+      return next({
+        status: 429,
+        message: 'Too many failed attempts. Try again later.',
+      });
+    }
+
+    try {
+      const user = await userRepository
+        .createQueryBuilder('user')
+        .select(['user.id', 'user.email', 'user.password', 'user.plexId'])
+        .where('user.email = :email', { email: body.email.toLowerCase() })
+        .getOne();
+
+      if (!user || !(await user.passwordMatch(body.password))) {
+        logger.warn('Failed sign-in attempt using invalid Seerr password', {
+          label: 'API',
+          ip: req.ip,
+          email: body.email,
+          userId: user?.id,
+        });
+        failedLogins.set(throttleKey, (failedLogins.get(throttleKey) ?? 0) + 1);
         return next({
           status: 403,
           message: 'Access denied.',
         });
       }
-    }
 
-    await logIn(req, user.id);
+      failedLogins.delete(throttleKey);
+      await logIn(req, user.id);
 
-    return res.status(200).json(user?.filter() ?? {});
-  } catch (e) {
-    logger.error('Something went wrong authenticating with Plex account', {
-      label: 'API',
-      errorMessage: e.message,
-      ip: req.ip,
-    });
-    return next({
-      status: 500,
-      message: 'Unable to authenticate.',
-    });
-  }
-});
-
-authRoutes.post('/local', async (req, res, next) => {
-  const settings = getSettings();
-  const userRepository = getRepository(User);
-  const body = req.body as { email?: string; password?: string };
-
-  if (!settings.main.localLogin) {
-    return res.status(500).json({ error: 'Password sign-in is disabled.' });
-  } else if (!body.email || !body.password) {
-    return res.status(500).json({
-      error: 'You must provide both an email address and a password.',
-    });
-  }
-  const throttleKey = `${req.ip}|${body.email.toLowerCase()}`;
-  if ((failedLogins.get(throttleKey) ?? 0) >= MAX_FAILED_LOGINS) {
-    logger.warn('Too many failed sign-in attempts', {
-      label: 'API',
-      ip: req.ip,
-      email: body.email,
-    });
-    return next({
-      status: 429,
-      message: 'Too many failed attempts. Try again later.',
-    });
-  }
-
-  try {
-    const user = await userRepository
-      .createQueryBuilder('user')
-      .select(['user.id', 'user.email', 'user.password', 'user.plexId'])
-      .where('user.email = :email', { email: body.email.toLowerCase() })
-      .getOne();
-
-    if (!user || !(await user.passwordMatch(body.password))) {
-      logger.warn('Failed sign-in attempt using invalid Seerr password', {
+      return res.status(200).json(user?.filter() ?? {});
+    } catch (e) {
+      logger.error('Something went wrong authenticating with Seerr password', {
         label: 'API',
+        errorMessage: e.message,
         ip: req.ip,
         email: body.email,
-        userId: user?.id,
       });
-      failedLogins.set(throttleKey, (failedLogins.get(throttleKey) ?? 0) + 1);
       return next({
-        status: 403,
-        message: 'Access denied.',
+        status: 500,
+        message: 'Unable to authenticate.',
       });
     }
-
-    failedLogins.delete(throttleKey);
-    await logIn(req, user.id);
-
-    return res.status(200).json(user?.filter() ?? {});
-  } catch (e) {
-    logger.error('Something went wrong authenticating with Seerr password', {
-      label: 'API',
-      errorMessage: e.message,
-      ip: req.ip,
-      email: body.email,
-    });
-    return next({
-      status: 500,
-      message: 'Unable to authenticate.',
-    });
   }
-});
+);
 
 authRoutes.post('/logout', async (req, res, next) => {
   try {
