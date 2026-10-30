@@ -9,6 +9,7 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
 import { formatDate, formatMessage } from '@app/utils/formatMessage';
 import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
+import { mediaStateWithRequests } from '@app/utils/requestState';
 import { CogIcon, PlayIcon } from '@heroicons/react/24/outline';
 import { MediaStatus } from '@server/constants/media';
 import type { MovieDetails as MovieDetailsType } from '@server/models/Movie';
@@ -46,12 +47,13 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     mutate: revalidate,
   } = useSWR<MovieDetailsType>(`/api/v1/movie/${router.query.movieId}`, {
     fallbackData: movie,
-    refreshInterval: refreshIntervalHelper(
-      {
-        downloadStatus: movie?.mediaInfo?.downloadStatus,
-      },
-      15000
-    ),
+    refreshInterval: (latest) =>
+      refreshIntervalHelper(
+        {
+          downloadStatus: latest?.mediaInfo?.downloadStatus,
+        },
+        15000
+      ),
   });
 
   useEffect(() => {
@@ -175,7 +177,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         <div className="lg:col-span-6">
           <div className="mb-3 flex flex-wrap gap-2">
             <StatusBadge
-              status={data.mediaInfo?.status}
+              state={mediaStateWithRequests(data.mediaInfo)}
               downloadItem={data.mediaInfo?.downloadStatus}
               title={data.title}
               inProgress={(data.mediaInfo?.downloadStatus ?? []).length > 0}

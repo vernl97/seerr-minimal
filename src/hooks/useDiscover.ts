@@ -65,10 +65,15 @@ const useDiscover = <
         return null;
       }
 
+      // A search without a query has nothing to look up
       const params: Record<string, unknown> = {
         page: pageIndex + 1,
         ...options,
       };
+
+      if ('query' in params && !params.query) {
+        return null;
+      }
 
       const finalQueryString = Object.keys(params)
         .map(

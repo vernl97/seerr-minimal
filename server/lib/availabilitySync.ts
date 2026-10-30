@@ -10,6 +10,7 @@ import MediaRequest from '@server/entity/MediaRequest';
 import type { RadarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
+import { MoreThan } from 'typeorm';
 
 /**
  * Radarr is the only source of availability, so a movie marked available
@@ -60,22 +61,27 @@ class AvailabilitySync {
   }
 
   private async *loadAvailableMediaPaginated(pageSize: number) {
-    let offset = 0;
+    // Page by id: updating a row changes its status, which would shift
+    // offset-based pages over the same filter and skip rows.
+    let lastId = 0;
     const mediaRepository = getRepository(Media);
-    const whereOptions = {
-      mediaType: MediaType.MOVIE,
-      status: MediaStatus.AVAILABLE,
-    };
 
     let mediaPage: Media[];
 
     do {
-      yield* (mediaPage = await mediaRepository.find({
-        where: whereOptions,
-        skip: offset,
+      mediaPage = await mediaRepository.find({
+        where: {
+          mediaType: MediaType.MOVIE,
+          status: MediaStatus.AVAILABLE,
+          id: MoreThan(lastId),
+        },
+        order: { id: 'ASC' },
         take: pageSize,
-      }));
-      offset += pageSize;
+      });
+      yield* mediaPage;
+      if (mediaPage.length > 0) {
+        lastId = mediaPage[mediaPage.length - 1].id;
+      }
     } while (mediaPage.length > 0);
   }
 

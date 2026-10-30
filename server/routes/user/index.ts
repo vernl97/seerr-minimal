@@ -58,8 +58,11 @@ router.get('/', async (req, res, next) => {
     let query = getRepository(User).createQueryBuilder('user');
 
     if (q) {
+      // Emails are only visible to user managers, so only they may search them.
       query = query.where(
-        'LOWER(user.username) LIKE :q OR LOWER(user.email) LIKE :q OR LOWER(user.plexUsername) LIKE :q',
+        req.user?.hasPermission(Permission.MANAGE_USERS)
+          ? 'LOWER(user.username) LIKE :q OR LOWER(user.email) LIKE :q OR LOWER(user.plexUsername) LIKE :q'
+          : 'LOWER(user.username) LIKE :q OR LOWER(user.plexUsername) LIKE :q',
         { q: `%${q}%` }
       );
     }
@@ -216,6 +219,12 @@ router.get<{ id: string }>('/:id', async (req, res, next) => {
 
 router.use('/:id/settings', userSettingsRoutes);
 
+// Admins can only be modified by the owner or by themselves.
+export const canModifyUser = (target: User, caller?: User): boolean =>
+  !target.hasPermission(Permission.ADMIN) ||
+  caller?.id === 1 ||
+  caller?.id === target.id;
+
 export const canMakePermissionsChange = (
   permissions: number,
   user?: User
@@ -294,7 +303,7 @@ router.post(
   async (req, res, next) => {
     try {
       const userRepository = getRepository(User);
-      const body = req.body as { plexIds: string[] } | undefined;
+      const body = req.body as { plexIds?: string[] } | undefined;
 
       // taken from auth.ts
       const mainUser = await userRepository.findOneOrFail({
@@ -331,7 +340,7 @@ router.post(
             }
             await userRepository.save(user);
             refreshedUsers += 1;
-          } else if (!body || body.plexIds.includes(account.id)) {
+          } else if (!body?.plexIds || body.plexIds.includes(account.id)) {
             if (await mainPlexTv.checkUserAccess(parseInt(account.id))) {
               const newUser = new User({
                 plexUsername: account.username,

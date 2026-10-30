@@ -98,7 +98,11 @@ export class MediaRequest {
 
     if (existing && existing.length > 0) {
       // If there is an existing movie request that isn't completed, don't allow a new one.
-      if (existing[0].status !== MediaRequestStatus.COMPLETED) {
+      if (
+        existing.some(
+          (request) => request.status !== MediaRequestStatus.COMPLETED
+        )
+      ) {
         logger.warn('Duplicate request for media blocked', {
           tmdbId: tmdbMedia.id,
           mediaType: requestBody.mediaType,

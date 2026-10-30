@@ -58,7 +58,14 @@ const RequestList = () => {
       pageIndex * PAGE_SIZE
     }&filter=${currentFilter}${
       router.query.userId ? `&requestedBy=${router.query.userId}` : ''
-    }`
+    }`,
+    {
+      // Keep download progress fresh while anything on the page is downloading
+      refreshInterval: (latest) =>
+        latest?.results.some((r) => (r.media.downloadStatus ?? []).length > 0)
+          ? 15000
+          : 0,
+    }
   );
 
   if (!data && !error) {

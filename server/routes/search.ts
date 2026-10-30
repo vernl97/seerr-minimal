@@ -12,7 +12,7 @@ searchRoutes.get('/', async (req, res, next) => {
   try {
     const results = await tmdb.searchMovies({
       query: req.query.query as string,
-      page: Number(req.query.page),
+      page: Number(req.query.page) || 1,
     });
 
     const media = await Media.getRelatedMedia(

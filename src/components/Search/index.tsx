@@ -30,6 +30,8 @@ const Search = () => {
     return <ErrorPage statusCode={500} />;
   }
 
+  const hasQuery = !!router.query.query;
+
   return (
     <>
       <PageTitle title={messages.search} />
@@ -37,12 +39,13 @@ const Search = () => {
         <Header>{messages.searchresults}</Header>
       </div>
       <ListView
-        items={titles}
-        isEmpty={isEmpty}
+        items={hasQuery ? titles : []}
+        isEmpty={!hasQuery || isEmpty}
         isLoading={
-          isLoadingInitialData || (isLoadingMore && (titles?.length ?? 0) > 0)
+          hasQuery &&
+          (isLoadingInitialData || (isLoadingMore && (titles?.length ?? 0) > 0))
         }
-        isReachingEnd={isReachingEnd}
+        isReachingEnd={!hasQuery || isReachingEnd}
         onScrollBottom={fetchMore}
       />
     </>

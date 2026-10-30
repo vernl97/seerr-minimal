@@ -7,7 +7,6 @@ import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import { formatMessage } from '@app/utils/formatMessage';
-import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
 import { requestState } from '@app/utils/requestState';
 import { ArrowPathIcon, TrashIcon } from '@heroicons/react/24/solid';
 import { MediaRequestStatus } from '@server/constants/media';
@@ -196,17 +195,8 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
   const { hasPermission } = useUser();
   const url = `/api/v1/movie/${request.media.tmdbId}`;
   const { data: title, error } = useSWR<MovieDetails>(inView ? url : null);
-  const { data: requestData, mutate: revalidate } = useSWR<
-    NonFunctionProperties<MediaRequest>
-  >(`/api/v1/request/${request.id}`, {
-    fallbackData: request,
-    refreshInterval: refreshIntervalHelper(
-      {
-        downloadStatus: request.media.downloadStatus,
-      },
-      15000
-    ),
-  });
+  // There is no per-request endpoint, so the list is the source of truth
+  const requestData = request;
 
   const [isRetrying, setRetrying] = useState(false);
   const deleteRequest = async () => {
@@ -238,8 +228,8 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
     setRetrying(true);
 
     try {
-      const result = await axios.post(`/api/v1/request/${request.id}/retry`);
-      revalidate(result.data);
+      await axios.post(`/api/v1/request/${request.id}/retry`);
+      revalidateList();
     } catch {
       addToast(messages.failedretry, {
         autoDismiss: true,

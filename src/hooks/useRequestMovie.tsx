@@ -24,8 +24,14 @@ const useRequestMovie = () => {
           mediaId: tmdbId,
           mediaType: 'movie',
         });
+        // Search results are infinite lists (keys prefixed with $inf$) that
+        // carry each movie's request status
         mutate(
-          (key) => typeof key === 'string' && key.startsWith('/api/v1/request')
+          (key) =>
+            typeof key === 'string' &&
+            (key.startsWith('/api/v1/request') ||
+              key.startsWith('/api/v1/search') ||
+              key.startsWith('$inf$/api/v1/search'))
         );
         mutate(`/api/v1/movie/${tmdbId}`);
         addToast(

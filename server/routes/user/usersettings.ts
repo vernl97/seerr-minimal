@@ -15,7 +15,7 @@ import {
 import { validateBody } from '@server/utils/validateBody';
 import { Router } from 'express';
 import { Not } from 'typeorm';
-import { canMakePermissionsChange } from '.';
+import { canMakePermissionsChange, canModifyUser } from '.';
 
 const userSettingsRoutes = Router({ mergeParams: true });
 
@@ -65,7 +65,10 @@ userSettingsRoutes.post<
       }
 
       // "Owner" user settings cannot be modified by other users
-      if (user.id === 1 && req.user?.id !== 1) {
+      if (
+        (user.id === 1 && req.user?.id !== 1) ||
+        !canModifyUser(user, req.user)
+      ) {
         return next({
           status: 403,
           message: "You do not have permission to modify this user's settings.",
@@ -189,7 +192,7 @@ userSettingsRoutes.post<
 
       // If the user has a password, we need to check the currentPassword is correct
       if (
-        user.password &&
+        userWithPassword.password &&
         (!req.body.currentPassword ||
           !(await userWithPassword.passwordMatch(req.body.currentPassword)))
       ) {
@@ -278,6 +281,12 @@ userSettingsRoutes.delete<{ id: string }>(
         });
       }
 
+      if (!canModifyUser(user, req.user)) {
+        return res.status(403).json({
+          message: "You do not have permission to modify this user's settings.",
+        });
+      }
+
       if (!user.email || !user.password) {
         return res.status(400).json({
           message: 'User does not have a local email or password set.',
@@ -340,7 +349,11 @@ userSettingsRoutes.post<
       }
 
       // "Owner" user permissions cannot be modified, and users cannot set their own permissions
-      if (user.id === 1 || req.user?.id === user.id) {
+      if (
+        user.id === 1 ||
+        req.user?.id === user.id ||
+        !canModifyUser(user, req.user)
+      ) {
         return next({
           status: 403,
           message: 'You do not have permission to modify this user',

@@ -15,20 +15,24 @@ const MoviePage: NextPage<MoviePageProps> = ({ movie }) => {
 export const getServerSideProps: GetServerSideProps<MoviePageProps> = async (
   ctx
 ) => {
-  const response = await axios.get<MovieDetailsType>(
-    `http://${getHostAndPort()}/api/v1/movie/${ctx.query.movieId}`,
-    {
-      headers: ctx.req?.headers?.cookie
-        ? { cookie: ctx.req.headers.cookie }
-        : undefined,
-    }
-  );
+  try {
+    const response = await axios.get<MovieDetailsType>(
+      `http://${getHostAndPort()}/api/v1/movie/${ctx.query.movieId}`,
+      {
+        headers: ctx.req?.headers?.cookie
+          ? { cookie: ctx.req.headers.cookie }
+          : undefined,
+      }
+    );
 
-  return {
-    props: {
-      movie: response.data,
-    },
-  };
+    return {
+      props: {
+        movie: response.data,
+      },
+    };
+  } catch {
+    return { notFound: true };
+  }
 };
 
 export default MoviePage;

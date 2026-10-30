@@ -36,6 +36,25 @@ export const requestState = (
   return 'onTheWay';
 };
 
+// A movie whose every request failed stays PROCESSING on the media itself, so
+// look at the requests too, like the request list does.
+export const mediaStateWithRequests = (
+  media?: {
+    status: MediaStatus;
+    requests?: { status: MediaRequestStatus }[];
+  } | null
+): RequestState | undefined => {
+  if (
+    media?.status === MediaStatus.PROCESSING &&
+    media.requests &&
+    media.requests.length > 0 &&
+    media.requests.every((r) => r.status === MediaRequestStatus.FAILED)
+  ) {
+    return 'problem';
+  }
+  return mediaState(media?.status);
+};
+
 // State of a movie without looking at a specific request. A movie Radarr lost
 // (DELETED) can simply be requested again, so it has no state here.
 export const mediaState = (

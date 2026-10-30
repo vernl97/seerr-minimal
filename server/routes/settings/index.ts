@@ -57,6 +57,8 @@ settingsRoutes.post(
   async (req, res, next) => {
     const userRepository = getRepository(User);
     const settings = getSettings();
+    // Keep the previous values so a failed test doesn't leave bad ones in memory
+    const previousPlex = { ...settings.plex };
     try {
       const admin = await userRepository.findOneOrFail({
         select: { id: true, plexToken: true },
@@ -78,6 +80,7 @@ settingsRoutes.post(
 
       await settings.save();
     } catch (e) {
+      Object.assign(settings.plex, previousPlex);
       logger.error('Something went wrong testing Plex connection', {
         label: 'API',
         errorMessage: e.message,
