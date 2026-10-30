@@ -81,32 +81,6 @@ class TheMovieDb extends ExternalAPI {
       });
     }
   };
-
-  public getMovieTrending = async ({
-    page = 1,
-    timeWindow = 'day',
-  }: {
-    page?: number;
-    timeWindow?: 'day' | 'week';
-  } = {}): Promise<TmdbSearchMovieResponse> => {
-    try {
-      const data = await this.get<TmdbSearchMovieResponse>(
-        `/trending/movie/${timeWindow}`,
-        {
-          params: {
-            page,
-            language: this.locale,
-          },
-        }
-      );
-
-      return data;
-    } catch (e) {
-      throw new Error(`[TMDB] Failed to fetch trending movies: ${e.message}`, {
-        cause: e,
-      });
-    }
-  };
 }
 
 export default TheMovieDb;

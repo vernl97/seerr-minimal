@@ -1,8 +1,6 @@
-import TheMovieDb from '@server/api/themoviedb';
 import type { StatusResponse } from '@server/interfaces/api/settingsInterfaces';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
-import logger from '@server/logger';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
 import settingsRoutes from '@server/routes/settings';
 import {
@@ -33,9 +31,11 @@ router.get<unknown, StatusResponse>('/status', (_req, res) => {
 });
 
 router.get('/status/appdata', (_req, res) => {
+  const appData = appDataStatus();
+  // The path is public, so only reveal it when the warning needs it
   return res.status(200).json({
-    appData: appDataStatus(),
-    appDataPath: appDataPath(),
+    appData,
+    ...(!appData && { appDataPath: appDataPath() }),
     appDataPermissions: appDataPermissions(),
   });
 });
@@ -50,32 +50,6 @@ router.use('/request', isAuthenticated(), requestRoutes);
 router.use('/movie', isAuthenticated(), movieRoutes);
 router.use('/media', isAuthenticated(), mediaRoutes);
 router.use('/auth', authRoutes);
-
-router.get('/backdrops', async (req, res, next) => {
-  const tmdb = new TheMovieDb();
-
-  try {
-    const data = (await tmdb.getMovieTrending({ page: 1, timeWindow: 'week' }))
-      .results;
-
-    return res
-      .status(200)
-      .json(
-        data
-          .map((result) => result.backdrop_path)
-          .filter((backdropPath) => !!backdropPath)
-      );
-  } catch (e) {
-    logger.debug('Something went wrong retrieving backdrops', {
-      label: 'API',
-      errorMessage: e.message,
-    });
-    return next({
-      status: 500,
-      message: 'Unable to retrieve backdrops.',
-    });
-  }
-});
 
 router.get('/', (_req, res) => {
   return res.status(200).json({

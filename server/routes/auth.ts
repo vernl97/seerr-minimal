@@ -7,9 +7,33 @@ import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
+import type { Request } from 'express';
 import { Router } from 'express';
+import { LRUCache } from 'lru-cache';
 
 const authRoutes = Router();
+
+// Failed password sign-ins per IP and email, forgotten 15 minutes after the last one
+const MAX_FAILED_LOGINS = 10;
+const failedLogins = new LRUCache<string, number>({
+  max: 10000,
+  ttl: 1000 * 60 * 15,
+});
+
+// Starts a fresh session so an id set before sign-in can't be reused
+const logIn = (req: Request, userId: number) =>
+  new Promise<void>((resolve, reject) => {
+    if (!req.session) {
+      return resolve();
+    }
+    req.session.regenerate((err) => {
+      if (err) {
+        return reject(err);
+      }
+      req.session.userId = userId;
+      resolve();
+    });
+  });
 
 authRoutes.get('/me', isAuthenticated(), async (req, res) => {
   const userRepository = getRepository(User);
@@ -175,10 +199,7 @@ authRoutes.post('/plex', async (req, res, next) => {
       }
     }
 
-    // Set logged in session
-    if (req.session) {
-      req.session.userId = user.id;
-    }
+    await logIn(req, user.id);
 
     return res.status(200).json(user?.filter() ?? {});
   } catch (e) {
@@ -206,6 +227,19 @@ authRoutes.post('/local', async (req, res, next) => {
       error: 'You must provide both an email address and a password.',
     });
   }
+  const throttleKey = `${req.ip}|${body.email.toLowerCase()}`;
+  if ((failedLogins.get(throttleKey) ?? 0) >= MAX_FAILED_LOGINS) {
+    logger.warn('Too many failed sign-in attempts', {
+      label: 'API',
+      ip: req.ip,
+      email: body.email,
+    });
+    return next({
+      status: 429,
+      message: 'Too many failed attempts. Try again later.',
+    });
+  }
+
   try {
     const user = await userRepository
       .createQueryBuilder('user')
@@ -220,16 +254,15 @@ authRoutes.post('/local', async (req, res, next) => {
         email: body.email,
         userId: user?.id,
       });
+      failedLogins.set(throttleKey, (failedLogins.get(throttleKey) ?? 0) + 1);
       return next({
         status: 403,
         message: 'Access denied.',
       });
     }
 
-    // Set logged in session
-    if (user && req.session) {
-      req.session.userId = user.id;
-    }
+    failedLogins.delete(throttleKey);
+    await logIn(req, user.id);
 
     return res.status(200).json(user?.filter() ?? {});
   } catch (e) {

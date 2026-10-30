@@ -1,5 +1,4 @@
 import axios from 'axios';
-import Bowser from 'bowser';
 
 interface PlexHeaders extends Record<string, string> {
   Accept: string;
@@ -19,6 +18,35 @@ export interface PlexPin {
   id: number;
   code: string;
 }
+
+// Enough for Plex to label the device in the user's account
+const BROWSERS: [string, RegExp][] = [
+  ['Edge', /Edg\/([\d.]+)/],
+  ['Firefox', /Firefox\/([\d.]+)/],
+  ['Chrome', /Chrome\/([\d.]+)/],
+  ['Safari', /Version\/([\d.]+).*Safari/],
+];
+const SYSTEMS: [string, RegExp][] = [
+  ['Android', /Android/],
+  ['iOS', /iPhone|iPad/],
+  ['Windows', /Windows/],
+  ['macOS', /Mac OS/],
+  ['Linux', /Linux/],
+];
+
+const browserInfo = (ua: string) => {
+  for (const [name, re] of BROWSERS) {
+    const version = ua.match(re)?.[1];
+    if (version) {
+      return {
+        name,
+        version,
+        os: SYSTEMS.find(([, sys]) => sys.test(ua))?.[0] ?? 'Unknown',
+      };
+    }
+  }
+  return { name: 'Browser', version: 'Unknown', os: 'Unknown' };
+};
 
 class PlexOAuth {
   private plexHeaders?: PlexHeaders;
@@ -41,17 +69,17 @@ class PlexOAuth {
       );
     }
 
-    const browser = Bowser.getParser(window.navigator.userAgent);
+    const browser = browserInfo(window.navigator.userAgent);
     this.plexHeaders = {
       Accept: 'application/json',
       'X-Plex-Product': 'Seerr',
       'X-Plex-Version': 'Plex OAuth',
       'X-Plex-Client-Identifier': plexClientIdentifier,
       'X-Plex-Model': 'Plex OAuth',
-      'X-Plex-Platform': browser.getBrowserName(),
-      'X-Plex-Platform-Version': browser.getBrowserVersion() || 'Unknown',
-      'X-Plex-Device': browser.getOSName(),
-      'X-Plex-Device-Name': `${browser.getBrowserName()} (Seerr)`,
+      'X-Plex-Platform': browser.name,
+      'X-Plex-Platform-Version': browser.version,
+      'X-Plex-Device': browser.os,
+      'X-Plex-Device-Name': `${browser.name} (Seerr)`,
       'X-Plex-Device-Screen-Resolution':
         window.screen.width + 'x' + window.screen.height,
       'X-Plex-Language': 'en',

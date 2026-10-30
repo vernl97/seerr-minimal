@@ -7,7 +7,6 @@ import { SettingsProvider } from '@app/context/SettingsContext';
 import { UserContext } from '@app/context/UserContext';
 import type { User } from '@app/hooks/useUser';
 import '@app/styles/globals.css';
-import { polyfillIntl } from '@app/utils/polyfillIntl';
 import { getHostAndPort } from '@app/utils/urlHelper';
 import type { PublicSettingsResponse } from '@server/interfaces/api/settingsInterfaces';
 import axios from 'axios';
@@ -154,8 +153,6 @@ CoreApp.getInitialProps = async (initialProps) => {
   // Run the default getInitialProps for the main nextjs initialProps
   const appInitialProps: AppInitialProps =
     await App.getInitialProps(initialProps);
-
-  await polyfillIntl();
 
   return { ...appInitialProps, user, currentSettings };
 };

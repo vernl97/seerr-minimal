@@ -1972,22 +1972,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MediaInfo'
-  /backdrops:
-    get:
-      summary: Get backdrops of trending items
-      description: Returns a list of backdrop image paths in a JSON array.
-      security: []
-      tags:
-        - tmdb
-      responses:
-        '200':
-          description: Results
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  type: string
 security:
   - cookieAuth: []
   - apiKey: []

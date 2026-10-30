@@ -71,4 +71,5 @@ RUN touch config/DOCKER && \
 
 EXPOSE 5055
 
-CMD [ "npm", "start" ]
+# Run node directly so it receives stop signals
+CMD [ "node", "dist/index.js" ]

@@ -36,7 +36,7 @@ Postgres for local dev: `compose.postgres.yaml`. Commits follow Conventional Com
 
 ## Architecture
 
-**Bootstrap (`server/index.ts`)**: initializes the TypeORM `dataSource`, runs DB migrations (production only), loads and migrates settings, starts scheduled jobs (`server/job/schedule.ts`: Radarr scan, availability sync, download sync, Plex token refresh, image cache cleanup) once a user exists, then mounts sessions, CSRF, Swagger UI at `/api-docs`, **express-openapi-validator against `seerr-api.yml`**, `/api/v1` routes, `/imageproxy`, and the Next handler.
+**Bootstrap (`server/index.ts`)**: initializes the TypeORM `dataSource`, runs DB migrations (production only), loads and migrates settings, starts scheduled jobs (`server/job/schedule.ts`: Radarr scan, availability sync, download sync, Plex token refresh, image cache cleanup) once a user exists, then mounts security headers, CSRF, sessions, Swagger UI at `/api-docs` (dev only), **express-openapi-validator against `seerr-api.yml`**, `/api/v1` routes, `/imageproxy`, and the Next handler.
 
 - Every API request is validated against `seerr-api.yml`. Adding or changing an endpoint, query param or body shape requires updating the spec, or requests are rejected.
 - `server/routes/index.ts` wires sub-routers and applies `checkUser` + `isAuthenticated(Permission.X)` (`server/middleware/auth.ts`, bitflags in `server/lib/permissions.ts`; TV/issue/blocklist/4K bits still exist in the enum because they are stored in the DB, but the UI no longer exposes them).

@@ -21,11 +21,8 @@ import express from 'express';
 import * as OpenApiValidator from 'express-openapi-validator';
 import type { Store } from 'express-session';
 import session from 'express-session';
-import fs from 'fs/promises';
-import yaml from 'js-yaml';
 import next from 'next';
 import path from 'path';
-import swaggerUi from 'swagger-ui-express';
 
 const API_SPEC_PATH = path.join(__dirname, '../seerr-api.yml');
 
@@ -79,6 +76,16 @@ app
     if (settings.main.trustProxy) {
       server.enable('trust proxy');
     }
+    server.use((_req, res, next) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Frame-Options', 'DENY');
+      res.setHeader('Referrer-Policy', 'same-origin');
+      res.setHeader(
+        'Permissions-Policy',
+        'camera=(), microphone=(), geolocation=()'
+      );
+      next();
+    });
     server.use(cookieParser());
     server.use(express.json());
     server.use(express.urlencoded({ extended: true }));
@@ -129,40 +136,38 @@ app
         secret: settings.sessionSecret,
         resave: false,
         saveUninitialized: false,
+        // Expires after a week without visits
+        rolling: true,
         cookie: {
-          maxAge: 1000 * 60 * 60 * 24 * 30,
+          maxAge: 1000 * 60 * 60 * 24 * 7,
           httpOnly: true,
           sameSite: settings.main.csrfProtection ? 'strict' : 'lax',
           secure: 'auto',
         },
         store: new TypeormStore({
           cleanupLimit: 2,
-          ttl: 60 * 60 * 24 * 30,
+          ttl: 60 * 60 * 24 * 7,
         }).connect(sessionRespository) as Store,
       })
     );
-    const apiSpecContent = await fs.readFile(API_SPEC_PATH, 'utf-8');
-    const apiDocs = yaml.load(apiSpecContent) as Record<string, unknown>;
-    server.use('/api-docs', swaggerUi.serve, swaggerUi.setup(apiDocs));
+    // API docs are only served in development
+    if (dev) {
+      const [swaggerUi, yaml, fs] = await Promise.all([
+        import('swagger-ui-express'),
+        import('js-yaml'),
+        import('fs/promises'),
+      ]);
+      const apiDocs = yaml.load(
+        await fs.readFile(API_SPEC_PATH, 'utf-8')
+      ) as Record<string, unknown>;
+      server.use('/api-docs', swaggerUi.serve, swaggerUi.setup(apiDocs));
+    }
     server.use(
       OpenApiValidator.middleware({
         apiSpec: API_SPEC_PATH,
         validateRequests: true,
       })
     );
-    /**
-     * This is a workaround to convert dates to strings before they are validated by
-     * OpenAPI validator. Otherwise, they are treated as objects instead of strings
-     * and response validation will fail
-     */
-    server.use((_req, res, next) => {
-      const original = res.json;
-      res.json = function jsonp(json) {
-        return original.call(this, JSON.parse(JSON.stringify(json)));
-      };
-      next();
-    });
-
     server.use('/api/v1', routes);
 
     // Do not set cookies so CDNs can cache them

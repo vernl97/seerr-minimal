@@ -11,6 +11,17 @@ module.exports = {
         'max-height': 'max-height',
         width: 'width',
       },
+      // Creeps towards the end while a page loads; it never finishes on its own
+      keyframes: {
+        'loading-bar': {
+          from: { width: '0%' },
+          to: { width: '90%' },
+        },
+      },
+      animation: {
+        'loading-bar':
+          'loading-bar 10s cubic-bezier(0.1, 0.8, 0.2, 1) forwards',
+      },
       fontFamily: {
         sans: ['Figtree', ...defaultTheme.fontFamily.sans],
         serif: ['Fraunces', 'Georgia', ...defaultTheme.fontFamily.serif],

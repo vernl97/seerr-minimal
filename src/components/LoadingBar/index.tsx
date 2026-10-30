@@ -1,48 +1,9 @@
-import { NProgress } from '@tanem/react-nprogress';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
-import ReactDOM from 'react-dom';
+import { useEffect, useState } from 'react';
 
-interface BarProps {
-  progress: number;
-  isFinished: boolean;
-}
-
-const Bar = ({ progress, isFinished }: BarProps) => {
-  return (
-    <div
-      className={`duration-400 fixed left-0 top-0 z-50 w-full transition-opacity ease-out ${
-        isFinished ? 'opacity-0' : 'opacity-100'
-      }`}
-    >
-      <div
-        className="bg-indigo-400 transition-width duration-300"
-        style={{
-          height: '3px',
-          width: `${progress * 100}%`,
-        }}
-      />
-    </div>
-  );
-};
-
-const NProgressBar = ({ loading }: { loading: boolean }) => (
-  <NProgress isAnimating={loading}>
-    {({ isFinished, progress }) => (
-      <Bar progress={progress} isFinished={isFinished} />
-    )}
-  </NProgress>
-);
-
-const MemoizedNProgress = React.memo(NProgressBar);
-
-const LoadingBar = (): React.ReactPortal | null => {
-  const [mounted, setMounted] = useState(false);
+const LoadingBar = () => {
   const [loading, setLoading] = useState(false);
   const router = useRouter();
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     const handleLoading = () => {
@@ -62,12 +23,16 @@ const LoadingBar = (): React.ReactPortal | null => {
     };
   }, [router]);
 
-  return mounted
-    ? ReactDOM.createPortal(
-        <MemoizedNProgress loading={loading} />,
-        document.body
-      )
-    : null;
+  // Grows while loading, then fills the width and fades out
+  return (
+    <div
+      className={`fixed left-0 top-0 z-50 h-[3px] bg-indigo-400 ${
+        loading
+          ? 'animate-loading-bar'
+          : 'w-full opacity-0 transition-opacity duration-300 ease-out'
+      }`}
+    />
+  );
 };
 
 export default LoadingBar;
