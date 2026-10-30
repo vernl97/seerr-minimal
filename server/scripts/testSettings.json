@@ -19,19 +19,5 @@
   },
   "public": {
     "initialized": true
-  },
-  "jobs": {
-    "radarr-scan": {
-      "schedule": "0 0 4 * * *"
-    },
-    "availability-sync": {
-      "schedule": "0 0 5 * * *"
-    },
-    "download-sync": {
-      "schedule": "0 * * * * *"
-    },
-    "download-sync-reset": {
-      "schedule": "0 0 1 * * *"
-    }
   }
 }

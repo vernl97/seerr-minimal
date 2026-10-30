@@ -24,11 +24,9 @@ radarrRoutes.put<undefined, RadarrSettings, RadarrSettings>(
     activeProfileName: 'string',
     activeDirectory: 'string',
     minimumAvailability: 'string',
-    tags: 'number[]',
     externalUrl: 'string?',
     syncEnabled: 'boolean',
     preventSearch: 'boolean',
-    tagRequests: 'boolean',
   }),
   async (req, res) => {
     const settings = getSettings();
@@ -75,7 +73,6 @@ radarrRoutes.post<
         .catch(() => req.body.baseUrl);
       const profiles = await radarr.getProfiles();
       const folders = await radarr.getRootFolders();
-      const tags = await radarr.getTags();
 
       return res.status(200).json({
         profiles,
@@ -83,7 +80,6 @@ radarrRoutes.post<
           id: folder.id,
           path: folder.path,
         })),
-        tags,
         urlBase,
       });
     } catch (e) {

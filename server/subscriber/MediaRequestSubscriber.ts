@@ -21,16 +21,6 @@ import type {
 } from 'typeorm';
 import { EventSubscriber } from 'typeorm';
 
-const sanitizeDisplayName = (displayName: string): string => {
-  return displayName
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9-]/gi, '')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-};
-
 @EventSubscriber()
 export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRequest> {
   public async sendToRadarr(
@@ -57,8 +47,6 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           );
           return;
         }
-
-        const tags = radarrSettings.tags ? [...radarrSettings.tags] : [];
 
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },
@@ -93,51 +81,6 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         });
         const movie = await tmdb.getMovie({ movieId: entity.media.tmdbId });
 
-        if (radarrSettings.tagRequests) {
-          const radarrTags = await radarr.getTags();
-          // old tags had space around the hyphen
-          let userTag = radarrTags.find((v) =>
-            v.label.startsWith(entity.requestedBy.id + ' - ')
-          );
-          // new tags do not have spaces around the hyphen, since spaces are not allowed anymore
-          if (!userTag) {
-            userTag = radarrTags.find((v) =>
-              v.label.startsWith(entity.requestedBy.id + '-')
-            );
-          }
-          if (!userTag) {
-            logger.info(`Requester has no active tag. Creating new`, {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-              userId: entity.requestedBy.id,
-              newTag:
-                entity.requestedBy.id +
-                '-' +
-                sanitizeDisplayName(entity.requestedBy.displayName),
-            });
-            userTag = await radarr.createTag({
-              label:
-                entity.requestedBy.id +
-                '-' +
-                sanitizeDisplayName(entity.requestedBy.displayName),
-            });
-          }
-          if (userTag.id) {
-            if (!tags?.find((v) => v === userTag?.id)) {
-              tags?.push(userTag.id);
-            }
-          } else {
-            logger.warn(`Requester has no tag and failed to add one`, {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-              userId: entity.requestedBy.id,
-              radarrServer: radarrSettings.hostname + ':' + radarrSettings.port,
-            });
-          }
-        }
-
         const radarrMovieOptions: RadarrMovieOptions = {
           profileId: radarrSettings.activeProfileId,
           qualityProfileId: radarrSettings.activeProfileId,
@@ -147,7 +90,6 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           tmdbId: movie.id,
           year: Number(movie.release_date.slice(0, 4)),
           monitored: true,
-          tags,
           searchNow: !radarrSettings.preventSearch,
         };
 

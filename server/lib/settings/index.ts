@@ -42,11 +42,9 @@ export interface RadarrSettings {
   activeProfileId: number;
   activeProfileName: string;
   activeDirectory: string;
-  tags: number[];
   externalUrl?: string;
   syncEnabled: boolean;
   preventSearch: boolean;
-  tagRequests: boolean;
   minimumAvailability: string;
 }
 
@@ -85,17 +83,6 @@ interface FullPublicSettings extends PublicSettings {
   plexClientIdentifier: string;
 }
 
-interface JobSettings {
-  schedule: string;
-}
-
-export type JobId =
-  | 'plex-refresh-token'
-  | 'radarr-scan'
-  | 'download-sync'
-  | 'download-sync-reset'
-  | 'availability-sync';
-
 export interface AllSettings {
   clientId: string;
   sessionSecret?: string;
@@ -103,8 +90,6 @@ export interface AllSettings {
   plex: PlexSettings;
   radarr?: RadarrSettings;
   public: PublicSettings;
-  jobs: Record<JobId, JobSettings>;
-  migrations: string[];
 }
 
 const SETTINGS_PATH = process.env.CONFIG_DIRECTORY
@@ -138,24 +123,6 @@ class Settings {
       public: {
         initialized: false,
       },
-      jobs: {
-        'plex-refresh-token': {
-          schedule: '0 0 5 * * *',
-        },
-        'radarr-scan': {
-          schedule: '0 0 * * * *',
-        },
-        'availability-sync': {
-          schedule: '0 0 5 * * *',
-        },
-        'download-sync': {
-          schedule: '0 * * * * *',
-        },
-        'download-sync-reset': {
-          schedule: '0 0 1 * * *',
-        },
-      },
-      migrations: [],
     };
     if (initialSettings) {
       this.data = mergeSettings(this.data, initialSettings);
@@ -204,22 +171,6 @@ class Settings {
       newPlexLogin: this.data.main.newPlexLogin,
       plexClientIdentifier: this.data.clientId,
     };
-  }
-
-  get jobs(): Record<JobId, JobSettings> {
-    return this.data.jobs;
-  }
-
-  set jobs(data: Record<JobId, JobSettings>) {
-    this.data.jobs = mergeSettings(this.data.jobs, data);
-  }
-
-  get migrations(): string[] {
-    return this.data.migrations;
-  }
-
-  set migrations(data: string[]) {
-    this.data.migrations = data;
   }
 
   get clientId(): string {

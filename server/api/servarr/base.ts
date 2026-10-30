@@ -64,11 +64,6 @@ interface QueueItem {
   id: number;
 }
 
-export interface Tag {
-  id: number;
-  label: string;
-}
-
 interface QueueResponse<QueueItemAppendT> {
   page: number;
   pageSize: number;
@@ -170,54 +165,6 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
         `[${this.apiName}] Failed to retrieve queue: ${e.message}`,
         { cause: e }
       );
-    }
-  };
-
-  public getTags = async (): Promise<Tag[]> => {
-    try {
-      const response = await this.axios.get<Tag[]>(`/tag`);
-
-      return response.data;
-    } catch (e) {
-      throw new Error(
-        `[${this.apiName}] Failed to retrieve tags: ${e.message}`,
-        { cause: e }
-      );
-    }
-  };
-
-  public createTag = async ({ label }: { label: string }): Promise<Tag> => {
-    try {
-      const response = await this.axios.post<Tag>(`/tag`, {
-        label,
-      });
-
-      return response.data;
-    } catch (e) {
-      throw new Error(`[${this.apiName}] Failed to create tag: ${e.message}`, {
-        cause: e,
-      });
-    }
-  };
-
-  public renameTag = async ({
-    id,
-    label,
-  }: {
-    id: number;
-    label: string;
-  }): Promise<Tag> => {
-    try {
-      const response = await this.axios.put<Tag>(`/tag/${id}`, {
-        id,
-        label,
-      });
-
-      return response.data;
-    } catch (e) {
-      throw new Error(`[${this.apiName}] Failed to rename tag: ${e.message}`, {
-        cause: e,
-      });
     }
   };
 

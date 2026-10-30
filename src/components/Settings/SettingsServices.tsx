@@ -46,10 +46,6 @@ export interface RadarrTestResponse {
     id: number;
     path: string;
   }[];
-  tags: {
-    id: number;
-    label: string;
-  }[];
   urlBase?: string;
 }
 

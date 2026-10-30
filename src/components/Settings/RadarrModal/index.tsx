@@ -9,13 +9,7 @@ import type { RadarrSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Select from 'react-select';
 import * as Yup from 'yup';
-
-type OptionType = {
-  value: number;
-  label: string;
-};
 
 const messages = {
   createradarr: 'Add Radarr Server',
@@ -46,19 +40,11 @@ const messages = {
   testFirstQualityProfiles: 'Enter the connection details to load profiles',
   loadingrootfolders: 'Loading root folders…',
   testFirstRootFolders: 'Enter the connection details to load folders',
-  loadingTags: 'Loading tags…',
-  testFirstTags: 'Enter the connection details to load tags',
-  tags: 'Tags',
   enableSearch: 'Enable Automatic Search',
-  tagRequests: 'Tag Requests',
-  tagRequestsInfo:
-    "Automatically add an additional tag with the requester's user ID & display name",
   validationApplicationUrl: 'You must provide a valid URL',
   validationApplicationUrlTrailingSlash: 'URL must not end in a trailing slash',
   validationBaseUrlLeadingSlash: 'URL base must have a leading slash',
   validationBaseUrlTrailingSlash: 'URL base must not end in a trailing slash',
-  notagoptions: 'No tags.',
-  selecttags: 'Select tags',
   announced: 'Announced',
   inCinemas: 'In Cinemas',
   released: 'Released',
@@ -88,7 +74,7 @@ interface Connection {
 }
 
 // Tests the connection quietly once the connection fields stop changing, so
-// profiles, root folders and tags load without pressing Test
+// profiles and root folders load without pressing Test
 const AutoTest = ({
   values,
   onTest,
@@ -130,7 +116,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
   const [testResponse, setTestResponse] = useState<RadarrTestResponse>({
     profiles: [],
     rootFolders: [],
-    tags: [],
   });
 
   const RadarrSettingsSchema = Yup.object().shape({
@@ -249,11 +234,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
           activeProfileId: radarr?.activeProfileId,
           rootFolder: radarr?.activeDirectory,
           minimumAvailability: radarr?.minimumAvailability ?? 'released',
-          tags: radarr?.tags ?? [],
           externalUrl: radarr?.externalUrl,
           syncEnabled: radarr?.syncEnabled ?? false,
           enableSearch: !radarr?.preventSearch,
-          tagRequests: radarr?.tagRequests ?? false,
         }}
         validationSchema={RadarrSettingsSchema}
         onSubmit={async (values) => {
@@ -272,11 +255,9 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
               activeProfileName: profileName,
               activeDirectory: values.rootFolder,
               minimumAvailability: values.minimumAvailability,
-              tags: values.tags,
               externalUrl: values.externalUrl,
               syncEnabled: values.syncEnabled,
               preventSearch: !values.enableSearch,
-              tagRequests: values.tagRequests,
             };
             await axios.put('/api/v1/settings/radarr', submission);
 
@@ -570,61 +551,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                   </div>
                 </div>
                 <div className="form-row">
-                  <label htmlFor="tags" className="text-label">
-                    {messages.tags}
-                  </label>
-                  <div className="form-input-area">
-                    <Select<OptionType, true>
-                      options={
-                        isValidated
-                          ? testResponse.tags.map((tag) => ({
-                              label: tag.label,
-                              value: tag.id,
-                            }))
-                          : []
-                      }
-                      isMulti
-                      isDisabled={!isValidated || isTesting}
-                      placeholder={
-                        !isValidated
-                          ? messages.testFirstTags
-                          : isTesting
-                            ? messages.loadingTags
-                            : messages.selecttags
-                      }
-                      className="react-select-container"
-                      classNamePrefix="react-select"
-                      value={
-                        values.tags
-                          .map((tagId) => {
-                            const foundTag = testResponse.tags.find(
-                              (tag) => tag.id === tagId
-                            );
-
-                            if (!foundTag) {
-                              return undefined;
-                            }
-
-                            return {
-                              value: foundTag.id,
-                              label: foundTag.label,
-                            };
-                          })
-                          .filter(
-                            (option) => option !== undefined
-                          ) as OptionType[]
-                      }
-                      onChange={(value) => {
-                        setFieldValue(
-                          'tags',
-                          value.map((option) => option.value)
-                        );
-                      }}
-                      noOptionsMessage={() => messages.notagoptions}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
                   <label htmlFor="externalUrl" className="text-label">
                     {messages.externalUrl}
                     <span className="label-tip">
@@ -674,21 +600,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
                       type="checkbox"
                       id="enableSearch"
                       name="enableSearch"
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="tagRequests" className="checkbox-label">
-                    {messages.tagRequests}
-                    <span className="label-tip">
-                      {messages.tagRequestsInfo}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="tagRequests"
-                      name="tagRequests"
                     />
                   </div>
                 </div>

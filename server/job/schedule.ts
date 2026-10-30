@@ -2,107 +2,58 @@ import availabilitySync from '@server/lib/availabilitySync';
 import downloadTracker from '@server/lib/downloadtracker';
 import refreshToken from '@server/lib/refreshToken';
 import { radarrScanner } from '@server/lib/scanners/radarr';
-import type { JobId } from '@server/lib/settings';
-import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
-import schedule from 'node-schedule';
 
-interface ScheduledJob {
-  id: JobId;
-  job: schedule.Job;
-  name: string;
-  type: 'process' | 'command';
-  interval: 'seconds' | 'minutes' | 'hours' | 'days' | 'fixed';
-  cronSchedule: string;
-  running?: () => boolean;
-  cancelFn?: () => void;
-}
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
-export const scheduledJobs: ScheduledJob[] = [];
+const timers: NodeJS.Timeout[] = [];
+
+const every = (
+  interval: number,
+  name: string,
+  run: () => unknown,
+  level: 'info' | 'debug' = 'info'
+) => {
+  timers.push(
+    setInterval(() => {
+      logger[level](`Starting scheduled job: ${name}`, { label: 'Jobs' });
+      Promise.resolve()
+        .then(run)
+        .catch((e) =>
+          logger.error(`Scheduled job failed: ${name}`, {
+            label: 'Jobs',
+            errorMessage: e instanceof Error ? e.message : String(e),
+          })
+        );
+    }, interval)
+  );
+};
 
 export const startJobs = (): void => {
   // Reruns once the admin account is created after boot
-  scheduledJobs.forEach((scheduledJob) => scheduledJob.job.cancel());
-  scheduledJobs.length = 0;
-
-  const jobs = getSettings().jobs;
+  timers.forEach((timer) => clearInterval(timer));
+  timers.length = 0;
 
   // Keeps stored Plex tokens valid for Plex sign-in and user import
-  scheduledJobs.push({
-    id: 'plex-refresh-token',
-    name: 'Plex Refresh Token',
-    type: 'process',
-    interval: 'fixed',
-    cronSchedule: jobs['plex-refresh-token'].schedule,
-    job: schedule.scheduleJob(jobs['plex-refresh-token'].schedule, () => {
-      logger.info('Starting scheduled job: Plex Refresh Token', {
-        label: 'Jobs',
-      });
-      refreshToken.run();
-    }),
-  });
+  every(DAY, 'Plex Refresh Token', () => refreshToken.run());
 
-  // Radarr is the source of movie availability, so scan it hourly
-  scheduledJobs.push({
-    id: 'radarr-scan',
-    name: 'Radarr Scan',
-    type: 'process',
-    interval: 'hours',
-    cronSchedule: jobs['radarr-scan'].schedule,
-    job: schedule.scheduleJob(jobs['radarr-scan'].schedule, () => {
-      logger.info('Starting scheduled job: Radarr Scan', { label: 'Jobs' });
-      radarrScanner.run();
-    }),
-    running: () => radarrScanner.status().running,
-    cancelFn: () => radarrScanner.cancel(),
-  });
+  // Radarr is the source of movie availability
+  every(HOUR, 'Radarr Scan', () => radarrScanner.run());
 
   // Checks if available movies still have a file in Radarr
-  scheduledJobs.push({
-    id: 'availability-sync',
-    name: 'Media Availability Sync',
-    type: 'process',
-    interval: 'hours',
-    cronSchedule: jobs['availability-sync'].schedule,
-    job: schedule.scheduleJob(jobs['availability-sync'].schedule, () => {
-      logger.info('Starting scheduled job: Media Availability Sync', {
-        label: 'Jobs',
-      });
-      availabilitySync.run();
-    }),
-    running: () => availabilitySync.running,
-    cancelFn: () => availabilitySync.cancel(),
-  });
+  every(DAY, 'Media Availability Sync', () => availabilitySync.run());
 
-  // Run download sync every minute
-  scheduledJobs.push({
-    id: 'download-sync',
-    name: 'Download Sync',
-    type: 'command',
-    interval: 'seconds',
-    cronSchedule: jobs['download-sync'].schedule,
-    job: schedule.scheduleJob(jobs['download-sync'].schedule, () => {
-      logger.debug('Starting scheduled job: Download Sync', {
-        label: 'Jobs',
-      });
-      downloadTracker.updateDownloads();
-    }),
-  });
-
-  // Reset download sync everyday at 01:00 am
-  scheduledJobs.push({
-    id: 'download-sync-reset',
-    name: 'Download Sync Reset',
-    type: 'command',
-    interval: 'hours',
-    cronSchedule: jobs['download-sync-reset'].schedule,
-    job: schedule.scheduleJob(jobs['download-sync-reset'].schedule, () => {
-      logger.info('Starting scheduled job: Download Sync Reset', {
-        label: 'Jobs',
-      });
-      downloadTracker.resetDownloadTracker();
-    }),
-  });
+  every(
+    MINUTE,
+    'Download Sync',
+    () => downloadTracker.updateDownloads(),
+    'debug'
+  );
+  every(DAY, 'Download Sync Reset', () =>
+    downloadTracker.resetDownloadTracker()
+  );
 
   logger.info('Scheduled jobs loaded', { label: 'Jobs' });
 };
