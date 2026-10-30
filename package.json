@@ -22,7 +22,6 @@
     "typecheck": "pnpm typecheck:server && pnpm typecheck:client",
     "typecheck:server": "tsc --project server/tsconfig.json --noEmit",
     "typecheck:client": "tsc --noEmit",
-    "prepare": "node bin/prepare.mjs",
     "db:seed-test": "ts-node -r tsconfig-paths/register --files --project server/tsconfig.json server/scripts/prepareTestDb.ts"
   },
   "repository": {
@@ -69,8 +68,6 @@
     "yup": "1.7.1"
   },
   "devDependencies": {
-    "@commitlint/cli": "20.5.0",
-    "@commitlint/config-conventional": "20.5.0",
     "@eslint/js": "9.39.3",
     "@next/eslint-plugin-next": "16.4.2",
     "@svgr/webpack": "8.1.0",
@@ -96,9 +93,6 @@
     "autoprefixer": "^10.5.0",
     "baseline-browser-mapping": "^2.11.34",
     "commander": "^14.0.3",
-    "commitizen": "4.3.2",
-    "cy-mobile-commands": "0.3.0",
-    "cz-conventional-changelog": "3.3.0",
     "eslint": "9.39.3",
     "eslint-config-next": "16.4.2",
     "eslint-config-prettier": "10.1.8",
@@ -108,10 +102,8 @@
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "globals": "^17.5.0",
-    "husky": "9.1.7",
     "jiti": "^2.6.1",
     "js-yaml": "^4.3.2",
-    "lint-staged": "16.4.0",
     "nodemon": "3.1.14",
     "postcss": "^8.5.9",
     "prettier": "3.8.2",
@@ -130,25 +122,6 @@
     "node": "^22.19.0",
     "pnpm": "^10.0.0"
   },
-  "config": {
-    "commitizen": {
-      "path": "./node_modules/cz-conventional-changelog"
-    }
-  },
-  "lint-staged": {
-    "**/*.{ts,tsx,js}": [
-      "prettier --write",
-      "eslint"
-    ],
-    "**/*.{json,md,css}": [
-      "prettier --write"
-    ]
-  },
-  "commitlint": {
-    "extends": [
-      "@commitlint/config-conventional"
-    ]
-  },
   "pnpm": {
     "onlyBuiltDependencies": [
       "@swc/core",
@@ -160,8 +133,5 @@
       "@types/react": "19.2.14",
       "@types/react-dom": "19.2.3"
     }
-  },
-  "scarfSettings": {
-    "enabled": false
   }
 }
