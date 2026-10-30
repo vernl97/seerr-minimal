@@ -33,7 +33,7 @@ const messages = {
   newPlexLoginTip:
     'Allow {mediaServerName} users to sign in without first being imported',
   disabledMediaServerLoginWarning:
-    'Some users may not have a {applicationTitle} password set. Disabling {mediaServerName} sign-in could lock them out. Affected users will need to set a password from their profile or via a password reset link.',
+    'Some users may not have a {applicationTitle} password set. Disabling {mediaServerName} sign-in could lock them out. An admin will need to set a password for affected users.',
 };
 
 const SettingsUsers = () => {

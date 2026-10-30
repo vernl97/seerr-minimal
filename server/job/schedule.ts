@@ -1,6 +1,5 @@
 import availabilitySync from '@server/lib/availabilitySync';
 import downloadTracker from '@server/lib/downloadtracker';
-import refreshToken from '@server/lib/refreshToken';
 import { radarrScanner } from '@server/lib/scanners/radarr';
 import logger from '@server/logger';
 
@@ -35,9 +34,6 @@ export const startJobs = (): void => {
   // Reruns once the admin account is created after boot
   timers.forEach((timer) => clearInterval(timer));
   timers.length = 0;
-
-  // Keeps stored Plex tokens valid for Plex sign-in and user import
-  every(DAY, 'Plex Refresh Token', () => refreshToken.run());
 
   // Radarr is the source of movie availability
   every(HOUR, 'Radarr Scan', () => radarrScanner.run());

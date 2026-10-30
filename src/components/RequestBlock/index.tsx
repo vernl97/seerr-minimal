@@ -2,7 +2,6 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Tooltip from '@app/components/Common/Tooltip';
-import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import { formatDate } from '@app/utils/formatMessage';
 import {
@@ -31,7 +30,6 @@ interface RequestBlockProps {
 }
 
 const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
-  const { user } = useUser();
   const [isUpdating, setIsUpdating] = useState(false);
 
   const deleteRequest = async () => {
@@ -57,11 +55,7 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                   <UserIcon className="mr-1.5 h-5 w-5 min-w-0 flex-shrink-0" />
                 </Tooltip>
                 <Link
-                  href={
-                    request.requestedBy.id === user?.id
-                      ? '/profile/settings'
-                      : `/users/${request.requestedBy.id}`
-                  }
+                  href={`/users/${request.requestedBy.id}`}
                   className="flex items-center font-semibold text-gray-100 transition duration-300 hover:text-white hover:underline"
                 >
                   <span className="avatar-sm">
@@ -84,11 +78,7 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                     <EyeIcon className="mr-1.5 h-5 w-5 flex-shrink-0" />
                   </Tooltip>
                   <Link
-                    href={
-                      request.modifiedBy.id === user?.id
-                        ? '/profile/settings'
-                        : `/users/${request.modifiedBy.id}`
-                    }
+                    href={`/users/${request.modifiedBy.id}`}
                     className="flex items-center font-semibold text-gray-100 transition duration-300 hover:text-white hover:underline"
                   >
                     <span className="avatar-sm">

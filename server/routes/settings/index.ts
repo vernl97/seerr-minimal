@@ -1,15 +1,12 @@
-import PlexAPI from '@server/api/plexapi';
 import PlexTvAPI from '@server/api/plextv';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
-import type { PlexConnection } from '@server/interfaces/api/plexInterfaces';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { validateBody } from '@server/utils/validateBody';
 import { Router } from 'express';
-import { URL } from 'url';
 import radarrRoutes from './radarr';
 
 const settingsRoutes = Router();
@@ -47,119 +44,17 @@ settingsRoutes.get('/plex', (_req, res) => {
   res.status(200).json(settings.plex);
 });
 
-settingsRoutes.post(
-  '/plex',
-  validateBody({
-    ip: 'string',
-    port: 'number',
-    useSsl: 'boolean?',
-  }),
-  async (req, res, next) => {
-    const userRepository = getRepository(User);
-    const settings = getSettings();
-    // Keep the previous values so a failed test doesn't leave bad ones in memory
-    const previousPlex = { ...settings.plex };
-    try {
-      const admin = await userRepository.findOneOrFail({
-        select: { id: true, plexToken: true },
-        where: { id: 1 },
-      });
+const getOwnedPlexServers = async () => {
+  const admin = await getRepository(User).findOneOrFail({
+    select: { id: true, plexToken: true },
+    where: { id: 1 },
+  });
+  return admin.plexToken ? new PlexTvAPI(admin.plexToken).getServers() : [];
+};
 
-      Object.assign(settings.plex, req.body);
-
-      const plexClient = new PlexAPI({ plexToken: admin.plexToken });
-
-      const result = await plexClient.getStatus();
-
-      if (!result?.MediaContainer?.machineIdentifier) {
-        throw new Error('Server not found');
-      }
-
-      settings.plex.machineId = result.MediaContainer.machineIdentifier;
-      settings.plex.name = result.MediaContainer.friendlyName;
-
-      await settings.save();
-    } catch (e) {
-      Object.assign(settings.plex, previousPlex);
-      logger.error('Something went wrong testing Plex connection', {
-        label: 'API',
-        errorMessage: e.message,
-      });
-      return next({
-        status: 500,
-        message: 'Unable to connect to Plex.',
-      });
-    }
-
-    return res.status(200).json(settings.plex);
-  }
-);
-
-settingsRoutes.get('/plex/devices/servers', async (req, res, next) => {
-  const userRepository = getRepository(User);
+settingsRoutes.get('/plex/servers', async (_req, res, next) => {
   try {
-    const admin = await userRepository.findOneOrFail({
-      select: { id: true, plexToken: true },
-      where: { id: 1 },
-    });
-    const plexTvClient = admin.plexToken
-      ? new PlexTvAPI(admin.plexToken)
-      : null;
-    const devices = (await plexTvClient?.getDevices())?.filter((device) => {
-      return device.provides.includes('server') && device.owned;
-    });
-    const settings = getSettings();
-
-    if (devices) {
-      await Promise.all(
-        devices.map(async (device) => {
-          const plexDirectConnections: PlexConnection[] = [];
-
-          device.connection.forEach((connection) => {
-            const url = new URL(connection.uri);
-
-            if (url.hostname !== connection.address) {
-              const plexDirectConnection = { ...connection };
-              plexDirectConnection.address = url.hostname;
-              plexDirectConnections.push(plexDirectConnection);
-
-              // Connect to IP addresses over HTTP
-              connection.protocol = 'http';
-            }
-          });
-
-          plexDirectConnections.forEach((plexDirectConnection) => {
-            device.connection.push(plexDirectConnection);
-          });
-
-          await Promise.all(
-            device.connection.map(async (connection) => {
-              const plexDeviceSettings = {
-                ...settings.plex,
-                ip: connection.address,
-                port: connection.port,
-                useSsl: connection.protocol === 'https',
-              };
-              const plexClient = new PlexAPI({
-                plexToken: admin.plexToken,
-                plexSettings: plexDeviceSettings,
-                timeout: 5000,
-              });
-
-              try {
-                await plexClient.getStatus();
-                connection.status = 200;
-                connection.message = 'OK';
-              } catch (e) {
-                connection.status = 500;
-                connection.message = e.message.split(':')[0];
-              }
-            })
-          );
-        })
-      );
-    }
-    return res.status(200).json(devices);
+    return res.status(200).json(await getOwnedPlexServers());
   } catch (e) {
     logger.error('Something went wrong retrieving Plex server list', {
       label: 'API',
@@ -171,6 +66,41 @@ settingsRoutes.get('/plex/devices/servers', async (req, res, next) => {
     });
   }
 });
+
+settingsRoutes.post(
+  '/plex',
+  validateBody({ machineId: 'string' }),
+  async (req, res, next) => {
+    const settings = getSettings();
+    let server;
+    try {
+      server = (await getOwnedPlexServers()).find(
+        (s) => s.machineId === req.body.machineId
+      );
+    } catch (e) {
+      logger.error('Something went wrong retrieving Plex server list', {
+        label: 'API',
+        errorMessage: e.message,
+      });
+      return next({
+        status: 500,
+        message: 'Unable to retrieve Plex server list.',
+      });
+    }
+
+    if (!server) {
+      return next({
+        status: 400,
+        message: 'That Plex server is not owned by the admin account.',
+      });
+    }
+
+    settings.plex = { name: server.name, machineId: server.machineId };
+    await settings.save();
+
+    return res.status(200).json(settings.plex);
+  }
+);
 
 settingsRoutes.get(
   '/plex/users',

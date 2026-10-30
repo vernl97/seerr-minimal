@@ -4,140 +4,43 @@ import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
-import { formatMessage } from '@app/utils/formatMessage';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
-import type { PlexDevice } from '@server/interfaces/api/plexInterfaces';
+import type { PlexServer } from '@server/interfaces/api/plexInterfaces';
 import type { PlexSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Formik } from 'formik';
-import { useMemo, useState } from 'react';
 import useSWR from 'swr';
-import * as Yup from 'yup';
 
 const messages = {
   plex: 'Plex',
   plexsettings: 'Plex Settings',
   plexsettingsDescription:
-    'Configure the settings for your Plex server. Seerr scans your Plex libraries to determine content availability.',
-  serverpreset: 'Server',
-  serverLocal: 'local',
-  serverRemote: 'remote',
-  serverSecure: 'secure',
-  serverpresetManualMessage: 'Manual configuration',
-  serverpresetRefreshing: 'Retrieving servers…',
-  serverpresetLoad: 'Press the button to load available servers',
-  toastPlexRefresh: 'Retrieving server list from Plex…',
-  toastPlexRefreshSuccess: 'Plex server list retrieved successfully!',
-  toastPlexRefreshFailure: 'Failed to retrieve Plex server list.',
-  toastPlexConnecting: 'Attempting to connect to Plex…',
-  toastPlexConnectingSuccess: 'Plex connection established successfully!',
-  toastPlexConnectingFailure: 'Failed to connect to Plex.',
-  settingUpPlexDescription:
-    'To set up Plex, you can either enter the details manually or select a server retrieved from <RegisterPlexTVLink>plex.tv</RegisterPlexTVLink>. Press the button to the right of the dropdown to fetch the list of available servers.',
-  hostname: 'Hostname or IP Address',
-  port: 'Port',
-  enablessl: 'Use SSL',
-  validationHostnameRequired: 'You must provide a valid hostname or IP address',
-  validationPortRequired: 'You must provide a valid port number',
+    'Choose your Plex server. Only Plex users who have access to it can sign in.',
+  server: 'Server',
+  serversLoading: 'Retrieving servers…',
+  serverSelect: 'Select a server',
+  noServers: 'No Plex servers owned by your Plex account were found.',
+  serversFailed: 'Failed to retrieve the server list from plex.tv.',
+  toastPlexSaved: 'Plex server saved!',
+  toastPlexSaveFailure: 'Failed to save the Plex server.',
 };
 
-interface PresetServerDisplay {
-  name: string;
-  ssl: boolean;
-  uri: string;
-  address: string;
-  port: number;
-  local: boolean;
-  status?: boolean;
-  message?: string;
-}
-interface SettingsPlexProps {
-  isSetupSettings?: boolean;
-}
-
-const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
-  const [isRefreshingPresets, setIsRefreshingPresets] = useState(false);
-  const [availableServers, setAvailableServers] = useState<PlexDevice[] | null>(
-    null
-  );
+const SettingsPlex = () => {
   const {
     data,
     error,
     mutate: revalidate,
   } = useSWR<PlexSettings>('/api/v1/settings/plex');
-  const { addToast, removeToast } = useToasts();
-
-  const PlexSettingsSchema = Yup.object().shape({
-    hostname: Yup.string()
-      .nullable()
-      .required(messages.validationHostnameRequired),
-    port: Yup.number().nullable().required(messages.validationPortRequired),
+  const {
+    data: servers,
+    error: serversError,
+    isValidating: serversLoading,
+    mutate: refreshServers,
+  } = useSWR<PlexServer[]>('/api/v1/settings/plex/servers', {
+    revalidateOnFocus: false,
   });
-
-  const availablePresets = useMemo(() => {
-    const finalPresets: PresetServerDisplay[] = [];
-    availableServers?.forEach((dev) => {
-      dev.connection.forEach((conn) =>
-        finalPresets.push({
-          name: dev.name,
-          ssl: conn.protocol === 'https',
-          uri: conn.uri,
-          address: conn.address,
-          port: conn.port,
-          local: conn.local,
-          status: conn.status === 200,
-          message: conn.message,
-        })
-      );
-    });
-
-    // Reachable servers first, then HTTPS ones
-    return finalPresets.sort(
-      (a, b) =>
-        Number(b.status) - Number(a.status) || Number(b.ssl) - Number(a.ssl)
-    );
-  }, [availableServers]);
-
-  const refreshPresetServers = async () => {
-    setIsRefreshingPresets(true);
-    let toastId: string | undefined;
-    try {
-      addToast(
-        messages.toastPlexRefresh,
-        {
-          autoDismiss: false,
-          appearance: 'info',
-        },
-        (id) => {
-          toastId = id;
-        }
-      );
-      const response = await axios.get<PlexDevice[]>(
-        '/api/v1/settings/plex/devices/servers'
-      );
-      if (response.data) {
-        setAvailableServers(response.data);
-      }
-      if (toastId) {
-        removeToast(toastId);
-      }
-      addToast(messages.toastPlexRefreshSuccess, {
-        autoDismiss: true,
-        appearance: 'success',
-      });
-    } catch {
-      if (toastId) {
-        removeToast(toastId);
-      }
-      addToast(messages.toastPlexRefreshFailure, {
-        autoDismiss: true,
-        appearance: 'error',
-      });
-    } finally {
-      setIsRefreshingPresets(false);
-    }
-  };
+  const { addToast } = useToasts();
 
   if (!data && !error) {
     return <LoadingSpinner />;
@@ -148,233 +51,91 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
       <div className="mb-6">
         <h3 className="heading">{messages.plexsettings}</h3>
         <p className="description">{messages.plexsettingsDescription}</p>
-        {isSetupSettings && (
-          <div className="section">
-            <Alert
-              title={formatMessage(messages.settingUpPlexDescription, {
-                RegisterPlexTVLink: (msg: React.ReactNode) => (
-                  <a
-                    href="https://plex.tv"
-                    className="text-white transition duration-300 hover:underline"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {msg}
-                  </a>
-                ),
-              })}
-              type="info"
-            />
-          </div>
-        )}
       </div>
+      {serversError && <Alert title={messages.serversFailed} type="error" />}
+      {servers && !servers.length && (
+        <Alert title={messages.noServers} type="warning" />
+      )}
       <Formik
-        initialValues={{
-          hostname: data?.ip,
-          port: data?.port ?? 32400,
-          useSsl: data?.useSsl,
-          selectedPreset: undefined,
-        }}
-        validationSchema={PlexSettingsSchema}
-        validateOnMount={true}
+        initialValues={{ machineId: data?.machineId ?? '' }}
+        enableReinitialize
         onSubmit={async (values) => {
-          let toastId: string | null = null;
           try {
-            addToast(
-              messages.toastPlexConnecting,
-              {
-                autoDismiss: false,
-                appearance: 'info',
-              },
-              (id) => {
-                toastId = id;
-              }
-            );
-            await axios.post('/api/v1/settings/plex', {
-              ip: values.hostname,
-              port: Number(values.port),
-              useSsl: values.useSsl,
-            } as PlexSettings);
-
+            await axios.post('/api/v1/settings/plex', values);
             revalidate();
-
-            if (toastId) {
-              removeToast(toastId);
-            }
-            addToast(messages.toastPlexConnectingSuccess, {
+            addToast(messages.toastPlexSaved, {
               autoDismiss: true,
               appearance: 'success',
             });
           } catch {
-            if (toastId) {
-              removeToast(toastId);
-            }
-            addToast(messages.toastPlexConnectingFailure, {
+            addToast(messages.toastPlexSaveFailure, {
               autoDismiss: true,
               appearance: 'error',
             });
           }
         }}
       >
-        {({
-          errors,
-          touched,
-          values,
-          handleSubmit,
-          setFieldValue,
-          setValues,
-          isSubmitting,
-          isValid,
-        }) => {
-          return (
-            <form className="section" onSubmit={handleSubmit}>
-              <div className="form-row">
-                <label htmlFor="preset" className="text-label">
-                  {messages.serverpreset}
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field">
-                    <select
-                      id="preset"
-                      name="preset"
-                      value={values.selectedPreset}
-                      disabled={!availableServers || isRefreshingPresets}
-                      className="rounded-l-only"
-                      onChange={async (e) => {
-                        const targPreset =
-                          availablePresets[Number(e.target.value)];
-
-                        if (targPreset) {
-                          setValues({
-                            ...values,
-                            hostname: targPreset.address,
-                            port: targPreset.port,
-                            useSsl: targPreset.ssl,
-                          });
-                        }
-                      }}
-                    >
-                      <option value="manual">
-                        {availableServers || isRefreshingPresets
-                          ? isRefreshingPresets
-                            ? messages.serverpresetRefreshing
-                            : messages.serverpresetManualMessage
-                          : messages.serverpresetLoad}
+        {({ values, handleSubmit, isSubmitting }) => (
+          <form className="section" onSubmit={handleSubmit}>
+            <div className="form-row">
+              <label htmlFor="machineId" className="text-label">
+                {messages.server}
+              </label>
+              <div className="form-input-area">
+                <div className="form-input-field">
+                  <Field
+                    as="select"
+                    id="machineId"
+                    name="machineId"
+                    disabled={!servers || serversLoading}
+                    className="rounded-l-only"
+                  >
+                    <option value="">
+                      {serversLoading
+                        ? messages.serversLoading
+                        : messages.serverSelect}
+                    </option>
+                    {servers?.map((server) => (
+                      <option key={server.machineId} value={server.machineId}>
+                        {server.name}
                       </option>
-                      {availablePresets.map((server, index) => (
-                        <option
-                          key={`preset-server-${index}`}
-                          value={index}
-                          disabled={!server.status}
-                        >
-                          {`
-                            ${server.name} (${server.address})
-                            [${
-                              server.local
-                                ? messages.serverLocal
-                                : messages.serverRemote
-                            }]${server.ssl ? ` [${messages.serverSecure}]` : ''}
-                            ${server.status ? '' : '(' + server.message + ')'}
-                          `}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        refreshPresetServers();
-                      }}
-                      className="input-action"
-                    >
-                      <ArrowPathIcon
-                        className={isRefreshingPresets ? 'animate-spin' : ''}
-                        style={{ animationDirection: 'reverse' }}
-                      />
-                    </button>
-                  </div>
-                </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="hostname" className="text-label">
-                  {messages.hostname}
-                  <span className="label-required">*</span>
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field">
-                    <span className="inline-flex cursor-default items-center rounded-l-md border border-r-0 border-gray-500 bg-gray-800 px-3 text-gray-100 sm:text-sm">
-                      {values.useSsl ? 'https://' : 'http://'}
-                    </span>
-                    <Field
-                      type="text"
-                      inputMode="url"
-                      id="hostname"
-                      name="hostname"
-                      className="rounded-r-only"
-                    />
-                  </div>
-                  {errors.hostname &&
-                    touched.hostname &&
-                    typeof errors.hostname === 'string' && (
-                      <div className="error">{errors.hostname}</div>
-                    )}
-                </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="port" className="text-label">
-                  {messages.port}
-                  <span className="label-required">*</span>
-                </label>
-                <div className="form-input-area">
-                  <Field
-                    type="text"
-                    inputMode="numeric"
-                    id="port"
-                    name="port"
-                    className="short"
-                  />
-                  {errors.port &&
-                    touched.port &&
-                    typeof errors.port === 'string' && (
-                      <div className="error">{errors.port}</div>
-                    )}
-                </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="ssl" className="checkbox-label">
-                  {messages.enablessl}
-                </label>
-                <div className="form-input-area">
-                  <Field
-                    type="checkbox"
-                    id="useSsl"
-                    name="useSsl"
-                    onChange={() => {
-                      setFieldValue('useSsl', !values.useSsl);
+                    ))}
+                  </Field>
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      refreshServers();
                     }}
-                  />
+                    className="input-action"
+                  >
+                    <ArrowPathIcon
+                      className={serversLoading ? 'animate-spin' : ''}
+                      style={{ animationDirection: 'reverse' }}
+                    />
+                  </button>
                 </div>
               </div>
-              <div className="actions">
-                <div className="flex justify-end">
-                  <span className="ml-3 inline-flex rounded-md shadow-sm">
-                    <Button
-                      buttonType="primary"
-                      type="submit"
-                      disabled={isSubmitting || !isValid}
-                    >
-                      <ArrowDownOnSquareIcon />
-                      <span>
-                        {isSubmitting
-                          ? globalMessages.saving
-                          : globalMessages.save}
-                      </span>
-                    </Button>
-                  </span>
-                </div>
+            </div>
+            <div className="actions">
+              <div className="flex justify-end">
+                <span className="ml-3 inline-flex rounded-md shadow-sm">
+                  <Button
+                    buttonType="primary"
+                    type="submit"
+                    disabled={isSubmitting || !values.machineId}
+                  >
+                    <ArrowDownOnSquareIcon />
+                    <span>
+                      {isSubmitting
+                        ? globalMessages.saving
+                        : globalMessages.save}
+                    </span>
+                  </Button>
+                </span>
               </div>
-            </form>
-          );
-        }}
+            </div>
+          </form>
+        )}
       </Formik>
     </>
   );

@@ -103,7 +103,7 @@ const Setup = () => {
           )}
           {currentStep === 2 && (
             <div className="p-2">
-              <SettingsPlex isSetupSettings />
+              <SettingsPlex />
               <div className="actions">
                 <div className="flex justify-end">
                   <span className="ml-3 inline-flex rounded-md shadow-sm">

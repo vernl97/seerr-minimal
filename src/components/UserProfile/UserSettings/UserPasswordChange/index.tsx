@@ -1,42 +1,31 @@
 import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
-import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
-import ErrorPage from '@app/pages/_error';
 import { formatMessage } from '@app/utils/formatMessage';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import axios from 'axios';
 import { Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
-import useSWR from 'swr';
 import * as Yup from 'yup';
 
 const messages = {
   localPasswordDescription:
-    'This password is used for signing in with the {applicationTitle} local login form. It is separate from your media server password.',
+    'Set the password this user signs in with on the {applicationTitle} local login form. It is separate from their Plex password.',
   password: 'Password',
-  currentpassword: 'Current Password',
   newpassword: 'New Password',
   confirmpassword: 'Confirm Password',
   toastSettingsSuccess: 'Password saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving the password.',
-  toastSettingsFailureVerifyCurrent:
-    'Something went wrong while saving the password. Was your current password entered correctly?',
-  validationCurrentPassword: 'You must provide your current password',
   validationNewPassword: 'You must provide a new password',
   validationNewPasswordLength:
     'Password is too short; should be a minimum of 8 characters',
   validationConfirmPassword: 'You must confirm the new password',
   validationConfirmPasswordSame: 'Passwords must match',
-  noPasswordSet:
-    'This user account currently does not have a password set. Configure a password below to enable this account to sign in as a "local user."',
-  noPasswordSetOwnAccount:
-    'Your account currently does not have a password set. Configure a password below to enable sign-in as a "local user" using your email address.',
   nopermissionDescription:
     "You do not have permission to modify this user's password.",
 };
@@ -47,20 +36,8 @@ const UserPasswordChange = () => {
   const router = useRouter();
   const { user: currentUser } = useUser();
   const { user, hasPermission } = useUser({ id: Number(router.query.userId) });
-  const {
-    data,
-    error,
-    mutate: revalidate,
-  } = useSWR<{ hasPassword: boolean }>(
-    user ? `/api/v1/user/${user?.id}/settings/password` : null
-  );
 
   const PasswordChangeSchema = Yup.object().shape({
-    currentPassword: Yup.lazy(() =>
-      data?.hasPassword && currentUser?.id === user?.id
-        ? Yup.string().required(messages.validationCurrentPassword)
-        : Yup.mixed().optional()
-    ),
     newPassword: Yup.string()
       .required(messages.validationNewPassword)
       .min(8, messages.validationNewPasswordLength),
@@ -72,18 +49,12 @@ const UserPasswordChange = () => {
       ),
   });
 
-  if (!data && !error) {
-    return <LoadingSpinner />;
-  }
-
-  if (!data) {
-    return <ErrorPage statusCode={500} />;
-  }
-
+  // Matches the server: never your own or the owner's password, and only
+  // the owner sets other admins' passwords
   if (
-    currentUser?.id !== user?.id &&
-    hasPermission(Permission.ADMIN) &&
-    currentUser?.id !== 1
+    currentUser?.id === user?.id ||
+    user?.id === 1 ||
+    (hasPermission(Permission.ADMIN) && currentUser?.id !== 1)
   ) {
     return (
       <>
@@ -114,7 +85,6 @@ const UserPasswordChange = () => {
       </div>
       <Formik
         initialValues={{
-          currentPassword: '',
           newPassword: '',
           confirmPassword: '',
         }}
@@ -123,9 +93,7 @@ const UserPasswordChange = () => {
         onSubmit={async (values, { resetForm }) => {
           try {
             await axios.post(`/api/v1/user/${user?.id}/settings/password`, {
-              currentPassword: values.currentPassword,
               newPassword: values.newPassword,
-              confirmPassword: values.confirmPassword,
             });
 
             addToast(messages.toastSettingsSuccess, {
@@ -133,17 +101,11 @@ const UserPasswordChange = () => {
               appearance: 'success',
             });
           } catch {
-            addToast(
-              data.hasPassword && user?.id === currentUser?.id
-                ? messages.toastSettingsFailureVerifyCurrent
-                : messages.toastSettingsFailure,
-              {
-                autoDismiss: true,
-                appearance: 'error',
-              }
-            );
+            addToast(messages.toastSettingsFailure, {
+              autoDismiss: true,
+              appearance: 'error',
+            });
           } finally {
-            revalidate();
             resetForm();
           }
         }}
@@ -151,39 +113,6 @@ const UserPasswordChange = () => {
         {({ errors, touched, isSubmitting, isValid }) => {
           return (
             <Form className="section">
-              {!data.hasPassword && (
-                <Alert
-                  type="warning"
-                  title={
-                    user?.id === currentUser?.id
-                      ? messages.noPasswordSetOwnAccount
-                      : messages.noPasswordSet
-                  }
-                />
-              )}
-              {data.hasPassword && user?.id === currentUser?.id && (
-                <div className="form-row pb-6">
-                  <label htmlFor="currentPassword" className="text-label">
-                    {messages.currentpassword}
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <SensitiveInput
-                        as="field"
-                        id="currentPassword"
-                        name="currentPassword"
-                        type="password"
-                        autoComplete="current-password"
-                      />
-                    </div>
-                    {errors.currentPassword &&
-                      touched.currentPassword &&
-                      typeof errors.currentPassword === 'string' && (
-                        <div className="error">{errors.currentPassword}</div>
-                      )}
-                  </div>
-                </div>
-              )}
               <div className="form-row">
                 <label htmlFor="newPassword" className="text-label">
                   {messages.newpassword}

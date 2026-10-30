@@ -31,7 +31,7 @@ const messages = {
   importedfromplex:
     '<strong>{userCount}</strong> Plex {users} imported successfully!',
   importedPlexUsersNoPassword:
-    'Imported users do not have a {applicationTitle} password set. If you disable Plex sign-in, they will need to set a password from their profile or via a password reset link.',
+    'Imported users do not have a {applicationTitle} password set. If you disable Plex sign-in, an admin will need to set a password for them.',
   user: 'User',
   nouserstoimport: 'There are no Plex users to import.',
   newplexsigninenabled:

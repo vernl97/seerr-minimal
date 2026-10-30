@@ -56,11 +56,7 @@ const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
         <div className="pt-1.5">
           <h1 className="mb-1 flex flex-col sm:flex-row sm:items-center">
             <Link
-              href={
-                user.id === loggedInUser?.id
-                  ? '/profile/settings'
-                  : `/users/${user.id}`
-              }
+              href={`/users/${user.id}`}
               className="text-overseerr text-lg font-bold hover:to-purple-200 sm:text-2xl"
             >
               {user.displayName}
@@ -81,18 +77,11 @@ const ProfileHeader = ({ user, isSettingsPage }: ProfileHeaderProps) => {
         </div>
       </div>
       <div className="mt-6 flex flex-col-reverse justify-stretch space-y-4 space-y-reverse lg:flex-row lg:justify-end lg:space-x-3 lg:space-y-0 lg:space-x-reverse">
-        {(loggedInUser?.id === user.id ||
-          (user.id !== 1 && hasPermission(Permission.MANAGE_USERS))) &&
+        {loggedInUser?.id !== user.id &&
+        user.id !== 1 &&
+        hasPermission(Permission.MANAGE_USERS) &&
         !isSettingsPage ? (
-          <Link
-            href={
-              loggedInUser?.id === user.id
-                ? `/profile/settings`
-                : `/users/${user.id}/settings`
-            }
-            passHref
-            legacyBehavior
-          >
+          <Link href={`/users/${user.id}/settings`} passHref legacyBehavior>
             <Button as="a">
               <CogIcon />
               <span>{messages.settings}</span>

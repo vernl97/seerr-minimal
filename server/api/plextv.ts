@@ -1,8 +1,7 @@
-import type { PlexDevice } from '@server/interfaces/api/plexInterfaces';
+import type { PlexServer } from '@server/interfaces/api/plexInterfaces';
 import cacheManager from '@server/lib/cache';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
-import { randomUUID } from 'node:crypto';
 import xml2js from 'xml2js';
 import ExternalAPI from './externalapi';
 
@@ -32,43 +31,13 @@ interface PlexUser {
   entitlements: string[];
 }
 
-interface ConnectionResponse {
-  $: {
-    protocol: string;
-    address: string;
-    port: string;
-    uri: string;
-    local: string;
-  };
-}
-
 interface DeviceResponse {
   $: {
     name: string;
-    product: string;
-    productVersion: string;
-    platform: string;
-    platformVersion: string;
-    device: string;
     clientIdentifier: string;
-    createdAt: string;
-    lastSeenAt: string;
     provides: string;
     owned: string;
-    accessToken?: string;
-    publicAddress?: string;
-    httpsRequired?: string;
-    synced?: string;
-    relay?: string;
-    dnsRebindingProtection?: string;
-    natLoopbackSupported?: string;
-    publicAddressMatches?: string;
-    presence?: string;
-    ownerID?: string;
-    home?: string;
-    sourceTitle?: string;
   };
-  Connection: ConnectionResponse[];
 }
 
 interface ServerResponse {
@@ -118,53 +87,25 @@ class PlexTvAPI extends ExternalAPI {
     this.authToken = authToken;
   }
 
-  public async getDevices(): Promise<PlexDevice[]> {
+  // Plex Media Servers owned by this account
+  public async getServers(): Promise<PlexServer[]> {
     try {
-      const devicesResp = await this.axios.get(
-        '/api/resources?includeHttps=1',
-        {
-          transformResponse: [],
-          responseType: 'text',
-        }
-      );
-      const parsedXml = await xml2js.parseStringPromise(
-        devicesResp.data as DeviceResponse
-      );
-      return parsedXml?.MediaContainer?.Device?.map((pxml: DeviceResponse) => ({
-        name: pxml.$.name,
-        product: pxml.$.product,
-        productVersion: pxml.$.productVersion,
-        platform: pxml.$?.platform,
-        platformVersion: pxml.$?.platformVersion,
-        device: pxml.$?.device,
-        clientIdentifier: pxml.$.clientIdentifier,
-        createdAt: new Date(parseInt(pxml.$?.createdAt, 10) * 1000),
-        lastSeenAt: new Date(parseInt(pxml.$?.lastSeenAt, 10) * 1000),
-        provides: pxml.$.provides.split(','),
-        owned: pxml.$.owned == '1' ? true : false,
-        accessToken: pxml.$?.accessToken,
-        publicAddress: pxml.$?.publicAddress,
-        publicAddressMatches:
-          pxml.$?.publicAddressMatches == '1' ? true : false,
-        httpsRequired: pxml.$?.httpsRequired == '1' ? true : false,
-        synced: pxml.$?.synced == '1' ? true : false,
-        relay: pxml.$?.relay == '1' ? true : false,
-        dnsRebindingProtection:
-          pxml.$?.dnsRebindingProtection == '1' ? true : false,
-        natLoopbackSupported:
-          pxml.$?.natLoopbackSupported == '1' ? true : false,
-        presence: pxml.$?.presence == '1' ? true : false,
-        ownerID: pxml.$?.ownerID,
-        home: pxml.$?.home == '1' ? true : false,
-        sourceTitle: pxml.$?.sourceTitle,
-        connection: pxml?.Connection?.map((conn: ConnectionResponse) => ({
-          protocol: conn.$.protocol,
-          address: conn.$.address,
-          port: parseInt(conn.$.port, 10),
-          uri: conn.$.uri,
-          local: conn.$.local == '1' ? true : false,
-        })),
-      }));
+      const devicesResp = await this.axios.get('/api/resources', {
+        transformResponse: [],
+        responseType: 'text',
+      });
+      const parsedXml = await xml2js.parseStringPromise(devicesResp.data);
+      const devices: DeviceResponse[] = parsedXml?.MediaContainer?.Device ?? [];
+      return devices
+        .filter(
+          (device) =>
+            device.$.owned === '1' &&
+            device.$.provides.split(',').includes('server')
+        )
+        .map((device) => ({
+          name: device.$.name,
+          machineId: device.$.clientIdentifier,
+        }));
     } catch (e) {
       logger.error('Something went wrong getting the devices from plex.tv', {
         label: 'Plex.tv API',
@@ -229,24 +170,6 @@ class PlexTvAPI extends ExternalAPI {
       response.data
     )) as UsersResponse;
     return parsedXml;
-  }
-
-  public async pingToken() {
-    try {
-      const response = await this.axios.get('/api/v2/ping', {
-        headers: {
-          'X-Plex-Client-Identifier': randomUUID(),
-        },
-      });
-      if (!response?.data?.pong) {
-        throw new Error('No pong response');
-      }
-    } catch (e) {
-      logger.error('Failed to ping token', {
-        label: 'Plex Refresh Token',
-        errorMessage: e.message,
-      });
-    }
   }
 }
 

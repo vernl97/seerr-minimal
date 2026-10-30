@@ -8,29 +8,12 @@ import {
   Transition,
 } from '@headlessui/react';
 import { ArrowRightOnRectangleIcon } from '@heroicons/react/24/outline';
-import { CogIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
-import type { LinkProps } from 'next/link';
-import Link from 'next/link';
-import { Fragment, forwardRef } from 'react';
+import { Fragment } from 'react';
 
 const messages = {
-  account: 'Account',
   signout: 'Sign Out',
 };
-
-const ForwardedLink = forwardRef<
-  HTMLAnchorElement,
-  LinkProps & React.ComponentPropsWithoutRef<'a'>
->(({ href, children, ...rest }, ref) => {
-  return (
-    <Link href={href} ref={ref} {...rest}>
-      {children}
-    </Link>
-  );
-});
-
-ForwardedLink.displayName = 'ForwardedLink';
 
 const UserDropdown = () => {
   const { user, revalidate } = useUser();
@@ -93,22 +76,6 @@ const UserDropdown = () => {
               </div>
             </div>
             <div className="p-1">
-              <MenuItem>
-                {({ active }) => (
-                  <ForwardedLink
-                    href={`/profile/settings`}
-                    className={`flex items-center rounded px-4 py-2 text-sm font-medium text-gray-200 transition duration-150 ease-in-out ${
-                      active
-                        ? 'bg-gradient-to-br from-indigo-600 to-purple-600 text-white'
-                        : ''
-                    }`}
-                    data-testid="user-menu-settings"
-                  >
-                    <CogIcon className="mr-2 inline h-5 w-5" />
-                    <span>{messages.account}</span>
-                  </ForwardedLink>
-                )}
-              </MenuItem>
               <MenuItem>
                 {({ active }) => (
                   <a

@@ -27,9 +27,6 @@ const mergeSettings = <T>(current: T, incoming: Partial<T>): T => {
 export interface PlexSettings {
   name: string;
   machineId?: string;
-  ip: string;
-  port: number;
-  useSsl?: boolean;
 }
 
 export interface RadarrSettings {
@@ -102,9 +99,6 @@ class Settings {
       },
       plex: {
         name: '',
-        ip: '',
-        port: 32400,
-        useSsl: false,
       },
       public: {
         initialized: false,

@@ -4,17 +4,13 @@ import PageTitle from '@app/components/Common/PageTitle';
 import type { SettingsRoute } from '@app/components/Common/SettingsTabs';
 import SettingsTabs from '@app/components/Common/SettingsTabs';
 import ProfileHeader from '@app/components/UserProfile/ProfileHeader';
-import useSettings from '@app/hooks/useSettings';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
-import { hasPermission, Permission } from '@server/lib/permissions';
 import { useRouter } from 'next/router';
 
 const messages = {
-  menuGeneralSettings: 'General',
   menuChangePass: 'Password',
-  menuLinkedAccounts: 'Linked Accounts',
   menuPermissions: 'Permissions',
   unauthorizedDescription:
     "You do not have permission to modify this user's settings.",
@@ -26,7 +22,6 @@ type UserSettingsProps = {
 
 const UserSettings = ({ children }: UserSettingsProps) => {
   const router = useRouter();
-  const settings = useSettings();
   const { user: currentUser } = useUser();
   const { user, error } = useUser({ id: Number(router.query.userId) });
 
@@ -40,29 +35,13 @@ const UserSettings = ({ children }: UserSettingsProps) => {
 
   const settingsRoutes: SettingsRoute[] = [
     {
-      text: messages.menuGeneralSettings,
-      route: '/settings',
+      text: messages.menuChangePass,
+      route: `/users/${user.id}/settings`,
       regex: /\/settings$/,
     },
     {
-      text: messages.menuChangePass,
-      route: '/settings/password',
-      regex: /\/settings\/password/,
-      hidden:
-        (!settings.currentSettings.localLogin &&
-          !hasPermission(Permission.ADMIN, currentUser?.permissions ?? 0)) ||
-        (currentUser?.id !== 1 &&
-          currentUser?.id !== user?.id &&
-          hasPermission(Permission.ADMIN, user?.permissions ?? 0)),
-    },
-    {
-      text: messages.menuLinkedAccounts,
-      route: '/settings/linked-accounts',
-      regex: /\/settings\/linked-accounts/,
-    },
-    {
       text: messages.menuPermissions,
-      route: '/settings/permissions',
+      route: `/users/${user.id}/settings/permissions`,
       regex: /\/settings\/permissions/,
       hidden: currentUser?.id !== 1 || user.id === 1,
     },
@@ -79,12 +58,6 @@ const UserSettings = ({ children }: UserSettingsProps) => {
       </>
     );
   }
-
-  settingsRoutes.forEach((settingsRoute) => {
-    settingsRoute.route = router.asPath.includes('/profile')
-      ? `/profile${settingsRoute.route}`
-      : `/users/${user.id}${settingsRoute.route}`;
-  });
 
   return (
     <>
