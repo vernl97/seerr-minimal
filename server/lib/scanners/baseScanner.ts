@@ -7,7 +7,6 @@ import {
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import MediaRequest from '@server/entity/MediaRequest';
-import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import AsyncLock from '@server/utils/asyncLock';
 import { randomUUID } from 'crypto';
@@ -28,7 +27,6 @@ export interface RunnableScanner<T> {
 }
 
 interface ProcessOptions {
-  is4k?: boolean;
   mediaAddedAt?: Date;
   imdbId?: string;
   serviceId?: number;
@@ -46,15 +44,11 @@ class BaseScanner<T> {
   protected items: T[] = [];
   protected totalSize?: number = 0;
   protected scannerName: string;
-  protected enable4kMovie = false;
   protected sessionId: string;
   protected running = false;
   // Only the *arr scanners know whether a title is still being pursued.
   protected declineRequestsOnStatusReset = false;
-  private statusResetCandidates = new Map<
-    string,
-    { mediaId: number; is4k: boolean }
-  >();
+  private statusResetCandidates = new Set<number>();
   readonly asyncLock = new AsyncLock();
   readonly tmdb = new TheMovieDb();
 
@@ -86,7 +80,6 @@ class BaseScanner<T> {
   protected async processMovie(
     tmdbId: number,
     {
-      is4k = false,
       mediaAddedAt,
       imdbId,
       serviceId,
@@ -104,8 +97,7 @@ class BaseScanner<T> {
 
       if (existing) {
         let changedExisting = false;
-        const statusField = is4k ? 'status4k' : 'status';
-        const previousStatus = existing[statusField];
+        const previousStatus = existing.status;
         const abandonedEntry = !processing && !hasFile;
         // One server cannot speak for the others; settled after the whole run.
         const deferredReset =
@@ -114,11 +106,11 @@ class BaseScanner<T> {
           previousStatus === MediaStatus.PROCESSING;
 
         if (deferredReset) {
-          this.recordStatusReset(existing.id, is4k);
+          this.recordStatusReset(existing.id);
         }
 
         if (previousStatus !== MediaStatus.AVAILABLE && !deferredReset) {
-          existing[statusField] =
+          existing.status =
             !processing && hasFile
               ? MediaStatus.AVAILABLE
               : abandonedEntry && previousStatus === MediaStatus.PROCESSING
@@ -129,7 +121,7 @@ class BaseScanner<T> {
                     : MediaStatus.PROCESSING
                   : previousStatus;
 
-          if (existing[statusField] !== previousStatus) {
+          if (existing.status !== previousStatus) {
             if (mediaAddedAt) {
               existing.mediaAddedAt = mediaAddedAt;
             }
@@ -149,31 +141,24 @@ class BaseScanner<T> {
 
         // Letting an abandoned entry claim these would make them scan-order dependent.
         if (!deferredReset) {
-          if (
-            serviceId !== undefined &&
-            existing[is4k ? 'serviceId4k' : 'serviceId'] !== serviceId
-          ) {
-            existing[is4k ? 'serviceId4k' : 'serviceId'] = serviceId;
+          if (serviceId !== undefined && existing.serviceId !== serviceId) {
+            existing.serviceId = serviceId;
             changedExisting = true;
           }
 
           if (
             externalServiceId !== undefined &&
-            existing[is4k ? 'externalServiceId4k' : 'externalServiceId'] !==
-              externalServiceId
+            existing.externalServiceId !== externalServiceId
           ) {
-            existing[is4k ? 'externalServiceId4k' : 'externalServiceId'] =
-              externalServiceId;
+            existing.externalServiceId = externalServiceId;
             changedExisting = true;
           }
 
           if (
             externalServiceSlug !== undefined &&
-            existing[is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'] !==
-              externalServiceSlug
+            existing.externalServiceSlug !== externalServiceSlug
           ) {
-            existing[is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'] =
-              externalServiceSlug;
+            existing.externalServiceSlug = externalServiceSlug;
             changedExisting = true;
           }
         }
@@ -196,25 +181,13 @@ class BaseScanner<T> {
         newMedia.tmdbId = tmdbId;
         newMedia.imdbId = imdbId;
 
-        newMedia.status =
-          !is4k && !processing
-            ? MediaStatus.AVAILABLE
-            : !is4k && processing
-              ? MediaStatus.PROCESSING
-              : MediaStatus.UNKNOWN;
-        newMedia.status4k =
-          is4k && this.enable4kMovie && !processing
-            ? MediaStatus.AVAILABLE
-            : is4k && this.enable4kMovie && processing
-              ? MediaStatus.PROCESSING
-              : MediaStatus.UNKNOWN;
+        newMedia.status = processing
+          ? MediaStatus.PROCESSING
+          : MediaStatus.AVAILABLE;
         newMedia.mediaType = MediaType.MOVIE;
-        newMedia.serviceId = !is4k ? serviceId : undefined;
-        newMedia.serviceId4k = is4k ? serviceId : undefined;
-        newMedia.externalServiceId = !is4k ? externalServiceId : undefined;
-        newMedia.externalServiceId4k = is4k ? externalServiceId : undefined;
-        newMedia.externalServiceSlug = !is4k ? externalServiceSlug : undefined;
-        newMedia.externalServiceSlug4k = is4k ? externalServiceSlug : undefined;
+        newMedia.serviceId = serviceId;
+        newMedia.externalServiceId = externalServiceId;
+        newMedia.externalServiceSlug = externalServiceSlug;
 
         if (mediaAddedAt) {
           newMedia.mediaAddedAt = mediaAddedAt;
@@ -233,7 +206,6 @@ class BaseScanner<T> {
    */
   protected async declineOrphanedRequests(
     media: Media,
-    is4k: boolean,
     reason = 'not found in any Radarr server'
   ): Promise<void> {
     if (media.requests === undefined) {
@@ -245,14 +217,11 @@ class BaseScanner<T> {
     const requestRepository = getRepository(MediaRequest);
 
     const orphanedRequests = (media.requests ?? []).filter(
-      (request) =>
-        request.is4k === is4k && request.status === MediaRequestStatus.APPROVED
+      (request) => request.status === MediaRequestStatus.APPROVED
     );
 
     for (const request of orphanedRequests) {
       request.status = MediaRequestStatus.DECLINED;
-      // Ensure that the media relation is set so the AfterUpdate
-      // notification hook can resolve it
       request.media = media;
       await requestRepository.save(request);
       this.log(
@@ -262,43 +231,40 @@ class BaseScanner<T> {
     }
   }
 
-  private recordStatusReset(mediaId: number, is4k: boolean): void {
+  private recordStatusReset(mediaId: number): void {
     if (!this.declineRequestsOnStatusReset) {
       return;
     }
 
-    this.statusResetCandidates.set(`${mediaId}:${is4k}`, { mediaId, is4k });
+    this.statusResetCandidates.add(mediaId);
   }
 
   // Runs once the caller can answer for every server, not just the current one.
   protected async resolveStatusResets(
-    isAbandoned: (media: Media, is4k: boolean) => boolean
+    isAbandoned: (media: Media) => boolean
   ): Promise<void> {
     const mediaRepository = getRepository(Media);
 
-    for (const { mediaId, is4k } of this.statusResetCandidates.values()) {
+    for (const mediaId of this.statusResetCandidates) {
       const media = await mediaRepository.findOne({
         where: { id: mediaId },
         relations: { requests: true },
       });
 
-      if (!media || !isAbandoned(media, is4k)) {
+      if (!media || !isAbandoned(media)) {
         continue;
       }
 
-      const statusField = is4k ? 'status4k' : 'status';
-
-      if (media[statusField] === MediaStatus.PROCESSING) {
-        media[statusField] = MediaStatus.UNKNOWN;
+      if (media.status === MediaStatus.PROCESSING) {
+        media.status = MediaStatus.UNKNOWN;
         await mediaRepository.save(media);
-      } else if (media[statusField] !== MediaStatus.UNKNOWN) {
+      } else if (media.status !== MediaStatus.UNKNOWN) {
         // Something finished or deleted it mid-run; it is no longer ours to reset.
         continue;
       }
 
       await this.declineOrphanedRequests(
         media,
-        is4k,
         'reset to UNKNOWN after the Radarr entry went unmonitored with nothing downloaded'
       );
     }
@@ -311,20 +277,11 @@ class BaseScanner<T> {
    * Returns the session ID which is requried for the cleanup method
    */
   protected startRun(): string {
-    const settings = getSettings();
     const sessionId = randomUUID();
     this.sessionId = sessionId;
     this.statusResetCandidates.clear();
 
     this.log('Scan starting', 'info', { sessionId });
-
-    this.enable4kMovie = settings.radarr.some((radarr) => radarr.is4k);
-    if (this.enable4kMovie) {
-      this.log(
-        'At least one 4K Radarr server was detected. 4K movie detection is now enabled',
-        'info'
-      );
-    }
 
     this.running = true;
 

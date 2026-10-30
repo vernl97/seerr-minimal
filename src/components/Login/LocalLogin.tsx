@@ -6,7 +6,6 @@ import { ArrowLeftOnRectangleIcon } from '@heroicons/react/24/outline';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/solid';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
-import Link from 'next/link';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import * as Yup from 'yup';
@@ -23,7 +22,6 @@ const messages = defineMessages('components.Login', {
   tipEmailHasTrailingWhitespace: 'The email ends with whitespace',
   signingin: 'Signing In…',
   signin: 'Sign In',
-  forgotpassword: 'Forgot Password?',
 });
 
 interface LocalLoginProps {
@@ -43,10 +41,6 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
       intl.formatMessage(messages.validationpasswordrequired)
     ),
   });
-
-  const passwordResetEnabled =
-    settings.currentSettings.applicationUrl &&
-    settings.currentSettings.emailEnabled;
 
   return (
     <Formik
@@ -135,15 +129,6 @@ const LocalLogin = ({ revalidate }: LocalLoginProps) => {
                       typeof errors.password === 'string' && (
                         <div className="error">{errors.password}</div>
                       )}
-                    <div className="flex-grow" />
-                    {passwordResetEnabled && (
-                      <Link
-                        href="/resetpassword"
-                        className="pt-2 text-sm text-indigo-500 hover:text-indigo-400"
-                      >
-                        {intl.formatMessage(messages.forgotpassword)}
-                      </Link>
-                    )}
                   </div>
                 </div>
                 {loginError && (

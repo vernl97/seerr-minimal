@@ -33,18 +33,8 @@ class AvailabilitySync {
           throw new Error('Job aborted');
         }
 
-        if (
-          media.status === MediaStatus.AVAILABLE &&
-          !(await this.mediaExistsInRadarr(media, false))
-        ) {
-          await this.mediaUpdater(media, false);
-        }
-
-        if (
-          media.status4k === MediaStatus.AVAILABLE &&
-          !(await this.mediaExistsInRadarr(media, true))
-        ) {
-          await this.mediaUpdater(media, true);
+        if (!(await this.mediaExistsInRadarr(media))) {
+          await this.mediaUpdater(media);
         }
       }
     } catch (ex) {
@@ -67,10 +57,10 @@ class AvailabilitySync {
   private async *loadAvailableMediaPaginated(pageSize: number) {
     let offset = 0;
     const mediaRepository = getRepository(Media);
-    const whereOptions = [
-      { mediaType: MediaType.MOVIE, status: MediaStatus.AVAILABLE },
-      { mediaType: MediaType.MOVIE, status4k: MediaStatus.AVAILABLE },
-    ];
+    const whereOptions = {
+      mediaType: MediaType.MOVIE,
+      status: MediaStatus.AVAILABLE,
+    };
 
     let mediaPage: Media[];
 
@@ -84,7 +74,7 @@ class AvailabilitySync {
     } while (mediaPage.length > 0);
   }
 
-  private async mediaUpdater(media: Media, is4k: boolean): Promise<void> {
+  private async mediaUpdater(media: Media): Promise<void> {
     const mediaRepository = getRepository(Media);
 
     try {
@@ -93,51 +83,36 @@ class AvailabilitySync {
         .createQueryBuilder('request')
         .leftJoinAndSelect('request.media', 'media')
         .where('(media.id = :id)', { id: media.id })
-        .andWhere(
-          '(request.is4k = :is4k AND request.status = :requestStatus)',
-          { requestStatus: MediaRequestStatus.APPROVED, is4k }
-        )
+        .andWhere('(request.status = :requestStatus)', {
+          requestStatus: MediaRequestStatus.APPROVED,
+        })
         .getOne());
 
-      media[is4k ? 'status4k' : 'status'] = MediaStatus.DELETED;
+      media.status = MediaStatus.DELETED;
       if (!isMediaProcessing) {
-        media[is4k ? 'serviceId4k' : 'serviceId'] = null;
-        media[is4k ? 'externalServiceId4k' : 'externalServiceId'] = null;
-        media[is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'] = null;
+        media.resetServiceData();
       }
 
       logger.debug(
-        `The ${is4k ? '4K' : 'non-4K'} movie [TMDB ID ${media.tmdbId}] was not found in any Radarr instance. Status will be changed to deleted.`,
+        `The movie [TMDB ID ${media.tmdbId}] was not found in any Radarr instance. Status will be changed to deleted.`,
         { label: 'AvailabilitySync' }
       );
 
       await mediaRepository.save(media);
     } catch (ex) {
-      logger.debug(
-        `Failure updating the ${is4k ? '4K' : 'non-4K'} movie [TMDB ID ${media.tmdbId}].`,
-        { errorMessage: ex.message, label: 'AvailabilitySync' }
-      );
+      logger.debug(`Failure updating the movie [TMDB ID ${media.tmdbId}].`, {
+        errorMessage: ex.message,
+        label: 'AvailabilitySync',
+      });
     }
   }
 
-  private async mediaExistsInRadarr(
-    media: Media,
-    is4k: boolean
-  ): Promise<boolean> {
+  private async mediaExistsInRadarr(media: Media): Promise<boolean> {
     let existsInRadarr = false;
-
-    const hasSameServerInBothModes = this.radarrServers.some((a) =>
-      this.radarrServers.some(
-        (b) =>
-          a.is4k !== b.is4k && a.hostname === b.hostname && a.port === b.port
-      )
-    );
 
     // Check for availability in all of the available radarr servers
     // If any find the media, we will assume the media exists
-    for (const server of this.radarrServers.filter(
-      (server) => server.is4k === is4k
-    )) {
+    for (const server of this.radarrServers) {
       const radarrAPI = new RadarrAPI({
         apiKey: server.apiKey,
         url: RadarrAPI.buildUrl(server, '/api/v3'),
@@ -146,15 +121,9 @@ class AvailabilitySync {
       try {
         let radarr: RadarrMovie | undefined;
 
-        if (media.externalServiceId && !is4k) {
+        if (media.externalServiceId) {
           radarr = await radarrAPI.getMovie({
             id: media.externalServiceId,
-          });
-        }
-
-        if (media.externalServiceId4k && is4k) {
-          radarr = await radarrAPI.getMovie({
-            id: media.externalServiceId4k,
           });
         }
 
@@ -163,26 +132,13 @@ class AvailabilitySync {
         }
 
         if (radarr && radarr.hasFile) {
-          const resolution =
-            radarr?.movieFile?.mediaInfo?.resolution?.split('x');
-          const is4kMovie =
-            resolution?.length === 2 && Number(resolution[0]) >= 2000;
-
-          if (hasSameServerInBothModes && resolution?.length === 2) {
-            // Same server in both modes then use resolution to distinguish
-            existsInRadarr = is4k ? is4kMovie : !is4kMovie;
-          } else {
-            // One server type and if file exists, count it
-            existsInRadarr = true;
-          }
+          existsInRadarr = true;
         }
       } catch (ex) {
         if (!ex.message.includes('404')) {
           existsInRadarr = true;
           logger.debug(
-            `Failure retrieving the ${is4k ? '4K' : 'non-4K'} movie [TMDB ID ${
-              media.tmdbId
-            }] from Radarr.`,
+            `Failure retrieving the movie [TMDB ID ${media.tmdbId}] from Radarr.`,
             {
               errorMessage: ex.message,
               label: 'AvailabilitySync',

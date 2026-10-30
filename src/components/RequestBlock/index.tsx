@@ -2,8 +2,6 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Tooltip from '@app/components/Common/Tooltip';
-import RequestModal from '@app/components/RequestModal';
-import useRequestOverride from '@app/hooks/useRequestOverride';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
@@ -11,7 +9,6 @@ import {
   CalendarIcon,
   CheckIcon,
   EyeIcon,
-  PencilIcon,
   TrashIcon,
   UserIcon,
   XMarkIcon,
@@ -25,16 +22,11 @@ import { useIntl } from 'react-intl';
 import { mutate } from 'swr';
 
 const messages = defineMessages('components.RequestBlock', {
-  requestoverrides: 'Request Overrides',
-  server: 'Destination Server',
-  profilechanged: 'Quality Profile',
-  rootfolder: 'Root Folder',
   requestdate: 'Request Date',
   requestedby: 'Requested By',
   lastmodifiedby: 'Last Modified By',
   approve: 'Approve Request',
   decline: 'Decline Request',
-  edit: 'Edit Request',
   delete: 'Delete Request',
 });
 
@@ -47,8 +39,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
   const { user } = useUser();
   const intl = useIntl();
   const [isUpdating, setIsUpdating] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const { profile, rootFolder, server } = useRequestOverride(request);
 
   const updateRequest = async (type: 'approve' | 'decline'): Promise<void> => {
     setIsUpdating(true);
@@ -75,19 +65,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
 
   return (
     <div className="block">
-      <RequestModal
-        show={showEditModal}
-        tmdbId={request.media.tmdbId}
-        is4k={request.is4k}
-        editRequest={request}
-        onCancel={() => setShowEditModal(false)}
-        onComplete={() => {
-          if (onUpdate) {
-            onUpdate();
-          }
-          setShowEditModal(false);
-        }}
-      />
       <div className="px-4 py-3 text-gray-300">
         <div className="flex items-center justify-between">
           <div className="mr-6 min-w-0 flex-1 flex-col items-center text-sm leading-5">
@@ -173,15 +150,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                     <XMarkIcon />
                   </Button>
                 </Tooltip>
-                <Tooltip content={intl.formatMessage(messages.edit)}>
-                  <Button
-                    buttonType="warning"
-                    onClick={() => setShowEditModal(true)}
-                    disabled={isUpdating}
-                  >
-                    <PencilIcon className="icon-sm" />
-                  </Button>
-                </Tooltip>
               </>
             )}
             {request.status !== MediaRequestStatus.PENDING && (
@@ -200,11 +168,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
         <div className="mt-2 sm:flex sm:justify-between">
           <div className="sm:flex">
             <div className="mr-6 flex items-center text-sm leading-5">
-              {request.is4k && (
-                <span className="mr-1">
-                  <Badge badgeType="warning">4K</Badge>
-                </span>
-              )}
               {request.status === MediaRequestStatus.APPROVED && (
                 <Badge badgeType="success">
                   {intl.formatMessage(globalMessages.approved)}
@@ -256,39 +219,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
             </Tooltip>
           </div>
         </div>
-        {(server || profile || rootFolder) && (
-          <>
-            <div className="mb-1 mt-4 text-sm">
-              {intl.formatMessage(messages.requestoverrides)}
-            </div>
-            <ul className="divide-y divide-gray-700 rounded-md bg-gray-800 px-2 text-xs">
-              {server && (
-                <li className="flex justify-between px-1 py-2">
-                  <span className="font-bold">
-                    {intl.formatMessage(messages.server)}
-                  </span>
-                  <span>{server}</span>
-                </li>
-              )}
-              {profile && (
-                <li className="flex justify-between px-1 py-2">
-                  <span className="font-bold">
-                    {intl.formatMessage(messages.profilechanged)}
-                  </span>
-                  <span>{profile}</span>
-                </li>
-              )}
-              {rootFolder && (
-                <li className="flex justify-between px-1 py-2">
-                  <span className="mr-2 font-bold">
-                    {intl.formatMessage(messages.rootfolder)}
-                  </span>
-                  <span>{rootFolder}</span>
-                </li>
-              )}
-            </ul>
-          </>
-        )}
       </div>
     </div>
   );

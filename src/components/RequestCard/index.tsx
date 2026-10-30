@@ -3,7 +3,6 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import Tooltip from '@app/components/Common/Tooltip';
-import RequestModal from '@app/components/RequestModal';
 import StatusBadge from '@app/components/StatusBadge';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -14,7 +13,6 @@ import { withProperties } from '@app/utils/typeHelpers';
 import {
   ArrowPathIcon,
   CheckIcon,
-  PencilIcon,
   TrashIcon,
   XMarkIcon,
 } from '@heroicons/react/24/solid';
@@ -36,7 +34,6 @@ const messages = defineMessages('components.RequestCard', {
   tmdbid: 'TMDB ID',
   approverequest: 'Approve Request',
   declinerequest: 'Decline Request',
-  editrequest: 'Edit Request',
   cancelrequest: 'Cancel Request',
   deleterequest: 'Delete Request',
   unknowntitle: 'Unknown Title',
@@ -66,10 +63,7 @@ const RequestCardError = ({ requestData, fluid }: RequestCardErrorProps) => {
   const { hasPermission } = useUser();
   const intl = useIntl();
 
-  const requestDownloadStatus =
-    requestData?.media?.[
-      requestData?.is4k ? 'downloadStatus4k' : 'downloadStatus'
-    ] ?? [];
+  const requestDownloadStatus = requestData?.media?.downloadStatus ?? [];
 
   const deleteRequest = async () => {
     await axios.delete(`/api/v1/media/${requestData?.media.id}`);
@@ -138,20 +132,11 @@ const RequestCardError = ({ requestData, fluid }: RequestCardErrorProps) => {
                     </Badge>
                   ) : (
                     <StatusBadge
-                      status={
-                        requestData.media[
-                          requestData.is4k ? 'status4k' : 'status'
-                        ]
-                      }
+                      status={requestData.media.status}
                       downloadItem={requestDownloadStatus}
                       title={intl.formatMessage(messages.unknowntitle)}
                       inProgress={requestDownloadStatus.length > 0}
-                      is4k={requestData.is4k}
-                      serviceUrl={
-                        requestData.is4k
-                          ? requestData.media.serviceUrl4k
-                          : requestData.media.serviceUrl
-                      }
+                      serviceUrl={requestData.media.serviceUrl}
                     />
                   )}
                 </div>
@@ -209,7 +194,6 @@ const RequestCard = ({ request, onTitleData, fluid }: RequestCardProps) => {
   const [updatingType, setUpdatingType] = useState<
     'approve' | 'decline' | null
   >(null);
-  const [showEditModal, setShowEditModal] = useState(false);
   const url = `/api/v1/movie/${request.media.tmdbId}`;
 
   const { data: title, error } = useSWR<MovieDetails>(inView ? `${url}` : null);
@@ -224,7 +208,6 @@ const RequestCard = ({ request, onTitleData, fluid }: RequestCardProps) => {
       refreshInterval: refreshIntervalHelper(
         {
           downloadStatus: request.media.downloadStatus,
-          downloadStatus4k: request.media.downloadStatus4k,
         },
         15000
       ),
@@ -294,24 +277,10 @@ const RequestCard = ({ request, onTitleData, fluid }: RequestCardProps) => {
     return <RequestCardError requestData={requestData} fluid={fluid} />;
   }
 
-  const requestDownloadStatus =
-    requestData.media[
-      requestData.is4k ? 'downloadStatus4k' : 'downloadStatus'
-    ] ?? [];
+  const requestDownloadStatus = requestData.media.downloadStatus ?? [];
 
   return (
     <>
-      <RequestModal
-        show={showEditModal}
-        tmdbId={request.media.tmdbId}
-        is4k={request.is4k}
-        editRequest={request}
-        onCancel={() => setShowEditModal(false)}
-        onComplete={() => {
-          revalidate();
-          setShowEditModal(false);
-        }}
-      />
       <div
         className={`relative flex ${cardWidth(fluid)} overflow-hidden rounded-xl bg-gray-800 bg-cover bg-center p-4 text-gray-400 shadow ring-1 ring-gray-700`}
         data-testid="request-card"
@@ -388,8 +357,7 @@ const RequestCard = ({ request, onTitleData, fluid }: RequestCardProps) => {
                 {intl.formatMessage(globalMessages.failed)}
               </Badge>
             ) : requestData.status === MediaRequestStatus.PENDING &&
-              requestData.media[requestData.is4k ? 'status4k' : 'status'] ===
-                MediaStatus.DELETED ? (
+              requestData.media.status === MediaStatus.DELETED ? (
               <Badge
                 badgeType="warning"
                 href={`/${requestData.type}/${requestData.media.tmdbId}?manage=1`}
@@ -398,19 +366,12 @@ const RequestCard = ({ request, onTitleData, fluid }: RequestCardProps) => {
               </Badge>
             ) : (
               <StatusBadge
-                status={
-                  requestData.media[requestData.is4k ? 'status4k' : 'status']
-                }
+                status={requestData.media.status}
                 downloadItem={requestDownloadStatus}
                 title={title.title}
                 inProgress={requestDownloadStatus.length > 0}
-                is4k={requestData.is4k}
                 tmdbId={requestData.media.tmdbId}
-                serviceUrl={
-                  requestData.is4k
-                    ? requestData.media.serviceUrl4k
-                    : requestData.media.serviceUrl
-                }
+                serviceUrl={requestData.media.serviceUrl}
               />
             )}
           </div>
@@ -494,36 +455,6 @@ const RequestCard = ({ request, onTitleData, fluid }: RequestCardProps) => {
                     </Tooltip>
                   </div>
                 </>
-              )}
-            {requestData.status === MediaRequestStatus.PENDING &&
-              !hasPermission(Permission.MANAGE_REQUESTS) &&
-              requestData.requestedBy.id === user?.id &&
-              hasPermission(Permission.REQUEST_ADVANCED) && (
-                <div>
-                  {!hasPermission(Permission.MANAGE_REQUESTS) && (
-                    <Button
-                      buttonType="primary"
-                      buttonSize="sm"
-                      className="hidden sm:block"
-                      onClick={() => setShowEditModal(true)}
-                      disabled={updatingType !== null}
-                    >
-                      <PencilIcon />
-                      <span>{intl.formatMessage(globalMessages.edit)}</span>
-                    </Button>
-                  )}
-                  <Tooltip content={intl.formatMessage(messages.editrequest)}>
-                    <Button
-                      buttonType="primary"
-                      buttonSize="sm"
-                      className="sm:hidden"
-                      onClick={() => setShowEditModal(true)}
-                      disabled={updatingType !== null}
-                    >
-                      <PencilIcon />
-                    </Button>
-                  </Tooltip>
-                </div>
               )}
             {requestData.status === MediaRequestStatus.PENDING &&
               !hasPermission(Permission.MANAGE_REQUESTS) &&

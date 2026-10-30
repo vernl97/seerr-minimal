@@ -4,12 +4,8 @@ import PullToRefresh from '@app/components/Layout/PullToRefresh';
 import SearchInput from '@app/components/Layout/SearchInput';
 import ThemeToggle from '@app/components/Layout/ThemeToggle';
 import UserDropdown from '@app/components/Layout/UserDropdown';
-import UserWarnings from '@app/components/Layout/UserWarnings';
-import useLocale from '@app/hooks/useLocale';
 import useSettings from '@app/hooks/useSettings';
-import { useUser } from '@app/hooks/useUser';
 import { ArrowLeftIcon } from '@heroicons/react/24/solid';
-import type { AvailableLocale } from '@server/types/languages';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
@@ -21,26 +17,14 @@ type LayoutProps = {
 
 const Layout = ({ children }: LayoutProps) => {
   const [isScrolled, setIsScrolled] = useState(false);
-  const { user } = useUser();
   const router = useRouter();
   const { currentSettings } = useSettings();
-  const { setLocale } = useLocale();
   const { data: requestResponse, mutate: revalidateRequestsCount } = useSWR(
     '/api/v1/request/count',
     {
       revalidateOnMount: true,
     }
   );
-
-  useEffect(() => {
-    if (setLocale && user) {
-      setLocale(
-        (user?.settings?.locale
-          ? user.settings.locale
-          : currentSettings.locale) as AvailableLocale
-      );
-    }
-  }, [setLocale, currentSettings.locale, user]);
 
   useEffect(() => {
     const updateScrolled = () => {
@@ -122,7 +106,6 @@ const Layout = ({ children }: LayoutProps) => {
         tabIndex={0}
       >
         <div className="mx-auto w-full max-w-screen-2xl px-4 sm:px-8">
-          <UserWarnings />
           {children}
         </div>
       </main>

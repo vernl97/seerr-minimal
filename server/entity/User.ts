@@ -1,32 +1,21 @@
-import { MediaRequestStatus, MediaType } from '@server/constants/media';
 import { UserType } from '@server/constants/user';
-import { getRepository } from '@server/datasource';
-import type { QuotaResponse } from '@server/interfaces/api/userInterfaces';
-import PreparedEmail from '@server/lib/email';
-import type { PermissionCheckOptions } from '@server/lib/permissions';
-import { Permission, hasPermission } from '@server/lib/permissions';
-import { getSettings } from '@server/lib/settings';
-import logger from '@server/logger';
+import type {
+  Permission,
+  PermissionCheckOptions,
+} from '@server/lib/permissions';
+import { hasPermission } from '@server/lib/permissions';
 import { DbAwareColumn, resolveDbType } from '@server/utils/DbColumnHelper';
-import { AfterDate } from '@server/utils/dateHelpers';
 import bcrypt from 'bcrypt';
-import { randomUUID } from 'crypto';
-import { nanoid } from 'nanoid';
-import path from 'path';
 import {
   AfterLoad,
   Column,
   Entity,
-  Not,
   OneToMany,
-  OneToOne,
   PrimaryGeneratedColumn,
   RelationCount,
   UpdateDateColumn,
 } from 'typeorm';
 import { MediaRequest } from './MediaRequest';
-import { UserPushSubscription } from './UserPushSubscription';
-import { UserSettings } from './UserSettings';
 
 @Entity()
 export class User {
@@ -41,12 +30,8 @@ export class User {
     'email',
     'plexId',
     'password',
-    'resetPasswordGuid',
     'plexToken',
-    'settings',
   ];
-
-  static readonly serializationExcludedFields: string[] = ['settings'];
 
   public displayName: string;
 
@@ -71,12 +56,6 @@ export class User {
   @Column({ nullable: true, select: false })
   public password?: string;
 
-  @Column({ nullable: true, select: false })
-  public resetPasswordGuid?: string;
-
-  @DbAwareColumn({ type: 'datetime', nullable: true })
-  public recoveryLinkExpirationDate?: Date | null;
-
   @Column({ type: 'integer', default: UserType.PLEX })
   public userType: UserType;
 
@@ -98,22 +77,6 @@ export class User {
   @OneToMany(() => MediaRequest, (request) => request.requestedBy)
   public requests: MediaRequest[];
 
-  @Column({ nullable: true })
-  public movieQuotaLimit?: number;
-
-  @Column({ nullable: true })
-  public movieQuotaDays?: number;
-
-  @OneToOne(() => UserSettings, (settings) => settings.user, {
-    cascade: true,
-    eager: true,
-    onDelete: 'CASCADE',
-  })
-  public settings?: UserSettings;
-
-  @OneToMany(() => UserPushSubscription, (pushSub) => pushSub.user)
-  public pushSubscriptions: UserPushSubscription[];
-
   @DbAwareColumn({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   public createdAt: Date;
 
@@ -122,8 +85,6 @@ export class User {
     default: () => 'CURRENT_TIMESTAMP',
   })
   public updatedAt: Date;
-
-  public warnings: string[] = [];
 
   constructor(init?: Partial<User>) {
     Object.assign(this, init);
@@ -138,16 +99,6 @@ export class User {
     );
 
     return filtered;
-  }
-
-  // settings is eager-loaded and would otherwise ride along into every nested User response
-  public toJSON(): Partial<User> {
-    return Object.assign(
-      {},
-      ...(Object.keys(this) as (keyof User)[])
-        .filter((k) => !User.serializationExcludedFields.includes(k))
-        .map((k) => ({ [k]: this[k] }))
-    );
   }
 
   public hasPermission(
@@ -172,126 +123,8 @@ export class User {
     this.password = hashedPassword;
   }
 
-  public async generatePassword(): Promise<void> {
-    const password = nanoid(16);
-    await this.setPassword(password);
-
-    const { applicationTitle, applicationUrl } = getSettings().main;
-    try {
-      logger.info(`Sending generated password email for ${this.email}`, {
-        label: 'User Management',
-      });
-
-      const email = new PreparedEmail(getSettings().notifications.agents.email);
-      await email.send({
-        template: path.join(__dirname, '../templates/email/generatedpassword'),
-        message: {
-          to: this.email,
-        },
-        locals: {
-          password: password,
-          applicationUrl,
-          applicationTitle,
-          recipientName: this.username,
-        },
-      });
-    } catch (e) {
-      logger.error('Failed to send out generated password email', {
-        label: 'User Management',
-        message: e.message,
-      });
-    }
-  }
-
-  public async resetPassword(): Promise<void> {
-    const guid = randomUUID();
-    this.resetPasswordGuid = guid;
-
-    // 24 hours into the future
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + 1);
-    this.recoveryLinkExpirationDate = targetDate;
-
-    const { applicationTitle, applicationUrl } = getSettings().main;
-    const resetPasswordLink = `${applicationUrl}/resetpassword/${guid}`;
-
-    try {
-      logger.info(`Sending reset password email for ${this.email}`, {
-        label: 'User Management',
-      });
-      const email = new PreparedEmail(getSettings().notifications.agents.email);
-      await email.send({
-        template: path.join(__dirname, '../templates/email/resetpassword'),
-        message: {
-          to: this.email,
-        },
-        locals: {
-          resetPasswordLink,
-          applicationUrl,
-          applicationTitle,
-          recipientName: this.displayName,
-          recipientEmail: this.email,
-        },
-      });
-    } catch (e) {
-      logger.error('Failed to send out reset password email', {
-        label: 'User Management',
-        message: e.message,
-      });
-    }
-  }
-
   @AfterLoad()
   public setDisplayName(): void {
     this.displayName = this.username || this.plexUsername || this.email;
-  }
-
-  public async getQuota(): Promise<QuotaResponse> {
-    const {
-      main: { defaultQuotas },
-    } = getSettings();
-    const requestRepository = getRepository(MediaRequest);
-    const canBypass = this.hasPermission([Permission.MANAGE_USERS], {
-      type: 'or',
-    });
-
-    const movieQuotaLimit = !canBypass
-      ? (this.movieQuotaLimit ?? defaultQuotas.movie.quotaLimit)
-      : 0;
-    const movieQuotaDays = this.movieQuotaDays ?? defaultQuotas.movie.quotaDays;
-
-    // Count movie requests made during quota period
-    const movieDate = new Date();
-    if (movieQuotaDays) {
-      movieDate.setDate(movieDate.getDate() - movieQuotaDays);
-    }
-
-    const movieQuotaUsed = movieQuotaLimit
-      ? await requestRepository.count({
-          where: {
-            requestedBy: {
-              id: this.id,
-            },
-            ...(movieQuotaDays ? { createdAt: AfterDate(movieDate) } : {}),
-            type: MediaType.MOVIE,
-            status: Not(MediaRequestStatus.DECLINED),
-            ignoreQuota: false,
-          },
-        })
-      : 0;
-
-    return {
-      movie: {
-        days: movieQuotaDays,
-        limit: movieQuotaLimit,
-        used: movieQuotaUsed,
-        remaining: movieQuotaLimit
-          ? Math.max(0, movieQuotaLimit - movieQuotaUsed)
-          : undefined,
-        restricted: !!(
-          movieQuotaLimit && movieQuotaLimit - movieQuotaUsed <= 0
-        ),
-      },
-    };
   }
 }

@@ -117,10 +117,6 @@ class Media {
   @Index()
   public status: MediaStatus;
 
-  @Column({ type: 'int', default: MediaStatus.UNKNOWN })
-  @Index()
-  public status4k: MediaStatus;
-
   @OneToMany(() => MediaRequest, (request) => request.media, {
     cascade: ['insert', 'remove'],
   })
@@ -151,41 +147,23 @@ class Media {
   public serviceId?: number | null;
 
   @Column({ nullable: true, type: 'int' })
-  public serviceId4k?: number | null;
-
-  @Column({ nullable: true, type: 'int' })
   public externalServiceId?: number | null;
-
-  @Column({ nullable: true, type: 'int' })
-  public externalServiceId4k?: number | null;
 
   @Column({ nullable: true, type: 'varchar' })
   public externalServiceSlug?: string | null;
 
-  @Column({ nullable: true, type: 'varchar' })
-  public externalServiceSlug4k?: string | null;
-
   public serviceUrl?: string;
-  public serviceUrl4k?: string;
   public hasActiveRequest?: boolean;
   public downloadStatus?: DownloadingItem[] = [];
-  public downloadStatus4k?: DownloadingItem[] = [];
 
   constructor(init?: Partial<Media>) {
     Object.assign(this, init);
   }
 
-  public resetServiceData(is4k?: boolean): void {
-    if (is4k === undefined || !is4k) {
-      this.serviceId = null;
-      this.externalServiceId = null;
-      this.externalServiceSlug = null;
-    }
-    if (is4k === undefined || is4k) {
-      this.serviceId4k = null;
-      this.externalServiceId4k = null;
-      this.externalServiceSlug4k = null;
-    }
+  public resetServiceData(): void {
+    this.serviceId = null;
+    this.externalServiceId = null;
+    this.externalServiceSlug = null;
   }
 
   @AfterLoad()
@@ -203,22 +181,6 @@ class Media {
             : RadarrAPI.buildUrl(server, `/movie/${this.externalServiceSlug}`);
         }
       }
-
-      if (this.serviceId4k !== null && this.externalServiceSlug4k !== null) {
-        const settings = getSettings();
-        const server = settings.radarr.find(
-          (radarr) => radarr.id === this.serviceId4k
-        );
-
-        if (server) {
-          this.serviceUrl4k = server.externalUrl
-            ? `${server.externalUrl}/movie/${this.externalServiceSlug4k}`
-            : RadarrAPI.buildUrl(
-                server,
-                `/movie/${this.externalServiceSlug4k}`
-              );
-        }
-      }
     }
   }
 
@@ -234,18 +196,6 @@ class Media {
         this.downloadStatus = downloadTracker.getMovieProgress(
           this.serviceId,
           this.externalServiceId
-        );
-      }
-
-      if (
-        this.externalServiceId4k !== undefined &&
-        this.externalServiceId4k !== null &&
-        this.serviceId4k !== undefined &&
-        this.serviceId4k !== null
-      ) {
-        this.downloadStatus4k = downloadTracker.getMovieProgress(
-          this.serviceId4k,
-          this.externalServiceId4k
         );
       }
     }

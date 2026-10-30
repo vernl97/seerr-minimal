@@ -2,10 +2,6 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
-import QuotaSelector from '@app/components/QuotaSelector';
-import { availableLanguages } from '@app/context/LanguageContext';
-import useLocale from '@app/hooks/useLocale';
-import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, UserType, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -14,11 +10,9 @@ import defineMessages from '@app/utils/defineMessages';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ApiErrorCode } from '@server/constants/error';
 import type { UserSettingsGeneralResponse } from '@server/interfaces/api/userSettingsInterfaces';
-import type { AvailableLocale } from '@server/types/languages';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import useSWR from 'swr';
 import validator from 'validator';
@@ -46,35 +40,14 @@ const messages = defineMessages(
     toastSettingsFailureEmail: 'This email is already taken!',
     toastSettingsFailureEmailEmpty:
       'Another user already has this username. You must set an email',
-    region: 'Discover Region',
-    regionTip: 'Filter content by regional availability',
-    discoverRegion: 'Discover Region',
-    discoverRegionTip: 'Filter content by regional availability',
-    originallanguage: 'Discover Language',
-    originallanguageTip: 'Filter content by original language',
-    streamingRegion: 'Streaming Region',
-    streamingRegionTip: 'Show streaming sites by regional availability',
-    movierequestlimit: 'Movie Request Limit',
-    seriesrequestlimit: 'Series Request Limit',
-    enableOverride: 'Override Global Limit',
-    applanguage: 'Display Language',
-    languageDefault: 'Default ({language})',
     validationemailrequired: 'Email required',
     validationemailformat: 'Valid email required',
-    plexwatchlistsyncmovies: 'Auto-Request Movies',
-    plexwatchlistsyncmoviestip:
-      'Automatically request movies on your <PlexWatchlistSupportLink>Plex Watchlist</PlexWatchlistSupportLink>',
-    plexwatchlistsyncseries: 'Auto-Request Series',
-    plexwatchlistsyncseriestip:
-      'Automatically request series on your <PlexWatchlistSupportLink>Plex Watchlist</PlexWatchlistSupportLink>',
   }
 );
 
 const UserGeneralSettings = () => {
   const intl = useIntl();
   const { addToast } = useToasts();
-  const { locale, setLocale } = useLocale();
-  const [movieQuotaEnabled, setMovieQuotaEnabled] = useState(false);
   const router = useRouter();
   const {
     user,
@@ -83,8 +56,6 @@ const UserGeneralSettings = () => {
   } = useUser({
     id: Number(router.query.userId),
   });
-  const { user: currentUser, hasPermission: currentHasPermission } = useUser();
-  const { currentSettings } = useSettings();
   const {
     data,
     error,
@@ -102,12 +73,6 @@ const UserGeneralSettings = () => {
       )
       .required(intl.formatMessage(messages.validationemailrequired)),
   });
-
-  useEffect(() => {
-    setMovieQuotaEnabled(
-      data?.movieQuotaLimit != undefined && data?.movieQuotaDays != undefined
-    );
-  }, [data]);
 
   if (!data && !error) {
     return <LoadingSpinner />;
@@ -134,9 +99,6 @@ const UserGeneralSettings = () => {
         initialValues={{
           displayName: data?.username !== user?.email ? data?.username : '',
           email: data?.email?.includes('@') ? data.email : '',
-          locale: data?.locale,
-          movieQuotaLimit: data?.movieQuotaLimit,
-          movieQuotaDays: data?.movieQuotaDays,
         }}
         validationSchema={UserGeneralSettingsSchema}
         enableReinitialize
@@ -145,20 +107,7 @@ const UserGeneralSettings = () => {
             await axios.post(`/api/v1/user/${user?.id}/settings/main`, {
               username: values.displayName,
               email: values.email || user?.plexUsername,
-              locale: values.locale,
-              movieQuotaLimit: movieQuotaEnabled
-                ? values.movieQuotaLimit
-                : null,
-              movieQuotaDays: movieQuotaEnabled ? values.movieQuotaDays : null,
             });
-
-            if (currentUser?.id === user?.id && setLocale) {
-              setLocale(
-                (values.locale
-                  ? values.locale
-                  : currentSettings.locale) as AvailableLocale
-              );
-            }
 
             addToast(intl.formatMessage(messages.toastSettingsSuccess), {
               autoDismiss: true,
@@ -195,14 +144,7 @@ const UserGeneralSettings = () => {
           }
         }}
       >
-        {({
-          errors,
-          touched,
-          isSubmitting,
-          isValid,
-          values,
-          setFieldValue,
-        }) => {
+        {({ errors, touched, isSubmitting, isValid }) => {
           return (
             <Form className="section">
               <div className="form-row">
@@ -260,9 +202,6 @@ const UserGeneralSettings = () => {
               <div className="form-row">
                 <label htmlFor="email" className="text-label">
                   {intl.formatMessage(messages.email)}
-                  {user?.warnings.find((w) => w === 'userEmailRequired') && (
-                    <span className="label-required">*</span>
-                  )}
                 </label>
                 <div className="form-input-area">
                   <div className="form-input-field">
@@ -272,11 +211,6 @@ const UserGeneralSettings = () => {
                       type="text"
                       placeholder="example@domain.com"
                       disabled={user?.plexUsername}
-                      className={
-                        user?.warnings.find((w) => w === 'userEmailRequired')
-                          ? 'border-2 border-red-400 focus:border-blue-600'
-                          : ''
-                      }
                     />
                   </div>
                   {errors.email && touched.email && (
@@ -284,81 +218,6 @@ const UserGeneralSettings = () => {
                   )}
                 </div>
               </div>
-              <div className="form-row">
-                <label htmlFor="locale" className="text-label">
-                  {intl.formatMessage(messages.applanguage)}
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field">
-                    <Field as="select" id="locale" name="locale">
-                      <option value="" lang={locale}>
-                        {intl.formatMessage(messages.languageDefault, {
-                          language:
-                            availableLanguages[currentSettings.locale].display,
-                        })}
-                      </option>
-                      {(
-                        Object.keys(
-                          availableLanguages
-                        ) as (keyof typeof availableLanguages)[]
-                      ).map((key) => (
-                        <option
-                          key={key}
-                          value={availableLanguages[key].code}
-                          lang={availableLanguages[key].code}
-                        >
-                          {availableLanguages[key].display}
-                        </option>
-                      ))}
-                    </Field>
-                  </div>
-                </div>
-              </div>
-              {currentHasPermission(Permission.MANAGE_USERS) &&
-                !hasPermission(Permission.MANAGE_USERS) && (
-                  <>
-                    <div className="form-row">
-                      <label htmlFor="movieQuotaLimit" className="text-label">
-                        <span>
-                          {intl.formatMessage(messages.movierequestlimit)}
-                        </span>
-                      </label>
-                      <div className="form-input-area">
-                        <div className="flex flex-col">
-                          <div className="mb-4 flex items-center">
-                            <input
-                              type="checkbox"
-                              checked={movieQuotaEnabled}
-                              onChange={() => setMovieQuotaEnabled((s) => !s)}
-                            />
-                            <span className="ml-2 text-gray-300">
-                              {intl.formatMessage(messages.enableOverride)}
-                            </span>
-                          </div>
-                          <QuotaSelector
-                            isDisabled={!movieQuotaEnabled}
-                            dayFieldName="movieQuotaDays"
-                            limitFieldName="movieQuotaLimit"
-                            mediaType="movie"
-                            onChange={setFieldValue}
-                            defaultDays={values.movieQuotaDays}
-                            defaultLimit={values.movieQuotaLimit}
-                            dayOverride={
-                              !movieQuotaEnabled
-                                ? data?.globalMovieQuotaDays
-                                : undefined
-                            }
-                            limitOverride={
-                              !movieQuotaEnabled
-                                ? data?.globalMovieQuotaLimit
-                                : undefined
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                )}
               <div className="actions">
                 <div className="flex justify-end">
                   <span className="ml-3 inline-flex rounded-md shadow-sm">

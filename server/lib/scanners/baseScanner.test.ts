@@ -11,9 +11,7 @@ import BaseScanner from '@server/lib/scanners/baseScanner';
 import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
-import { describe, it, mock } from 'node:test';
-
-mock.method(MediaRequest, 'sendNotification', async () => undefined);
+import { describe, it } from 'node:test';
 
 setupTestDb();
 
@@ -52,7 +50,6 @@ async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
       tmdbId,
       mediaType: MediaType.MOVIE,
       status: MediaStatus.PROCESSING,
-      status4k: MediaStatus.UNKNOWN,
     })
   );
 
@@ -67,7 +64,6 @@ async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
       status: MediaRequestStatus.APPROVED,
       media,
       requestedBy,
-      is4k: false,
     })
   );
 }

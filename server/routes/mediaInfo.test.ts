@@ -122,7 +122,6 @@ async function seedMedia(mediaType: MediaType, tmdbId: number) {
       mediaType,
       tmdbId,
       status: MediaStatus.AVAILABLE,
-      status4k: MediaStatus.UNKNOWN,
     })
   );
 
@@ -133,7 +132,6 @@ async function seedMedia(mediaType: MediaType, tmdbId: number) {
       requestedBy: owner,
       modifiedBy: owner,
       status: MediaRequestStatus.APPROVED,
-      is4k: false,
     })
   );
 

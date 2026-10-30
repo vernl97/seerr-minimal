@@ -7,7 +7,6 @@ import type { NonFunctionProperties } from '@server/interfaces/api/common';
 interface RequestModalProps {
   show: boolean;
   tmdbId: number;
-  is4k?: boolean;
   editRequest?: NonFunctionProperties<MediaRequest>;
   onComplete?: (newStatus: MediaStatus) => void;
   onCancel?: () => void;
@@ -17,7 +16,6 @@ interface RequestModalProps {
 const RequestModal = ({
   show,
   tmdbId,
-  is4k,
   editRequest,
   onComplete,
   onUpdating,
@@ -39,7 +37,6 @@ const RequestModal = ({
         onCancel={onCancel}
         tmdbId={tmdbId}
         onUpdating={onUpdating}
-        is4k={is4k}
         editRequest={editRequest}
       />
     </Transition>

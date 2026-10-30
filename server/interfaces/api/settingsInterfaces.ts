@@ -1,26 +1,3 @@
-import type { DnsEntries, DnsStats } from 'dns-caching';
-import type { PaginatedResponse } from './common';
-
-export type LogMessage = {
-  timestamp: string;
-  level: string;
-  label?: string;
-  message: string;
-  data?: Record<string, unknown>;
-};
-
-export interface LogsResultsResponse extends PaginatedResponse {
-  results: LogMessage[];
-}
-
-export interface SettingsAboutResponse {
-  version: string;
-  totalRequests: number;
-  totalMediaItems: number;
-  tz?: string;
-  appDataPath: string;
-}
-
 export interface PublicSettingsResponse {
   initialized: boolean;
   applicationTitle: string;
@@ -29,47 +6,15 @@ export interface PublicSettingsResponse {
   hideRequested: boolean;
   localLogin: boolean;
   mediaServerLogin: boolean;
-  movie4kEnabled: boolean;
-  discoverRegion: string;
-  streamingRegion: string;
-  originalLanguage: string;
   mediaServerType: number;
   cacheImages: boolean;
-  vapidPublic: string;
-  enablePushRegistration: boolean;
-  locale: string;
-  emailEnabled: boolean;
   newPlexLogin: boolean;
   youtubeUrl: string;
-  versionCheck: boolean;
   plexClientIdentifier: string;
-}
-
-export interface CacheItem {
-  id: string;
-  name: string;
-  stats: {
-    hits: number;
-    misses: number;
-    keys: number;
-    ksize: number;
-    vsize: number;
-  };
-}
-
-export interface CacheResponse {
-  apiCaches: CacheItem[];
-  imageCache: Record<'tmdb' | 'avatar', { size: number; imageCount: number }>;
-  dnsCache: {
-    stats: DnsStats | undefined;
-    entries: DnsEntries | undefined;
-  };
 }
 
 export interface StatusResponse {
   version: string;
   commitTag: string;
-  updateAvailable?: boolean;
-  commitsBehind?: number;
   restartRequired: boolean;
 }

@@ -15,7 +15,7 @@ import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import { runWithMockTimers } from '@server/test/runWithMockTimers';
 import assert from 'node:assert/strict';
-import { beforeEach, describe, it, mock } from 'node:test';
+import { beforeEach, describe, it } from 'node:test';
 
 let getMoviesImpl: () => Promise<RadarrMovie[]> = async () => [];
 Object.defineProperty(RadarrAPI.prototype, 'getMovies', {
@@ -37,8 +37,6 @@ Object.defineProperty(RadarrAPI.prototype, 'getLibraryMoviesByTmdbId', {
   configurable: true,
 });
 
-mock.method(MediaRequest, 'sendNotification', async () => undefined);
-
 setupTestDb();
 
 function configureRadarr(overrides: Partial<RadarrSettings>[] = [{}]): void {
@@ -53,7 +51,6 @@ function configureRadarr(overrides: Partial<RadarrSettings>[] = [{}]): void {
     useSsl: false,
     activeProfileId: 1,
     activeDirectory: '/movies',
-    is4k: false,
     minimumAvailability: 'released',
     tags: [],
     isDefault: i === 0,
@@ -138,7 +135,6 @@ describe('Radarr Scanner', () => {
           status: MediaRequestStatus.APPROVED,
           media,
           requestedBy,
-          is4k: false,
         })
       );
 
@@ -483,50 +479,6 @@ describe('Radarr Scanner', () => {
     });
   });
 
-  describe('4k orphaned movie cleanup', () => {
-    it('resets 4k PROCESSING to UNKNOWN when movie is not in any Radarr server', async () => {
-      const mediaRepository = getRepository(Media);
-
-      const media = new Media();
-      media.tmdbId = 960;
-      media.mediaType = MediaType.MOVIE;
-      media.status = MediaStatus.UNKNOWN;
-      media.status4k = MediaStatus.PROCESSING;
-      await mediaRepository.save(media);
-
-      configureRadarr([{ syncEnabled: true, is4k: true }]);
-      getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 1, id: 99 })];
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updated = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 960 },
-      });
-      assert.strictEqual(updated.status4k, MediaStatus.UNKNOWN);
-    });
-
-    it('does not reset 4k AVAILABLE when movie is missing from Radarr', async () => {
-      const mediaRepository = getRepository(Media);
-
-      const media = new Media();
-      media.tmdbId = 961;
-      media.mediaType = MediaType.MOVIE;
-      media.status = MediaStatus.UNKNOWN;
-      media.status4k = MediaStatus.AVAILABLE;
-      await mediaRepository.save(media);
-
-      configureRadarr([{ syncEnabled: true, is4k: true }]);
-      getMoviesImpl = async () => [];
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updated = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 961 },
-      });
-      assert.strictEqual(updated.status4k, MediaStatus.AVAILABLE);
-    });
-  });
-
   describe('orphaned request handling', () => {
     it('declines the approved request and resets media to UNKNOWN when the movie is orphaned', async () => {
       const mediaRepository = getRepository(Media);
@@ -553,7 +505,6 @@ describe('Radarr Scanner', () => {
           status: MediaRequestStatus.APPROVED,
           media,
           requestedBy,
-          is4k: false,
         })
       );
 
@@ -598,7 +549,6 @@ describe('Radarr Scanner', () => {
           status: MediaRequestStatus.APPROVED,
           media,
           requestedBy,
-          is4k: false,
         })
       );
 
@@ -640,7 +590,6 @@ describe('Radarr Scanner', () => {
           status: MediaRequestStatus.APPROVED,
           media,
           requestedBy,
-          is4k: false,
         })
       );
 
@@ -670,94 +619,11 @@ describe('Radarr Scanner', () => {
         () =>
           (
             radarrScanner as unknown as {
-              declineOrphanedRequests: (
-                m: Media,
-                is4k: boolean
-              ) => Promise<void>;
+              declineOrphanedRequests: (m: Media) => Promise<void>;
             }
-          ).declineOrphanedRequests(media, false),
+          ).declineOrphanedRequests(media),
         /without the 'requests' relation loaded/
       );
-    });
-
-    it('declines only the 4k request when the 4k dimension is orphaned but standard still exists', async () => {
-      const mediaRepository = getRepository(Media);
-      const requestRepository = getRepository(MediaRequest);
-      const userRepository = getRepository(User);
-
-      const requestedBy = await userRepository.findOneOrFail({
-        where: { id: 1 },
-      });
-
-      const media = await mediaRepository.save(
-        new Media({
-          tmdbId: 1003598,
-          mediaType: MediaType.MOVIE,
-          status: MediaStatus.PROCESSING,
-          status4k: MediaStatus.PROCESSING,
-        })
-      );
-
-      const settings = getSettings();
-      settings.radarr = [];
-      const standardRequest = await requestRepository.save(
-        new MediaRequest({
-          type: MediaType.MOVIE,
-          status: MediaRequestStatus.APPROVED,
-          media,
-          requestedBy,
-          is4k: false,
-        })
-      );
-      const fourKRequest = await requestRepository.save(
-        new MediaRequest({
-          type: MediaType.MOVIE,
-          status: MediaRequestStatus.APPROVED,
-          media,
-          requestedBy,
-          is4k: true,
-        })
-      );
-
-      configureRadarr([
-        { syncEnabled: true, id: 0, hostname: 'server-standard' },
-        { syncEnabled: true, id: 1, hostname: 'server-4k', is4k: true },
-      ]);
-
-      let callCount = 0;
-      getMoviesImpl = async () => {
-        callCount++;
-        if (callCount === 1) {
-          // standard server still has the movie
-          return [
-            fakeRadarrMovie({
-              tmdbId: 1003598,
-              id: 42,
-              monitored: true,
-              hasFile: false,
-            }),
-          ];
-        }
-        // 4k server: populated but the movie is absent, so 4k dimension orphaned
-        return [fakeRadarrMovie({ tmdbId: 2, id: 88 })];
-      };
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updatedMedia = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 1003598 },
-      });
-      const updatedStandard = await requestRepository.findOneOrFail({
-        where: { id: standardRequest.id },
-      });
-      const updated4k = await requestRepository.findOneOrFail({
-        where: { id: fourKRequest.id },
-      });
-
-      assert.strictEqual(updatedMedia.status, MediaStatus.PROCESSING);
-      assert.strictEqual(updatedMedia.status4k, MediaStatus.UNKNOWN);
-      assert.strictEqual(updatedStandard.status, MediaRequestStatus.APPROVED);
-      assert.strictEqual(updated4k.status, MediaRequestStatus.DECLINED);
     });
   });
 
@@ -790,8 +656,6 @@ describe('Radarr Scanner', () => {
           status: MediaRequestStatus.APPROVED,
           media,
           requestedBy,
-          is4k: false,
-          serverId,
         })
       );
     }

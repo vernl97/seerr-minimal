@@ -107,21 +107,19 @@ mediaRoutes.post<
       return next({ status: 404, message: 'Media does not exist.' });
     }
 
-    const is4k = String(req.body.is4k) === 'true';
-
     switch (req.params.status) {
       case 'available':
-        media[is4k ? 'status4k' : 'status'] = MediaStatus.AVAILABLE;
+        media.status = MediaStatus.AVAILABLE;
 
         break;
       case 'processing':
-        media[is4k ? 'status4k' : 'status'] = MediaStatus.PROCESSING;
+        media.status = MediaStatus.PROCESSING;
         break;
       case 'pending':
-        media[is4k ? 'status4k' : 'status'] = MediaStatus.PENDING;
+        media.status = MediaStatus.PENDING;
         break;
       case 'unknown':
-        media[is4k ? 'status4k' : 'status'] = MediaStatus.UNKNOWN;
+        media.status = MediaStatus.UNKNOWN;
     }
 
     await mediaRepository.save(media);
@@ -169,27 +167,21 @@ mediaRoutes.delete(
         where: { id: Number(req.params.id) },
       });
 
-      const is4k = String(req.query.is4k) === 'true';
+      let serviceSettings = settings.radarr.find((radarr) => radarr.isDefault);
 
-      let serviceSettings = settings.radarr.find(
-        (radarr) => radarr.isDefault && radarr.is4k === is4k
-      );
-
-      const specificServiceId = is4k ? media.serviceId4k : media.serviceId;
       if (
-        specificServiceId &&
-        specificServiceId >= 0 &&
-        serviceSettings?.id !== specificServiceId
+        media.serviceId &&
+        media.serviceId >= 0 &&
+        serviceSettings?.id !== media.serviceId
       ) {
         serviceSettings = settings.radarr.find(
-          (radarr) => radarr.id === specificServiceId
+          (radarr) => radarr.id === media.serviceId
         );
       }
 
       if (!serviceSettings) {
-        const arrName = `${is4k ? '4K ' : ''}Radarr`;
         logger.info(
-          `There is no default ${arrName} server configured. Did you set any of your ${arrName} servers as default?`,
+          'There is no default Radarr server configured. Did you set any of your Radarr servers as default?',
           {
             label: 'Media Request',
             mediaId: media.id,
@@ -197,7 +189,7 @@ mediaRoutes.delete(
         );
         return next({
           status: 409,
-          message: `No ${arrName} server configured to delete media files`,
+          message: 'No Radarr server configured to delete media files',
         });
       }
 
@@ -207,8 +199,8 @@ mediaRoutes.delete(
       });
       await radarr.removeMovie(media.tmdbId);
 
-      media[is4k ? 'status4k' : 'status'] = MediaStatus.DELETED;
-      media.resetServiceData(is4k);
+      media.status = MediaStatus.DELETED;
+      media.resetServiceData();
       await mediaRepository.save(media);
 
       return res.status(204).send();

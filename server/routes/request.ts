@@ -8,10 +8,8 @@ import { getRepository } from '@server/datasource';
 import {
   DuplicateMediaRequestError,
   MediaRequest,
-  QuotaRestrictedError,
   RequestPermissionError,
 } from '@server/entity/MediaRequest';
-import { User } from '@server/entity/User';
 import type {
   MediaRequestBody,
   RequestResultsResponse,
@@ -20,7 +18,7 @@ import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
-import requestLock, { requestKey, userKey } from '@server/utils/requestLock';
+import requestLock, { requestKey } from '@server/utils/requestLock';
 import { Router } from 'express';
 
 const requestRoutes = Router();
@@ -129,12 +127,9 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         .where('request.status IN (:...requestStatus)', {
           requestStatus: statusFilter,
         })
-        .andWhere(
-          '((request.is4k = false AND media.status IN (:...mediaStatus)) OR (request.is4k = true AND media.status4k IN (:...mediaStatus)))',
-          {
-            mediaStatus: mediaStatusFilter,
-          }
-        );
+        .andWhere('media.status IN (:...mediaStatus)', {
+          mediaStatus: mediaStatusFilter,
+        });
 
       if (
         !req.user?.hasPermission(
@@ -192,25 +187,16 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         })
       );
 
-      // add profile names to the media requests, with undefined if not found
-      let mappedRequests = requests.map((r) => ({
-        ...r,
-        profileName: radarrServers
-          .find((server) => server.id === r.serverId)
-          ?.profiles?.find((profile) => profile.id === r.profileId)?.name,
-      }));
-
       // add canRemove prop if user has permission
-      if (req.user?.hasPermission(Permission.MANAGE_REQUESTS)) {
-        mappedRequests = mappedRequests.map((r) => ({
-          ...r,
-          // check if the radarr server for this request is configured
-          canRemove: radarrServers.some(
-            (server) =>
-              server.id === (r.is4k ? r.media.serviceId4k : r.media.serviceId)
-          ),
-        }));
-      }
+      const mappedRequests = req.user?.hasPermission(Permission.MANAGE_REQUESTS)
+        ? requests.map((r) => ({
+            ...r,
+            // check if the radarr server for this request is configured
+            canRemove: radarrServers.some(
+              (server) => server.id === r.media.serviceId
+            ),
+          }))
+        : requests;
 
       return res.status(200).json({
         pageInfo: {
@@ -257,7 +243,6 @@ requestRoutes.post<never, MediaRequest, MediaRequestBody>(
 
       switch (error.constructor) {
         case RequestPermissionError:
-        case QuotaRestrictedError:
           return next({ status: 403, message: error.message });
         case DuplicateMediaRequestError:
           return next({ status: 409, message: error.message });
@@ -306,24 +291,18 @@ requestRoutes.get('/count', async (_req, res, next) => {
       .where('request.status = :requestStatus', {
         requestStatus: MediaRequestStatus.APPROVED,
       })
-      .andWhere(
-        '((request.is4k = false AND media.status != :availableStatus) OR (request.is4k = true AND media.status4k != :availableStatus))',
-        {
-          availableStatus: MediaStatus.AVAILABLE,
-        }
-      )
+      .andWhere('media.status != :availableStatus', {
+        availableStatus: MediaStatus.AVAILABLE,
+      })
       .getCount();
 
     const availableCount = await query
       .where('request.status = :requestStatus', {
         requestStatus: MediaRequestStatus.APPROVED,
       })
-      .andWhere(
-        '((request.is4k = false AND media.status = :availableStatus) OR (request.is4k = true AND media.status4k = :availableStatus))',
-        {
-          availableStatus: MediaStatus.AVAILABLE,
-        }
-      )
+      .andWhere('media.status = :availableStatus', {
+        availableStatus: MediaStatus.AVAILABLE,
+      })
       .getCount();
 
     const completedCount = await query
@@ -382,98 +361,6 @@ requestRoutes.get('/:requestId', async (req, res, next) => {
     next({ status: 404, message: 'Request not found.' });
   }
 });
-
-requestRoutes.put<{ requestId: string }>(
-  '/:requestId',
-  async (req, res, next) => {
-    const requestRepository = getRepository(MediaRequest);
-    const userRepository = getRepository(User);
-    const requestId = Number(req.params.requestId);
-    try {
-      // Ordering is request then owner here, user then media on create, so no cycle
-      return await requestLock.dispatch(requestKey(requestId), async () => {
-        const request = await requestRepository.findOne({
-          where: {
-            id: requestId,
-          },
-        });
-
-        if (!request) {
-          return next({ status: 404, message: 'Request not found.' });
-        }
-
-        if (
-          (request.requestedBy.id !== req.user?.id ||
-            !req.user?.hasPermission(Permission.REQUEST_ADVANCED)) &&
-          !req.user?.hasPermission(Permission.MANAGE_REQUESTS)
-        ) {
-          return next({
-            status: 403,
-            message: 'You do not have permission to modify this request.',
-          });
-        }
-
-        if (request.status !== MediaRequestStatus.PENDING) {
-          return next({
-            status: 409,
-            message: 'Only pending requests can be modified.',
-          });
-        }
-
-        const previousOwnerId = request.requestedBy.id;
-        let requestUser = request.requestedBy;
-
-        if (
-          req.body.userId &&
-          req.body.userId !== request.requestedBy.id &&
-          !req.user?.hasPermission([
-            Permission.MANAGE_USERS,
-            Permission.MANAGE_REQUESTS,
-          ])
-        ) {
-          return next({
-            status: 403,
-            message: 'You do not have permission to modify the request user.',
-          });
-        } else if (req.body.userId) {
-          requestUser = await userRepository.findOneOrFail({
-            where: { id: req.body.userId },
-          });
-        }
-
-        // Reassignment moves the request onto the new owner's quota
-        const ownerChanging = requestUser.id !== previousOwnerId;
-
-        return requestLock.dispatch(userKey(requestUser.id), async () => {
-          {
-            if (ownerChanging && !request.ignoreQuota) {
-              const quotas = await requestUser.getQuota();
-
-              if (quotas.movie.restricted) {
-                return next({
-                  status: 403,
-                  message: 'Movie Quota exceeded.',
-                });
-              }
-            }
-
-            request.serverId = req.body.serverId;
-            request.profileId = req.body.profileId;
-            request.rootFolder = req.body.rootFolder;
-            request.tags = req.body.tags;
-            request.requestedBy = requestUser as User;
-
-            await requestRepository.save(request);
-          }
-
-          return res.status(200).json(request);
-        });
-      });
-    } catch (e) {
-      next({ status: 500, message: e.message });
-    }
-  }
-);
 
 requestRoutes.delete('/:requestId', async (req, res, next) => {
   const requestRepository = getRepository(MediaRequest);

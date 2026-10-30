@@ -12,11 +12,7 @@ import { EventSubscriber, In } from 'typeorm';
 
 @EventSubscriber()
 export class MediaSubscriber implements EntitySubscriberInterface<Media> {
-  private async updateChildRequestStatus(
-    manager: EntityManager,
-    event: Media,
-    is4k: boolean
-  ) {
+  private async updateChildRequestStatus(manager: EntityManager, event: Media) {
     const requestRepository = manager.getRepository(MediaRequest);
 
     const requests = await requestRepository.find({
@@ -24,10 +20,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
     });
 
     for (const request of requests) {
-      if (
-        request.is4k === is4k &&
-        request.status === MediaRequestStatus.PENDING
-      ) {
+      if (request.status === MediaRequestStatus.PENDING) {
         request.status = MediaRequestStatus.APPROVED;
         await requestRepository.save(request);
       }
@@ -36,8 +29,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
 
   private async updateRelatedMediaRequest(
     manager: EntityManager,
-    event: Media,
-    is4k: boolean
+    event: Media
   ) {
     const requestRepository = manager.getRepository(MediaRequest);
 
@@ -48,7 +40,6 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       where: {
         media: { id: event.id },
         status: In([MediaRequestStatus.APPROVED, MediaRequestStatus.FAILED]),
-        is4k,
       },
     });
 
@@ -58,9 +49,9 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       const completedRequests: MediaRequest[] = [];
 
       for (const request of relatedRequests) {
-        const status = event[request.is4k ? 'status4k' : 'status'];
         const shouldComplete =
-          status === MediaStatus.AVAILABLE || status === MediaStatus.DELETED;
+          event.status === MediaStatus.AVAILABLE ||
+          event.status === MediaStatus.DELETED;
 
         if (shouldComplete) {
           request.status = MediaRequestStatus.COMPLETED;
@@ -86,11 +77,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
         event.databaseEntity?.status === MediaStatus.PENDING
       ) {
         await withNestedTransaction(event.manager, async (manager) => {
-          await this.updateChildRequestStatus(
-            manager,
-            event.entity as Media,
-            false
-          );
+          await this.updateChildRequestStatus(manager, event.entity as Media);
         });
       }
     } catch (e) {
@@ -99,32 +86,6 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
         {
           label: 'Media',
           mediaId: event.entity.id,
-          is4k: false,
-          errorMessage: e instanceof Error ? e.message : String(e),
-        }
-      );
-    }
-
-    try {
-      if (
-        event.entity.status4k === MediaStatus.AVAILABLE &&
-        event.databaseEntity?.status4k === MediaStatus.PENDING
-      ) {
-        await withNestedTransaction(event.manager, async (manager) => {
-          await this.updateChildRequestStatus(
-            manager,
-            event.entity as Media,
-            true
-          );
-        });
-      }
-    } catch (e) {
-      logger.error(
-        'Error while updating child request status in beforeUpdate subscriber',
-        {
-          label: 'Media',
-          mediaId: event.entity.id,
-          is4k: true,
           errorMessage: e instanceof Error ? e.message : String(e),
         }
       );
@@ -148,11 +109,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
         validStatuses.includes(event.entity.status)
       ) {
         await withNestedTransaction(event.manager, async (manager) => {
-          await this.updateRelatedMediaRequest(
-            manager,
-            event.entity as Media,
-            false
-          );
+          await this.updateRelatedMediaRequest(manager, event.entity as Media);
         });
       }
     } catch (e) {
@@ -161,32 +118,6 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
         {
           label: 'Media',
           mediaId: event.entity.id,
-          is4k: false,
-          errorMessage: e instanceof Error ? e.message : String(e),
-        }
-      );
-    }
-
-    try {
-      if (
-        event.entity.status4k !== event.databaseEntity?.status4k &&
-        validStatuses.includes(event.entity.status4k)
-      ) {
-        await withNestedTransaction(event.manager, async (manager) => {
-          await this.updateRelatedMediaRequest(
-            manager,
-            event.entity as Media,
-            true
-          );
-        });
-      }
-    } catch (e) {
-      logger.error(
-        'Error while updating related requests in afterUpdate subscriber',
-        {
-          label: 'Media',
-          mediaId: event.entity.id,
-          is4k: true,
           errorMessage: e instanceof Error ? e.message : String(e),
         }
       );

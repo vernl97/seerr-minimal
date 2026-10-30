@@ -2,11 +2,9 @@ import AppDataWarning from '@app/components/AppDataWarning';
 import Button from '@app/components/Common/Button';
 import ImageFader from '@app/components/Common/ImageFader';
 import PageTitle from '@app/components/Common/PageTitle';
-import LanguagePicker from '@app/components/Layout/LanguagePicker';
 import SettingsPlex from '@app/components/Settings/SettingsPlex';
 import SettingsServices from '@app/components/Settings/SettingsServices';
 import SetupSteps from '@app/components/Setup/SetupSteps';
-import useLocale from '@app/hooks/useLocale';
 import useSettings from '@app/hooks/useSettings';
 import defineMessages from '@app/utils/defineMessages';
 import { MediaServerType } from '@server/constants/server';
@@ -34,7 +32,6 @@ const Setup = () => {
   const [isUpdating, setIsUpdating] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const router = useRouter();
-  const { locale } = useLocale();
   const settings = useSettings();
 
   const finishSetup = async () => {
@@ -45,7 +42,6 @@ const Setup = () => {
 
     setIsUpdating(false);
     if (response.data.initialized) {
-      await axios.post('/api/v1/settings/main', { locale });
       mutate('/api/v1/settings/public');
 
       router.push('/');
@@ -94,9 +90,6 @@ const Setup = () => {
           ) ?? []
         }
       />
-      <div className="absolute right-4 top-4 z-50">
-        <LanguagePicker />
-      </div>
       <div className="relative z-40 px-4 sm:mx-auto sm:w-full sm:max-w-4xl">
         <div className="relative mb-10 h-48 max-w-full sm:mx-auto sm:h-64 sm:max-w-md">
           <Image src="/logo_stacked.svg" alt="Logo" fill />

@@ -4,11 +4,7 @@ import { MediaServerType } from '@server/constants/server';
 import { UserType } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
-import { UserSettings } from '@server/entity/UserSettings';
-import type {
-  UserSettingsGeneralResponse,
-  UserSettingsNotificationsResponse,
-} from '@server/interfaces/api/userSettingsInterfaces';
+import type { UserSettingsGeneralResponse } from '@server/interfaces/api/userSettingsInterfaces';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
@@ -28,9 +24,6 @@ userSettingsRoutes.get<{ id: string }, UserSettingsGeneralResponse>(
   '/main',
   isOwnProfileOrAdmin(),
   async (req, res, next) => {
-    const {
-      main: { defaultQuotas },
-    } = getSettings();
     const userRepository = getRepository(User);
 
     try {
@@ -45,14 +38,6 @@ userSettingsRoutes.get<{ id: string }, UserSettingsGeneralResponse>(
       return res.status(200).json({
         username: user.username,
         email: user.email,
-        locale: user.settings?.locale,
-        discoverRegion: user.settings?.discoverRegion,
-        streamingRegion: user.settings?.streamingRegion,
-        originalLanguage: user.settings?.originalLanguage,
-        movieQuotaLimit: user.movieQuotaLimit,
-        movieQuotaDays: user.movieQuotaDays,
-        globalMovieQuotaDays: defaultQuotas.movie.quotaDays,
-        globalMovieQuotaLimit: defaultQuotas.movie.quotaLimit,
       });
     } catch (e) {
       next({ status: 500, message: e.message });
@@ -98,38 +83,10 @@ userSettingsRoutes.post<
       throw new ApiError(400, ApiErrorCode.InvalidEmail);
     }
 
-    // Update quota values only if the user has the correct permissions
-    if (
-      !user.hasPermission(Permission.MANAGE_USERS) &&
-      req.user?.id !== user.id
-    ) {
-      user.movieQuotaDays = req.body.movieQuotaDays;
-      user.movieQuotaLimit = req.body.movieQuotaLimit;
-    }
-
-    if (!user.settings) {
-      user.settings = new UserSettings({
-        user: req.user,
-        locale: req.body.locale,
-        discoverRegion: req.body.discoverRegion,
-        streamingRegion: req.body.streamingRegion,
-        originalLanguage: req.body.originalLanguage,
-      });
-    } else {
-      user.settings.locale = req.body.locale;
-      user.settings.discoverRegion = req.body.discoverRegion;
-      user.settings.streamingRegion = req.body.streamingRegion;
-      user.settings.originalLanguage = req.body.originalLanguage;
-    }
-
     const savedUser = await userRepository.save(user);
 
     return res.status(200).json({
       username: savedUser.username,
-      locale: savedUser.settings?.locale,
-      discoverRegion: savedUser.settings?.discoverRegion,
-      streamingRegion: savedUser.settings?.streamingRegion,
-      originalLanguage: savedUser.settings?.originalLanguage,
       email: savedUser.email,
     });
   } catch (e) {
@@ -338,128 +295,6 @@ userSettingsRoutes.delete<{ id: string }>(
       return res.status(204).send();
     } catch (e) {
       return res.status(500).json({ message: e.message });
-    }
-  }
-);
-
-userSettingsRoutes.get<{ id: string }, UserSettingsNotificationsResponse>(
-  '/notifications',
-  isOwnProfileOrAdmin(),
-  async (req, res, next) => {
-    const userRepository = getRepository(User);
-    const settings = getSettings()?.notifications.agents;
-
-    try {
-      const user = await userRepository.findOne({
-        where: { id: Number(req.params.id) },
-      });
-
-      if (!user) {
-        return next({ status: 404, message: 'User not found.' });
-      }
-
-      return res.status(200).json({
-        emailEnabled: settings.email.enabled,
-        pgpKey: user.settings?.pgpKey,
-        discordEnabled:
-          settings?.discord.enabled && settings.discord.options.enableMentions,
-        discordEnabledTypes:
-          settings?.discord.enabled && settings.discord.options.enableMentions
-            ? settings.discord.types
-            : 0,
-        discordIds: user.settings?.discordIds ?? [],
-        pushbulletAccessToken: user.settings?.pushbulletAccessToken,
-        pushoverApplicationToken: user.settings?.pushoverApplicationToken,
-        pushoverUserKey: user.settings?.pushoverUserKey,
-        pushoverSound: user.settings?.pushoverSound,
-        telegramEnabled: settings.telegram.enabled,
-        telegramBotUsername: settings.telegram.options.botUsername,
-        telegramChatId: user.settings?.telegramChatId,
-        telegramMessageThreadId: user.settings?.telegramMessageThreadId,
-        telegramSendSilently: user.settings?.telegramSendSilently,
-        webPushEnabled: settings.webpush.enabled,
-        notificationTypes: user.settings?.notificationTypes ?? {},
-      });
-    } catch (e) {
-      next({ status: 500, message: e.message });
-    }
-  }
-);
-
-userSettingsRoutes.post<{ id: string }, UserSettingsNotificationsResponse>(
-  '/notifications',
-  isOwnProfileOrAdmin(),
-  async (req, res, next) => {
-    const userRepository = getRepository(User);
-
-    try {
-      const user = await userRepository.findOne({
-        where: { id: Number(req.params.id) },
-      });
-
-      if (!user) {
-        return next({ status: 404, message: 'User not found.' });
-      }
-
-      // "Owner" user settings cannot be modified by other users
-      if (user.id === 1 && req.user?.id !== 1) {
-        return next({
-          status: 403,
-          message: "You do not have permission to modify this user's settings.",
-        });
-      }
-
-      const discordIds =
-        req.body.discordIds?.filter((id: string) => id !== '') ?? [];
-
-      if (!user.settings) {
-        user.settings = new UserSettings({
-          user: req.user,
-          pgpKey: req.body.pgpKey,
-          discordIds,
-          pushbulletAccessToken: req.body.pushbulletAccessToken,
-          pushoverApplicationToken: req.body.pushoverApplicationToken,
-          pushoverUserKey: req.body.pushoverUserKey,
-          telegramChatId: req.body.telegramChatId,
-          telegramMessageThreadId: req.body.telegramMessageThreadId,
-          telegramSendSilently: req.body.telegramSendSilently,
-          notificationTypes: req.body.notificationTypes,
-        });
-      } else {
-        user.settings.pgpKey = req.body.pgpKey;
-        user.settings.discordIds = discordIds;
-        user.settings.pushbulletAccessToken = req.body.pushbulletAccessToken;
-        user.settings.pushoverApplicationToken =
-          req.body.pushoverApplicationToken;
-        user.settings.pushoverUserKey = req.body.pushoverUserKey;
-        user.settings.pushoverSound = req.body.pushoverSound;
-        user.settings.telegramChatId = req.body.telegramChatId;
-        user.settings.telegramMessageThreadId =
-          req.body.telegramMessageThreadId;
-        user.settings.telegramSendSilently = req.body.telegramSendSilently;
-        user.settings.notificationTypes = Object.assign(
-          {},
-          user.settings.notificationTypes,
-          req.body.notificationTypes
-        );
-      }
-
-      await userRepository.save(user);
-
-      return res.status(200).json({
-        pgpKey: user.settings.pgpKey,
-        discordIds: user.settings.discordIds ?? [],
-        pushbulletAccessToken: user.settings.pushbulletAccessToken,
-        pushoverApplicationToken: user.settings.pushoverApplicationToken,
-        pushoverUserKey: user.settings.pushoverUserKey,
-        pushoverSound: user.settings.pushoverSound,
-        telegramChatId: user.settings.telegramChatId,
-        telegramMessageThreadId: user.settings.telegramMessageThreadId,
-        telegramSendSilently: user.settings.telegramSendSilently,
-        notificationTypes: user.settings.notificationTypes,
-      });
-    } catch (e) {
-      next({ status: 500, message: e.message });
     }
   }
 );

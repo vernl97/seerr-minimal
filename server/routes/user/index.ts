@@ -1,11 +1,9 @@
 import PlexTvAPI from '@server/api/plextv';
 import { UserType } from '@server/constants/user';
-import dataSource, { getRepository } from '@server/datasource';
+import { getRepository } from '@server/datasource';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
-import { UserPushSubscription } from '@server/entity/UserPushSubscription';
 import type {
-  QuotaResponse,
   UserRequestsResponse,
   UserResultsResponse,
 } from '@server/interfaces/api/userInterfaces';
@@ -13,11 +11,9 @@ import { Permission, hasPermission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
-import { isOwnProfileOrAdmin } from '@server/utils/profileMiddleware';
 import { Router } from 'express';
 import gravatarUrl from 'gravatar-url';
-import type { EntityManager } from 'typeorm';
-import { In, Not } from 'typeorm';
+import { In } from 'typeorm';
 import userSettingsRoutes from './usersettings';
 
 const router = Router();
@@ -178,15 +174,14 @@ router.post(
         });
       }
 
-      const passedExplicitPassword = body.password && body.password.length > 0;
-      const avatar = gravatarUrl(email, { default: 'mm', size: 200 });
-
-      if (
-        !passedExplicitPassword &&
-        !settings.notifications.agents.email.enabled
-      ) {
-        throw new Error('Email notifications must be enabled');
+      if (!body.password || body.password.length < 8) {
+        return next({
+          status: 400,
+          message: 'Password must be at least 8 characters long.',
+        });
       }
+
+      const avatar = gravatarUrl(email, { default: 'mm', size: 200 });
 
       const user = new User({
         email,
@@ -198,191 +193,12 @@ router.post(
         userType: UserType.LOCAL,
       });
 
-      if (passedExplicitPassword) {
-        await user?.setPassword(body.password);
-      } else {
-        await user?.generatePassword();
-      }
+      await user.setPassword(body.password);
 
       await userRepository.save(user);
       return res.status(201).json(user.filter());
     } catch (e) {
       next({ status: 500, message: e.message });
-    }
-  }
-);
-
-router.post<
-  never,
-  unknown,
-  {
-    endpoint: string;
-    p256dh: string;
-    auth: string;
-    userAgent: string;
-  }
->('/registerPushSubscription', async (req, res, next) => {
-  try {
-    // This prevents race conditions where two requests both pass the checks
-    await dataSource.transaction(
-      async (transactionalEntityManager: EntityManager) => {
-        const transactionalRepo =
-          transactionalEntityManager.getRepository(UserPushSubscription);
-
-        // Check for existing subscription by endpoint within transaction
-        const existingSubscription = await transactionalRepo.findOne({
-          relations: { user: true },
-          where: {
-            endpoint: req.body.endpoint,
-            user: { id: req.user?.id },
-          },
-        });
-
-        if (existingSubscription) {
-          // If endpoint matches but auth is different, update with new keys (iOS refresh case)
-          if (
-            existingSubscription.endpoint === req.body.endpoint &&
-            existingSubscription.auth !== req.body.auth
-          ) {
-            existingSubscription.auth = req.body.auth;
-            existingSubscription.p256dh = req.body.p256dh;
-            existingSubscription.userAgent = req.body.userAgent;
-
-            await transactionalRepo.save(existingSubscription);
-
-            logger.debug(
-              'Updated existing push subscription with new keys for same endpoint.',
-              { label: 'API' }
-            );
-            return;
-          }
-
-          logger.debug(
-            'Duplicate subscription detected. Skipping registration.',
-            { label: 'API' }
-          );
-          return;
-        }
-
-        // Clean up only true endpoint rotations. Same push-service subscription
-        // (matched by `auth`) but with a stale endpoint. Matching on `auth`
-        // avoids deleting sibling devices that only share a user agent.
-        if (req.body.auth) {
-          const staleSubscriptions = await transactionalRepo.find({
-            relations: { user: true },
-            where: {
-              user: { id: req.user?.id },
-              auth: req.body.auth,
-              endpoint: Not(req.body.endpoint),
-            },
-          });
-
-          if (staleSubscriptions.length > 0) {
-            await transactionalRepo.remove(staleSubscriptions);
-            logger.debug(
-              `Removed ${staleSubscriptions.length} stale push subscription(s) from same device.`,
-              { label: 'API' }
-            );
-          }
-        }
-
-        const userPushSubscription = new UserPushSubscription({
-          auth: req.body.auth,
-          endpoint: req.body.endpoint,
-          p256dh: req.body.p256dh,
-          userAgent: req.body.userAgent,
-          user: req.user,
-        });
-
-        await transactionalRepo.save(userPushSubscription);
-      }
-    );
-
-    return res.status(204).send();
-  } catch {
-    logger.error('Failed to register user push subscription', {
-      label: 'API',
-    });
-    next({ status: 500, message: 'Failed to register subscription.' });
-  }
-});
-
-router.get<{ id: string }>(
-  '/:id/pushSubscriptions',
-  isOwnProfileOrAdmin(),
-  async (req, res, next) => {
-    try {
-      const userPushSubRepository = getRepository(UserPushSubscription);
-
-      const userPushSubs = await userPushSubRepository.find({
-        relations: { user: true },
-        where: { user: { id: Number(req.params.id) } },
-      });
-
-      return res.status(200).json(userPushSubs);
-    } catch {
-      next({ status: 404, message: 'User subscriptions not found.' });
-    }
-  }
-);
-
-router.get<{ id: string; endpoint: string }>(
-  '/:id/pushSubscription/:endpoint',
-  isOwnProfileOrAdmin(),
-  async (req, res, next) => {
-    try {
-      const userPushSubRepository = getRepository(UserPushSubscription);
-
-      const userPushSub = await userPushSubRepository.findOneOrFail({
-        relations: {
-          user: true,
-        },
-        where: {
-          user: { id: Number(req.params.id) },
-          endpoint: req.params.endpoint,
-        },
-      });
-
-      return res.status(200).json(userPushSub);
-    } catch {
-      next({ status: 404, message: 'User subscription not found.' });
-    }
-  }
-);
-
-router.delete<{ id: string; endpoint: string }>(
-  '/:id/pushSubscription/:endpoint',
-  isOwnProfileOrAdmin(),
-  async (req, res, next) => {
-    try {
-      const userPushSubRepository = getRepository(UserPushSubscription);
-
-      const userPushSub = await userPushSubRepository.findOne({
-        relations: { user: true },
-        where: {
-          user: { id: Number(req.params.id) },
-          endpoint: req.params.endpoint,
-        },
-      });
-
-      // If not found, just return 204 to prevent push disable failure
-      // (rare scenario where user push sub does not exist)
-      if (!userPushSub) {
-        return res.status(204).send();
-      }
-
-      await userPushSubRepository.remove(userPushSub);
-      return res.status(204).send();
-    } catch (e) {
-      logger.error('Something went wrong deleting the user push subcription', {
-        label: 'API',
-        endpoint: req.params.endpoint,
-        errorMessage: e.message,
-      });
-      return next({
-        status: 500,
-        message: 'User push subcription not found',
-      });
     }
   }
 );
@@ -681,39 +497,6 @@ router.post(
       });
     } catch (e) {
       next({ status: 500, message: e.message });
-    }
-  }
-);
-
-router.get<{ id: string }, QuotaResponse>(
-  '/:id/quota',
-  async (req, res, next) => {
-    try {
-      const userRepository = getRepository(User);
-
-      if (
-        Number(req.params.id) !== req.user?.id &&
-        !req.user?.hasPermission(
-          [Permission.MANAGE_USERS, Permission.MANAGE_REQUESTS],
-          { type: 'and' }
-        )
-      ) {
-        return next({
-          status: 403,
-          message:
-            "You do not have permission to view this user's request limits.",
-        });
-      }
-
-      const user = await userRepository.findOneOrFail({
-        where: { id: Number(req.params.id) },
-      });
-
-      const quotas = await user.getQuota();
-
-      return res.status(200).json(quotas);
-    } catch (e) {
-      next({ status: 404, message: e.message });
     }
   }
 );

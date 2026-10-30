@@ -1,4 +1,3 @@
-import useSettings from '@app/hooks/useSettings';
 import type { User } from '@app/hooks/useUser';
 import { Permission } from '@app/hooks/useUser';
 import { hasPermission } from '@server/lib/permissions';
@@ -34,8 +33,6 @@ const PermissionOption = ({
   onUpdate,
   parent,
 }: PermissionOptionProps) => {
-  const settings = useSettings();
-
   const autoApprovePermissions = [
     Permission.AUTO_APPROVE,
     Permission.AUTO_APPROVE_MOVIE,
@@ -75,20 +72,12 @@ const PermissionOption = ({
 
   if (
     // Some permissions are dependent on others; check requirements are fulfilled
-    (option.requires &&
-      !option.requires.every((requirement) =>
-        hasPermission(requirement.permissions, currentPermission, {
-          type: requirement.type ?? 'and',
-        })
-      )) ||
-    // Request 4K and Auto-Approve 4K require 4K movie requests to be enabled
-    ((option.permission === Permission.REQUEST_4K ||
-      option.permission === Permission.AUTO_APPROVE_4K) &&
-      !settings.currentSettings.movie4kEnabled) ||
-    // Request 4K Movie and Auto-Approve 4K Movie require 4K movie requests to be enabled
-    ((option.permission === Permission.REQUEST_4K_MOVIE ||
-      option.permission === Permission.AUTO_APPROVE_4K_MOVIE) &&
-      !settings.currentSettings.movie4kEnabled)
+    option.requires &&
+    !option.requires.every((requirement) =>
+      hasPermission(requirement.permissions, currentPermission, {
+        type: requirement.type ?? 'and',
+      })
+    )
   ) {
     disabled = true;
     checked = false;

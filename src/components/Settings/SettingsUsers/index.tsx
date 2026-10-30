@@ -4,7 +4,6 @@ import LabeledCheckbox from '@app/components/Common/LabeledCheckbox';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
 import PermissionEdit from '@app/components/PermissionEdit';
-import QuotaSelector from '@app/components/QuotaSelector';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
@@ -36,7 +35,6 @@ const messages = defineMessages('components.Settings.SettingsUsers', {
   newPlexLogin: 'Enable New {mediaServerName} Sign-In',
   newPlexLoginTip:
     'Allow {mediaServerName} users to sign in without first being imported',
-  movieRequestLimitLabel: 'Global Movie Request Limit',
   defaultPermissions: 'Default Permissions',
   defaultPermissionsTip: 'Initial permissions assigned to new users',
   disabledMediaServerLoginWarning:
@@ -105,8 +103,6 @@ const SettingsUsers = () => {
             localLogin: data?.localLogin,
             mediaServerLogin: data?.mediaServerLogin,
             newPlexLogin: data?.newPlexLogin,
-            movieQuotaLimit: data?.defaultQuotas.movie.quotaLimit ?? 0,
-            movieQuotaDays: data?.defaultQuotas.movie.quotaDays ?? 7,
             defaultPermissions: data?.defaultPermissions ?? 0,
           }}
           validationSchema={schema}
@@ -117,12 +113,6 @@ const SettingsUsers = () => {
                 localLogin: values.localLogin,
                 mediaServerLogin: values.mediaServerLogin,
                 newPlexLogin: values.newPlexLogin,
-                defaultQuotas: {
-                  movie: {
-                    quotaLimit: values.movieQuotaLimit,
-                    quotaDays: values.movieQuotaDays,
-                  },
-                },
                 defaultPermissions: values.defaultPermissions,
               });
               mutate('/api/v1/settings/public');
@@ -232,21 +222,6 @@ const SettingsUsers = () => {
                       onChange={() => {
                         setFieldValue('newPlexLogin', !values.newPlexLogin);
                       }}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="applicationTitle" className="text-label">
-                    {intl.formatMessage(messages.movieRequestLimitLabel)}
-                  </label>
-                  <div className="form-input-area">
-                    <QuotaSelector
-                      onChange={setFieldValue}
-                      dayFieldName="movieQuotaDays"
-                      limitFieldName="movieQuotaLimit"
-                      mediaType="movie"
-                      defaultDays={values.movieQuotaDays}
-                      defaultLimit={values.movieQuotaLimit}
                     />
                   </div>
                 </div>

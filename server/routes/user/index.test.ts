@@ -7,10 +7,6 @@ import { getSettings } from '@server/lib/settings';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
 import authRoutes from '@server/routes/auth';
 import { setupTestDb } from '@server/test/db';
-import {
-  assertNoCredentials,
-  seedUserSettings,
-} from '@server/test/userSettings';
 import type { Express } from 'express';
 import express from 'express';
 import session from 'express-session';
@@ -70,41 +66,28 @@ async function loginAs(email: string, password: string) {
 }
 
 describe('GET /user/:id', () => {
-  it('still returns full settings to the user themselves', async () => {
-    const owner = await seedUserSettings('demo@seerr.dev');
+  it('returns private fields to the user themselves', async () => {
+    const owner = await getRepository(User).findOneOrFail({
+      where: { email: 'demo@seerr.dev' },
+    });
 
     const agent = await loginAs('demo@seerr.dev', 'test1234');
     const res = await agent.get(`/user/${owner.id}`);
 
     assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.settings.pgpKey, 'test-pgp-key');
-    assert.strictEqual(
-      res.body.settings.pushoverUserKey,
-      'test-pushover-user-key'
-    );
+    assert.strictEqual(res.body.email, 'demo@seerr.dev');
   });
 
-  it('still returns full settings to a manage-users admin', async () => {
-    const owner = await seedUserSettings('demo@seerr.dev');
-
-    const admin = await loginAs('admin@seerr.dev', 'test1234');
-    const res = await admin.get(`/user/${owner.id}`);
-
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.settings.pgpKey, 'test-pgp-key');
-  });
-
-  it('strips settings for an unrelated user', async () => {
+  it('strips private fields for an unrelated user', async () => {
     const admin = await getRepository(User).findOneOrFail({
       where: { email: 'admin@seerr.dev' },
     });
-    await seedUserSettings('admin@seerr.dev');
 
     const agent = await loginAs('demo@seerr.dev', 'test1234');
     const res = await agent.get(`/user/${admin.id}`);
 
     assert.strictEqual(res.status, 200);
-    assert.ok(!('settings' in res.body));
-    assertNoCredentials(res.body);
+    assert.ok(!('email' in res.body));
+    assert.ok(!('plexToken' in res.body));
   });
 });

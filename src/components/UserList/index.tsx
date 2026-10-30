@@ -75,10 +75,6 @@ const messages = defineMessages('components.UserList', {
   username: 'Username',
   email: 'Email Address',
   password: 'Password',
-  passwordinfodescription:
-    'Configure an application URL and enable email notifications to allow automatic password generation.',
-  autogeneratepassword: 'Automatically Generate Password',
-  autogeneratepasswordTip: 'Email a server-generated password to the user',
   validationUsername: 'You must provide an username',
   validationEmail: 'Email required',
   sortBy: 'Sort by {field}',
@@ -346,14 +342,9 @@ const UserList = () => {
         intl.formatMessage(messages.validationEmail),
         (value) => !value || validator.isEmail(value, { require_tld: false })
       ),
-    password: Yup.lazy((value) =>
-      !value
-        ? Yup.string()
-        : Yup.string().min(
-            8,
-            intl.formatMessage(messages.validationpasswordminchars)
-          )
-    ),
+    password: Yup.string()
+      .required()
+      .min(8, intl.formatMessage(messages.validationpasswordminchars)),
   });
 
   if (!data) {
@@ -362,10 +353,6 @@ const UserList = () => {
 
   const hasNextPage = data.pageInfo.pages > pageIndex + 1;
   const hasPrevPage = pageIndex > 0;
-
-  const passwordGenerationEnabled =
-    settings.currentSettings.applicationUrl &&
-    settings.currentSettings.emailEnabled;
 
   return (
     <>
@@ -414,7 +401,6 @@ const UserList = () => {
             username: '',
             email: '',
             password: '',
-            genpassword: false,
           }}
           validationSchema={CreateUserSchema}
           onSubmit={async (values) => {
@@ -422,7 +408,7 @@ const UserList = () => {
               await axios.post('/api/v1/user', {
                 username: values.username,
                 email: values.email,
-                password: values.genpassword ? null : values.password,
+                password: values.password,
               });
               addToast(intl.formatMessage(messages.usercreatedsuccess), {
                 appearance: 'success',
@@ -446,15 +432,7 @@ const UserList = () => {
             }
           }}
         >
-          {({
-            errors,
-            touched,
-            isSubmitting,
-            values,
-            isValid,
-            setFieldValue,
-            handleSubmit,
-          }) => {
+          {({ errors, touched, isSubmitting, isValid, handleSubmit }) => {
             return (
               <Modal
                 title={intl.formatMessage(messages.createlocaluser)}
@@ -480,15 +458,6 @@ const UserList = () => {
                     type="warning"
                   />
                 )}
-                {currentHasPermission(Permission.ADMIN) &&
-                  !passwordGenerationEnabled && (
-                    <Alert
-                      title={intl.formatMessage(
-                        messages.passwordinfodescription
-                      )}
-                      type="info"
-                    />
-                  )}
                 <Form className="section">
                   <div className="form-row">
                     <label htmlFor="username" className="text-label">
@@ -532,37 +501,10 @@ const UserList = () => {
                         )}
                     </div>
                   </div>
-                  <div
-                    className={`form-row ${
-                      passwordGenerationEnabled ? '' : 'opacity-50'
-                    }`}
-                  >
-                    <label htmlFor="genpassword" className="checkbox-label">
-                      {intl.formatMessage(messages.autogeneratepassword)}
-                      <span className="label-tip">
-                        {intl.formatMessage(messages.autogeneratepasswordTip)}
-                      </span>
-                    </label>
-                    <div className="form-input-area">
-                      <Field
-                        type="checkbox"
-                        id="genpassword"
-                        name="genpassword"
-                        disabled={!passwordGenerationEnabled}
-                        onClick={() => setFieldValue('password', '')}
-                      />
-                    </div>
-                  </div>
-                  <div
-                    className={`form-row ${
-                      values.genpassword ? 'opacity-50' : ''
-                    }`}
-                  >
+                  <div className="form-row">
                     <label htmlFor="password" className="text-label">
                       {intl.formatMessage(messages.password)}
-                      {!values.genpassword && (
-                        <span className="label-required">*</span>
-                      )}
+                      <span className="label-required">*</span>
                     </label>
                     <div className="form-input-area">
                       <div className="form-input-field">
@@ -572,7 +514,6 @@ const UserList = () => {
                           name="password"
                           type="password"
                           autoComplete="new-password"
-                          disabled={values.genpassword}
                         />
                       </div>
                       {errors.password &&

@@ -26,29 +26,8 @@ const seerrFileTransport = new winston.transports.DailyRotateFile({
   createSymlink: true,
   symlinkName: 'seerr.log',
 });
-const machineLogFileTransport = new winston.transports.DailyRotateFile({
-  filename: process.env.CONFIG_DIRECTORY
-    ? `${process.env.CONFIG_DIRECTORY}/logs/.machinelogs-%DATE%.json`
-    : path.join(__dirname, '../config/logs/.machinelogs-%DATE%.json'),
-  datePattern: 'YYYY-MM-DD',
-  zippedArchive: true,
-  maxSize: '20m',
-  maxFiles: '1d',
-  createSymlink: true,
-  symlinkName: '.machinelogs.json',
-  format: winston.format.combine(
-    winston.format.splat(),
-    winston.format.timestamp(),
-    winston.format.json()
-  ),
-});
-
 seerrFileTransport.on('error', (err) => {
   console.error('Error in seerr file transport:', err);
-});
-
-machineLogFileTransport.on('error', (err) => {
-  console.error('Error in machine log file transport:', err);
 });
 
 const logger = winston.createLogger({
@@ -68,7 +47,6 @@ const logger = winston.createLogger({
       ),
     }),
     seerrFileTransport,
-    machineLogFileTransport,
   ],
 });
 

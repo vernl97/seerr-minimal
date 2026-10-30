@@ -1,30 +1,16 @@
 import { MediaServerType } from '@server/constants/server';
 import { Permission } from '@server/lib/permissions';
 import { runMigrations } from '@server/lib/settings/migrator';
-import type { AvailableLocale } from '@server/types/languages';
 import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs/promises';
 import { mergeWith } from 'lodash';
 import path from 'path';
-import webpush from 'web-push';
 
 // Prevents stale array entries when incoming data has fewer elements
 const mergeSettings = <T>(current: T, incoming: Partial<T>): T =>
   mergeWith({}, current, incoming, (_objValue, srcValue) =>
     Array.isArray(srcValue) ? srcValue : undefined
   ) as T;
-
-export interface Region {
-  iso_3166_1: string;
-  english_name: string;
-  name?: string;
-}
-
-export interface Language {
-  iso_639_1: string;
-  english_name: string;
-  name: string;
-}
 
 export interface PlexSettings {
   name: string;
@@ -47,7 +33,6 @@ export interface DVRSettings {
   activeProfileName: string;
   activeDirectory: string;
   tags: number[];
-  is4k: boolean;
   isDefault: boolean;
   externalUrl?: string;
   syncEnabled: boolean;
@@ -57,11 +42,6 @@ export interface DVRSettings {
 
 export interface RadarrSettings extends DVRSettings {
   minimumAvailability: string;
-}
-
-interface Quota {
-  quotaLimit?: number;
-  quotaDays?: number;
 }
 
 export interface ProxySettings {
@@ -81,21 +61,13 @@ export interface MainSettings {
   applicationUrl: string;
   cacheImages: boolean;
   defaultPermissions: number;
-  defaultQuotas: {
-    movie: Quota;
-  };
   hideAvailable: boolean;
   hideRequested: boolean;
   localLogin: boolean;
   mediaServerLogin: boolean;
   newPlexLogin: boolean;
-  discoverRegion: string;
-  streamingRegion: string;
-  originalLanguage: string;
   mediaServerType: number;
-  locale: string;
   youtubeUrl: string;
-  versionCheck: boolean;
 }
 
 export interface ProxySettings {
@@ -135,155 +107,11 @@ interface FullPublicSettings extends PublicSettings {
   hideRequested: boolean;
   localLogin: boolean;
   mediaServerLogin: boolean;
-  movie4kEnabled: boolean;
-  discoverRegion: string;
-  streamingRegion: string;
-  originalLanguage: string;
   mediaServerType: number;
   cacheImages: boolean;
-  vapidPublic: string;
-  enablePushRegistration: boolean;
-  locale: string;
-  emailEnabled: boolean;
-  userEmailRequired: boolean;
   newPlexLogin: boolean;
   youtubeUrl: string;
-  versionCheck: boolean;
   plexClientIdentifier: string;
-}
-
-export interface NotificationAgentConfig {
-  enabled: boolean;
-  embedPoster: boolean;
-  types?: number;
-  options: Record<string, unknown>;
-}
-export interface NotificationAgentDiscord extends NotificationAgentConfig {
-  options: {
-    botUsername?: string;
-    botAvatarUrl?: string;
-    webhookUrl: string;
-    webhookRoleId?: string;
-    webhookThreadId?: string;
-    enableMentions: boolean;
-    locale: AvailableLocale;
-    useUserLocale: boolean;
-  };
-}
-
-export interface NotificationAgentSlack extends NotificationAgentConfig {
-  options: {
-    webhookUrl: string;
-    locale: AvailableLocale;
-  };
-}
-
-export interface NotificationAgentEmail extends NotificationAgentConfig {
-  options: {
-    userEmailRequired: boolean;
-    emailFrom: string;
-    smtpHost: string;
-    smtpPort: number;
-    secure: boolean;
-    ignoreTls: boolean;
-    requireTls: boolean;
-    authUser?: string;
-    authPass?: string;
-    allowSelfSigned: boolean;
-    senderName: string;
-    usePublicLogo: boolean;
-    pgpPrivateKey?: string;
-    pgpPassword?: string;
-  };
-}
-
-export interface NotificationAgentTelegram extends NotificationAgentConfig {
-  options: {
-    botUsername?: string;
-    botAPI: string;
-    chatId: string;
-    messageThreadId: string;
-    sendSilently: boolean;
-  };
-}
-
-export interface NotificationAgentPushbullet extends NotificationAgentConfig {
-  options: {
-    accessToken: string;
-    channelTag?: string;
-  };
-}
-
-export interface NotificationAgentPushover extends NotificationAgentConfig {
-  options: {
-    accessToken: string;
-    userToken: string;
-    sound: string;
-  };
-}
-
-export interface NotificationAgentWebhook extends NotificationAgentConfig {
-  options: {
-    webhookUrl: string;
-    jsonPayload: string;
-    authHeader?: string;
-    customHeaders?: { key: string; value: string }[];
-    supportVariables?: boolean;
-  };
-}
-
-export interface NotificationAgentGotify extends NotificationAgentConfig {
-  options: {
-    url: string;
-    token: string;
-    priority: number;
-    locale: AvailableLocale;
-  };
-}
-
-export interface NotificationAgentNtfy extends NotificationAgentConfig {
-  options: {
-    url: string;
-    topic: string;
-    tags?: string;
-    authMethodUsernamePassword?: boolean;
-    username?: string;
-    password?: string;
-    authMethodToken?: boolean;
-    token?: string;
-    priority?: number;
-    locale: AvailableLocale;
-  };
-}
-
-export enum NotificationAgentKey {
-  DISCORD = 'discord',
-  EMAIL = 'email',
-  GOTIFY = 'gotify',
-  NTFY = 'ntfy',
-  PUSHBULLET = 'pushbullet',
-  PUSHOVER = 'pushover',
-  SLACK = 'slack',
-  TELEGRAM = 'telegram',
-  WEBHOOK = 'webhook',
-  WEBPUSH = 'webpush',
-}
-
-interface NotificationAgents {
-  discord: NotificationAgentDiscord;
-  email: NotificationAgentEmail;
-  gotify: NotificationAgentGotify;
-  ntfy: NotificationAgentNtfy;
-  pushbullet: NotificationAgentPushbullet;
-  pushover: NotificationAgentPushover;
-  slack: NotificationAgentSlack;
-  telegram: NotificationAgentTelegram;
-  webhook: NotificationAgentWebhook;
-  webpush: NotificationAgentConfig;
-}
-
-interface NotificationSettings {
-  agents: NotificationAgents;
 }
 
 interface JobSettings {
@@ -301,13 +129,10 @@ export type JobId =
 export interface AllSettings {
   clientId: string;
   sessionSecret?: string;
-  vapidPublic: string;
-  vapidPrivate: string;
   main: MainSettings;
   plex: PlexSettings;
   radarr: RadarrSettings[];
   public: PublicSettings;
-  notifications: NotificationSettings;
   jobs: Record<JobId, JobSettings>;
   network: NetworkSettings;
   migrations: string[];
@@ -325,29 +150,19 @@ class Settings {
     this.data = {
       clientId: randomUUID(),
       sessionSecret: '',
-      vapidPrivate: '',
-      vapidPublic: '',
       main: {
         apiKey: '',
         applicationTitle: 'Seerr',
         applicationUrl: '',
         cacheImages: false,
         defaultPermissions: Permission.REQUEST,
-        defaultQuotas: {
-          movie: {},
-        },
         hideAvailable: false,
         hideRequested: false,
         localLogin: true,
         mediaServerLogin: true,
         newPlexLogin: true,
-        discoverRegion: '',
-        streamingRegion: '',
-        originalLanguage: '',
         mediaServerType: MediaServerType.NOT_CONFIGURED,
-        locale: 'en',
         youtubeUrl: '',
-        versionCheck: true,
       },
       plex: {
         name: '',
@@ -358,114 +173,6 @@ class Settings {
       radarr: [],
       public: {
         initialized: false,
-      },
-      notifications: {
-        agents: {
-          email: {
-            enabled: false,
-            embedPoster: true,
-            options: {
-              userEmailRequired: false,
-              emailFrom: '',
-              smtpHost: '',
-              smtpPort: 587,
-              secure: false,
-              ignoreTls: false,
-              requireTls: false,
-              allowSelfSigned: false,
-              senderName: 'Seerr',
-              usePublicLogo: false,
-            },
-          },
-          discord: {
-            enabled: false,
-            embedPoster: true,
-            types: 0,
-            options: {
-              webhookUrl: '',
-              webhookRoleId: '',
-              enableMentions: true,
-              locale: 'en',
-              useUserLocale: true,
-            },
-          },
-          slack: {
-            enabled: false,
-            embedPoster: true,
-            types: 0,
-            options: {
-              webhookUrl: '',
-              locale: 'en',
-            },
-          },
-          telegram: {
-            enabled: false,
-            embedPoster: true,
-            types: 0,
-            options: {
-              botAPI: '',
-              chatId: '',
-              messageThreadId: '',
-              sendSilently: false,
-            },
-          },
-          pushbullet: {
-            enabled: false,
-            embedPoster: false,
-            types: 0,
-            options: {
-              accessToken: '',
-            },
-          },
-          pushover: {
-            enabled: false,
-            embedPoster: true,
-            types: 0,
-            options: {
-              accessToken: '',
-              userToken: '',
-              sound: '',
-            },
-          },
-          webhook: {
-            enabled: false,
-            embedPoster: true,
-            types: 0,
-            options: {
-              webhookUrl: '',
-              jsonPayload:
-                'IntcbiAgXCJub3RpZmljYXRpb25fdHlwZVwiOiBcInt7bm90aWZpY2F0aW9uX3R5cGV9fVwiLFxuICBcImV2ZW50XCI6IFwie3tldmVudH19XCIsXG4gIFwic3ViamVjdFwiOiBcInt7c3ViamVjdH19XCIsXG4gIFwibWVzc2FnZVwiOiBcInt7bWVzc2FnZX19XCIsXG4gIFwiaW1hZ2VcIjogXCJ7e2ltYWdlfX1cIixcbiAgXCJ7e21lZGlhfX1cIjoge1xuICAgIFwibWVkaWFfdHlwZVwiOiBcInt7bWVkaWFfdHlwZX19XCIsXG4gICAgXCJ0bWRiSWRcIjogXCJ7e21lZGlhX3RtZGJpZH19XCIsXG4gICAgXCJzdGF0dXNcIjogXCJ7e21lZGlhX3N0YXR1c319XCIsXG4gICAgXCJzdGF0dXM0a1wiOiBcInt7bWVkaWFfc3RhdHVzNGt9fVwiXG4gIH0sXG4gIFwie3tyZXF1ZXN0fX1cIjoge1xuICAgIFwicmVxdWVzdF9pZFwiOiBcInt7cmVxdWVzdF9pZH19XCIsXG4gICAgXCJyZXF1ZXN0ZWRCeV9lbWFpbFwiOiBcInt7cmVxdWVzdGVkQnlfZW1haWx9fVwiLFxuICAgIFwicmVxdWVzdGVkQnlfdXNlcm5hbWVcIjogXCJ7e3JlcXVlc3RlZEJ5X3VzZXJuYW1lfX1cIixcbiAgICBcInJlcXVlc3RlZEJ5X2F2YXRhclwiOiBcInt7cmVxdWVzdGVkQnlfYXZhdGFyfX1cIixcbiAgICBcInJlcXVlc3RlZEJ5X3NldHRpbmdzX2Rpc2NvcmRJZFwiOiBcInt7cmVxdWVzdGVkQnlfc2V0dGluZ3NfZGlzY29yZElkfX1cIixcbiAgICBcInJlcXVlc3RlZEJ5X3NldHRpbmdzX3RlbGVncmFtQ2hhdElkXCI6IFwie3tyZXF1ZXN0ZWRCeV9zZXR0aW5nc190ZWxlZ3JhbUNoYXRJZH19XCJcbiAgfSxcbiAgXCJ7e2V4dHJhfX1cIjogW11cbn0i',
-            },
-          },
-          webpush: {
-            enabled: false,
-            embedPoster: true,
-            options: {},
-          },
-          gotify: {
-            enabled: false,
-            embedPoster: false,
-            types: 0,
-            options: {
-              url: '',
-              token: '',
-              priority: 0,
-              locale: 'en',
-            },
-          },
-          ntfy: {
-            enabled: false,
-            embedPoster: true,
-            types: 0,
-            options: {
-              url: '',
-              topic: '',
-              tags: '',
-              priority: 3,
-              locale: 'en',
-            },
-          },
-        },
       },
       jobs: {
         'plex-refresh-token': {
@@ -556,33 +263,12 @@ class Settings {
       hideRequested: this.data.main.hideRequested,
       localLogin: this.data.main.localLogin,
       mediaServerLogin: this.data.main.mediaServerLogin,
-      movie4kEnabled: this.data.radarr.some(
-        (radarr) => radarr.is4k && radarr.isDefault
-      ),
-      discoverRegion: this.data.main.discoverRegion,
-      streamingRegion: this.data.main.streamingRegion,
-      originalLanguage: this.data.main.originalLanguage,
       mediaServerType: this.main.mediaServerType,
       cacheImages: this.data.main.cacheImages,
-      vapidPublic: this.vapidPublic,
-      enablePushRegistration: this.data.notifications.agents.webpush.enabled,
-      locale: this.data.main.locale,
-      emailEnabled: this.data.notifications.agents.email.enabled,
-      userEmailRequired:
-        this.data.notifications.agents.email.options.userEmailRequired,
       newPlexLogin: this.data.main.newPlexLogin,
       youtubeUrl: this.data.main.youtubeUrl,
-      versionCheck: this.data.main.versionCheck,
       plexClientIdentifier: this.data.clientId,
     };
-  }
-
-  get notifications(): NotificationSettings {
-    return this.data.notifications;
-  }
-
-  set notifications(data: NotificationSettings) {
-    this.data.notifications = mergeSettings(this.data.notifications, data);
   }
 
   get jobs(): Record<JobId, JobSettings> {
@@ -615,14 +301,6 @@ class Settings {
 
   get sessionSecret(): string {
     return this.data.sessionSecret!;
-  }
-
-  get vapidPublic(): string {
-    return this.data.vapidPublic;
-  }
-
-  get vapidPrivate(): string {
-    return this.data.vapidPrivate;
   }
 
   public async regenerateApiKey(): Promise<MainSettings> {
@@ -694,12 +372,6 @@ class Settings {
     }
     if (!this.data.sessionSecret) {
       this.data.sessionSecret = randomBytes(32).toString('hex');
-      change = true;
-    }
-    if (!this.data.vapidPublic || !this.data.vapidPrivate) {
-      const vapidKeys = webpush.generateVAPIDKeys();
-      this.data.vapidPrivate = vapidKeys.privateKey;
-      this.data.vapidPublic = vapidKeys.publicKey;
       change = true;
     }
     if (change) {

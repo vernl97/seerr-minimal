@@ -4,8 +4,6 @@ import PageTitle from '@app/components/Common/PageTitle';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import CopyButton from '@app/components/Settings/CopyButton';
 import SettingsBadge from '@app/components/Settings/SettingsBadge';
-import { availableLanguages } from '@app/context/LanguageContext';
-import useLocale from '@app/hooks/useLocale';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -13,9 +11,7 @@ import defineMessages from '@app/utils/defineMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
-import type { UserSettingsGeneralResponse } from '@server/interfaces/api/userSettingsInterfaces';
 import type { MainSettings } from '@server/lib/settings';
-import type { AvailableLocale } from '@server/types/languages';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
 import { useIntl } from 'react-intl';
@@ -31,8 +27,6 @@ const messages = defineMessages('components.Settings.SettingsMain', {
   apikeyCopied: 'Copied API key to clipboard.',
   applicationTitle: 'Application Title',
   applicationurl: 'Application URL',
-  originallanguage: 'Discover Language',
-  originallanguageTip: 'Filter content by original language',
   toastApiKeySuccess: 'New API key generated successfully!',
   toastApiKeyFailure: 'Something went wrong while generating a new API key.',
   toastSettingsSuccess: 'Settings saved successfully!',
@@ -49,24 +43,17 @@ const messages = defineMessages('components.Settings.SettingsMain', {
   validationApplicationTitle: 'You must provide an application title',
   validationApplicationUrl: 'You must provide a valid URL',
   validationApplicationUrlTrailingSlash: 'URL must not end in a trailing slash',
-  locale: 'Display Language',
-  versionCheck: 'Version Check',
-  versionCheckTip: 'Automatically check for new versions on GitHub.',
 });
 
 const SettingsMain = () => {
   const { addToast } = useToasts();
-  const { user: currentUser, hasPermission: userHasPermission } = useUser();
+  const { hasPermission: userHasPermission } = useUser();
   const intl = useIntl();
-  const { setLocale } = useLocale();
   const {
     data,
     error,
     mutate: revalidate,
   } = useSWR<MainSettings>('/api/v1/settings/main');
-  const { data: userData } = useSWR<UserSettingsGeneralResponse>(
-    currentUser ? `/api/v1/user/${currentUser.id}/settings/main` : null
-  );
 
   const MainSettingsSchema = Yup.object().shape({
     applicationTitle: Yup.string().required(
@@ -129,9 +116,7 @@ const SettingsMain = () => {
             applicationUrl: data?.applicationUrl,
             hideAvailable: data?.hideAvailable,
             hideRequested: data?.hideRequested,
-            locale: data?.locale ?? 'en',
             cacheImages: data?.cacheImages,
-            versionCheck: data?.versionCheck,
           }}
           enableReinitialize
           validationSchema={MainSettingsSchema}
@@ -142,20 +127,9 @@ const SettingsMain = () => {
                 applicationUrl: values.applicationUrl,
                 hideAvailable: values.hideAvailable,
                 hideRequested: values.hideRequested,
-                locale: values.locale,
                 cacheImages: values.cacheImages,
-                versionCheck: values?.versionCheck,
               });
               mutate('/api/v1/settings/public');
-              mutate('/api/v1/status?checkUpdateAvailable=false');
-
-              if (setLocale) {
-                setLocale(
-                  (userData?.locale
-                    ? userData.locale
-                    : values.locale) as AvailableLocale
-                );
-              }
 
               addToast(intl.formatMessage(messages.toastSettingsSuccess), {
                 autoDismiss: true,
@@ -277,30 +251,6 @@ const SettingsMain = () => {
                   </div>
                 </div>
                 <div className="form-row">
-                  <label htmlFor="locale" className="text-label">
-                    {intl.formatMessage(messages.locale)}
-                  </label>
-                  <div className="form-input-area">
-                    <div className="form-input-field">
-                      <Field as="select" id="locale" name="locale">
-                        {(
-                          Object.keys(
-                            availableLanguages
-                          ) as (keyof typeof availableLanguages)[]
-                        ).map((key) => (
-                          <option
-                            key={key}
-                            value={availableLanguages[key].code}
-                            lang={availableLanguages[key].code}
-                          >
-                            {availableLanguages[key].display}
-                          </option>
-                        ))}
-                      </Field>
-                    </div>
-                  </div>
-                </div>
-                <div className="form-row">
                   <label htmlFor="hideAvailable" className="checkbox-label">
                     <span className="mr-2">
                       {intl.formatMessage(messages.hideAvailable)}
@@ -337,24 +287,6 @@ const SettingsMain = () => {
                       name="hideRequested"
                       onChange={() => {
                         setFieldValue('hideRequested', !values.hideRequested);
-                      }}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="versionCheck" className="text-label">
-                    {intl.formatMessage(messages.versionCheck)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.versionCheckTip)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="versionCheck"
-                      name="versionCheck"
-                      onChange={() => {
-                        setFieldValue('versionCheck', !values.versionCheck);
                       }}
                     />
                   </div>

@@ -52,7 +52,7 @@ WORKDIR /app
 COPY --chown=node:node --exclude=src --exclude=server . .
 # @next/swc is only for next build and for next.config.ts
 # ts-node, @swc/core, and typescript are only needed for build-time type checking and compilation
-# ace-builds and @heroicons subfolders are large module files not needed for production
+# @heroicons subfolders are large module files not needed for production
 # Source map files are not needed for production
 # Remove large module files not needed for production
 COPY --chown=node:node --from=prod-deps \
@@ -60,9 +60,6 @@ COPY --chown=node:node --from=prod-deps \
   --exclude=.pnpm/@swc+core* \
   --exclude=.pnpm/ts-node@* \
   --exclude=.pnpm/typescript@* \
-  --exclude=**/ace-builds/src-noconflict \
-  --exclude=**/ace-builds/src \
-  --exclude=**/ace-builds/src-min \
   --exclude=**/@heroicons/react/16 \
   --exclude=**/*.map \
   /app/node_modules ./node_modules

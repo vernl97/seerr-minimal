@@ -2,8 +2,6 @@ import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { Session } from '@server/entity/Session';
 import { User } from '@server/entity/User';
-import { UserPushSubscription } from '@server/entity/UserPushSubscription';
-import { UserSettings } from '@server/entity/UserSettings';
 import { MediaRequestSubscriber } from '@server/subscriber/MediaRequestSubscriber';
 import { MediaSubscriber } from '@server/subscriber/MediaSubscriber';
 import { isPgsql } from '@server/utils/dbType';
@@ -14,14 +12,7 @@ import { DataSource } from 'typeorm';
 
 const DB_SSL_PREFIX = 'DB_SSL_';
 
-const entities = [
-  Media,
-  MediaRequest,
-  Session,
-  User,
-  UserPushSubscription,
-  UserSettings,
-];
+const entities = [Media, MediaRequest, Session, User];
 
 const subscribers = [MediaRequestSubscriber, MediaSubscriber];
 

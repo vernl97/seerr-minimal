@@ -11,10 +11,6 @@ const messages = defineMessages('components.Settings', {
   menuPlexSettings: 'Plex',
   menuServices: 'Services',
   menuNetwork: 'Network',
-  menuNotifications: 'Notifications',
-  menuLogs: 'Logs',
-  menuJobs: 'Jobs & Cache',
-  menuAbout: 'About',
 });
 
 type SettingsLayoutProps = {
@@ -48,26 +44,6 @@ const SettingsLayout = ({ children }: SettingsLayoutProps) => {
       text: intl.formatMessage(messages.menuNetwork),
       route: '/settings/network',
       regex: /^\/settings\/network/,
-    },
-    {
-      text: intl.formatMessage(messages.menuNotifications),
-      route: '/settings/notifications/email',
-      regex: /^\/settings\/notifications/,
-    },
-    {
-      text: intl.formatMessage(messages.menuLogs),
-      route: '/settings/logs',
-      regex: /^\/settings\/logs/,
-    },
-    {
-      text: intl.formatMessage(messages.menuJobs),
-      route: '/settings/jobs',
-      regex: /^\/settings\/jobs/,
-    },
-    {
-      text: intl.formatMessage(messages.menuAbout),
-      route: '/settings/about',
-      regex: /^\/settings\/about/,
     },
   ];
 

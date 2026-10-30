@@ -4,7 +4,6 @@ import type { NonFunctionProperties, PaginatedResponse } from './common';
 
 export interface RequestResultsResponse extends PaginatedResponse {
   results: (NonFunctionProperties<MediaRequest> & {
-    profileName?: string;
     canRemove?: boolean;
   })[];
   serviceErrors: {
@@ -15,12 +14,4 @@ export interface RequestResultsResponse extends PaginatedResponse {
 export type MediaRequestBody = {
   mediaType: MediaType;
   mediaId: number;
-  is4k?: boolean;
-  serverId?: number;
-  profileId?: number;
-  profileName?: string;
-  rootFolder?: string;
-  userId?: number;
-  tags?: number[];
-  ignoreQuota?: boolean;
 };

@@ -21,9 +21,7 @@ type OptionType = {
 
 const messages = defineMessages('components.Settings.RadarrModal', {
   createradarr: 'Add New Radarr Server',
-  create4kradarr: 'Add New 4K Radarr Server',
   editradarr: 'Edit Radarr Server',
-  edit4kradarr: 'Edit 4K Radarr Server',
   validationNameRequired: 'You must provide a server name',
   validationHostnameRequired: 'You must provide a valid hostname or IP address',
   validationPortRequired: 'You must provide a valid port number',
@@ -36,7 +34,6 @@ const messages = defineMessages('components.Settings.RadarrModal', {
   toastRadarrTestFailure: 'Failed to connect to Radarr.',
   add: 'Add Server',
   defaultserver: 'Default Server',
-  default4kserver: 'Default 4K Server',
   servername: 'Server Name',
   hostname: 'Hostname or IP Address',
   port: 'Port',
@@ -48,9 +45,6 @@ const messages = defineMessages('components.Settings.RadarrModal', {
   qualityprofile: 'Quality Profile',
   rootfolder: 'Root Folder',
   minimumAvailability: 'Minimum Availability',
-  server4k: '4K Server',
-  server4kHelp:
-    'Only if you have a separate 4K instance. Leave unchecked for a single server.',
   selectQualityProfile: 'Select quality profile',
   selectRootFolder: 'Select root folder',
   selectMinimumAvailability: 'Select minimum availability',
@@ -237,7 +231,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
           minimumAvailability: radarr?.minimumAvailability ?? 'released',
           tags: radarr?.tags ?? [],
           isDefault: radarr?.isDefault ?? false,
-          is4k: radarr?.is4k ?? false,
           externalUrl: radarr?.externalUrl,
           syncEnabled: radarr?.syncEnabled ?? false,
           enableSearch: !radarr?.preventSearch,
@@ -260,7 +253,6 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
               activeProfileId: Number(values.activeProfileId),
               activeProfileName: profileName,
               activeDirectory: values.rootFolder,
-              is4k: values.is4k,
               minimumAvailability: values.minimumAvailability,
               tags: values.tags,
               isDefault: values.isDefault,
@@ -333,40 +325,17 @@ const RadarrModal = ({ onClose, radarr, onSave }: RadarrModalProps) => {
               }
               okDisabled={!isValidated || isSubmitting || isTesting || !isValid}
               onOk={() => handleSubmit()}
-              title={
-                !radarr
-                  ? intl.formatMessage(
-                      values.is4k
-                        ? messages.create4kradarr
-                        : messages.createradarr
-                    )
-                  : intl.formatMessage(
-                      values.is4k ? messages.edit4kradarr : messages.editradarr
-                    )
-              }
+              title={intl.formatMessage(
+                !radarr ? messages.createradarr : messages.editradarr
+              )}
             >
               <div className="mb-6">
                 <div className="form-row">
                   <label htmlFor="isDefault" className="checkbox-label">
-                    {intl.formatMessage(
-                      values.is4k
-                        ? messages.default4kserver
-                        : messages.defaultserver
-                    )}
+                    {intl.formatMessage(messages.defaultserver)}
                   </label>
                   <div className="form-input-area">
                     <Field type="checkbox" id="isDefault" name="isDefault" />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="is4k" className="checkbox-label">
-                    {intl.formatMessage(messages.server4k)}
-                    <span className="label-tip">
-                      {intl.formatMessage(messages.server4kHelp)}
-                    </span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field type="checkbox" id="is4k" name="is4k" />
                   </div>
                 </div>
                 <div className="form-row">

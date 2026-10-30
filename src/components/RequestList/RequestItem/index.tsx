@@ -3,7 +3,6 @@ import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import CachedImage from '@app/components/Common/CachedImage';
 import ConfirmButton from '@app/components/Common/ConfirmButton';
-import RequestModal from '@app/components/RequestModal';
 import StatusBadge from '@app/components/StatusBadge';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
@@ -13,7 +12,6 @@ import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
 import {
   ArrowPathIcon,
   CheckIcon,
-  PencilIcon,
   TrashIcon,
   XMarkIcon,
 } from '@heroicons/react/24/solid';
@@ -37,14 +35,12 @@ const messages = defineMessages('components.RequestList.RequestItem', {
   modified: 'Modified',
   modifieduserdate: '{date} by {user}',
   mediaerror: '{mediaType} Not Found',
-  editrequest: 'Edit Request',
   deleterequest: 'Delete Request',
   cancelRequest: 'Cancel Request',
   tmdbid: 'TMDB ID',
   unknowntitle: 'Unknown Title',
   removearr: 'Remove from {arr}',
   removemediaerror: 'Something went wrong while removing the media.',
-  profileName: 'Profile',
 });
 
 interface RequestItemErrorProps {
@@ -65,10 +61,7 @@ const RequestItemError = ({
     mutate('/api/v1/request/count');
   };
 
-  const requestDownloadStatus =
-    requestData?.media?.[
-      requestData?.is4k ? 'downloadStatus4k' : 'downloadStatus'
-    ] ?? [];
+  const requestDownloadStatus = requestData?.media?.downloadStatus ?? [];
 
   return (
     <div className="flex h-64 w-full flex-col justify-center rounded-xl bg-gray-800 py-4 text-gray-400 shadow-md ring-1 ring-red-500 xl:h-28 xl:flex-row">
@@ -112,20 +105,11 @@ const RequestItemError = ({
                   </Badge>
                 ) : (
                   <StatusBadge
-                    status={
-                      requestData.media[
-                        requestData.is4k ? 'status4k' : 'status'
-                      ]
-                    }
+                    status={requestData.media.status}
                     downloadItem={requestDownloadStatus}
                     title={intl.formatMessage(messages.unknowntitle)}
                     inProgress={requestDownloadStatus.length > 0}
-                    is4k={requestData.is4k}
-                    serviceUrl={
-                      requestData.is4k
-                        ? requestData.media.serviceUrl4k
-                        : requestData.media.serviceUrl
-                    }
+                    serviceUrl={requestData.media.serviceUrl}
                   />
                 )}
               </div>
@@ -267,7 +251,6 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
   const { addToast } = useToasts();
   const intl = useIntl();
   const { user, hasPermission } = useUser();
-  const [showEditModal, setShowEditModal] = useState(false);
   const url = `/api/v1/movie/${request.media.tmdbId}`;
   const { data: title, error } = useSWR<MovieDetails>(inView ? url : null);
   const { data: requestData, mutate: revalidate } = useSWR<
@@ -277,7 +260,6 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
     refreshInterval: refreshIntervalHelper(
       {
         downloadStatus: request.media.downloadStatus,
-        downloadStatus4k: request.media.downloadStatus4k,
       },
       15000
     ),
@@ -315,9 +297,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
   const deleteMediaFile = async () => {
     if (request.media) {
       try {
-        await axios.delete(
-          `/api/v1/media/${request.media.id}/file?is4k=${request.is4k}`
-        );
+        await axios.delete(`/api/v1/media/${request.media.id}/file`);
       } catch (e) {
         if (!axios.isAxiosError(e) || e.response?.status !== 404) {
           addToast(intl.formatMessage(messages.removemediaerror), {
@@ -366,24 +346,10 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
     );
   }
 
-  const requestDownloadStatus =
-    requestData.media[
-      requestData.is4k ? 'downloadStatus4k' : 'downloadStatus'
-    ] ?? [];
+  const requestDownloadStatus = requestData.media.downloadStatus ?? [];
 
   return (
     <>
-      <RequestModal
-        show={showEditModal}
-        tmdbId={request.media.tmdbId}
-        is4k={request.is4k}
-        editRequest={request}
-        onCancel={() => setShowEditModal(false)}
-        onComplete={() => {
-          revalidateList();
-          setShowEditModal(false);
-        }}
-      />
       <div className="relative flex w-full flex-col justify-between overflow-hidden rounded-xl bg-gray-800 py-2 text-gray-400 shadow-md ring-1 ring-gray-700 xl:h-28 xl:flex-row">
         {title.backdropPath && (
           <div className="absolute inset-0 z-0 w-full bg-cover bg-center xl:w-2/3">
@@ -452,8 +418,7 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                   {intl.formatMessage(globalMessages.failed)}
                 </Badge>
               ) : requestData.status === MediaRequestStatus.PENDING &&
-                requestData.media[requestData.is4k ? 'status4k' : 'status'] ===
-                  MediaStatus.DELETED ? (
+                requestData.media.status === MediaStatus.DELETED ? (
                 <Badge
                   badgeType="warning"
                   href={`/${requestData.type}/${requestData.media.tmdbId}?manage=1`}
@@ -462,19 +427,12 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                 </Badge>
               ) : (
                 <StatusBadge
-                  status={
-                    requestData.media[requestData.is4k ? 'status4k' : 'status']
-                  }
+                  status={requestData.media.status}
                   downloadItem={requestDownloadStatus}
                   title={title.title}
                   inProgress={requestDownloadStatus.length > 0}
-                  is4k={requestData.is4k}
                   tmdbId={requestData.media.tmdbId}
-                  serviceUrl={
-                    requestData.is4k
-                      ? requestData.media.serviceUrl4k
-                      : requestData.media.serviceUrl
-                  }
+                  serviceUrl={requestData.media.serviceUrl}
                 />
               )}
             </div>
@@ -584,16 +542,6 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                 </span>
               </div>
             )}
-            {request.profileName && (
-              <div className="card-field">
-                <span className="card-field-name">
-                  {intl.formatMessage(messages.profileName)}
-                </span>
-                <span className="flex truncate text-sm text-gray-300">
-                  {request.profileName}
-                </span>
-              </div>
-            )}
           </div>
         </div>
         <div className="z-10 mt-4 flex w-full flex-col justify-center space-y-2 pl-4 pr-4 xl:mt-0 xl:w-96 xl:items-end xl:pl-0">
@@ -669,22 +617,6 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
                   </Button>
                 </span>
               </div>
-            )}
-          {requestData.status === MediaRequestStatus.PENDING &&
-            (hasPermission(Permission.MANAGE_REQUESTS) ||
-              (requestData.requestedBy.id === user?.id &&
-                hasPermission(Permission.REQUEST_ADVANCED))) && (
-              <span className="w-full">
-                <Button
-                  className="w-full"
-                  buttonType="primary"
-                  onClick={() => setShowEditModal(true)}
-                  disabled={updatingType !== null}
-                >
-                  <PencilIcon />
-                  <span>{intl.formatMessage(messages.editrequest)}</span>
-                </Button>
-              </span>
             )}
           {requestData.status === MediaRequestStatus.PENDING &&
             !hasPermission(Permission.MANAGE_REQUESTS) &&

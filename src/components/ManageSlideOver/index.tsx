@@ -4,7 +4,6 @@ import SlideOver from '@app/components/Common/SlideOver';
 import Tooltip from '@app/components/Common/Tooltip';
 import DownloadBlock from '@app/components/DownloadBlock';
 import RequestBlock from '@app/components/RequestBlock';
-import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -39,7 +38,6 @@ const messages = defineMessages('components.ManageSlideOver', {
   manageModalTitle: 'Manage {mediaType}',
   manageModalRequests: 'Requests',
   manageModalMedia: 'Media',
-  manageModalMedia4k: '4K Media',
   manageModalAdvanced: 'Advanced',
   manageModalClearMedia: 'Clear Data',
   manageModalClearMediaWarning:
@@ -48,13 +46,10 @@ const messages = defineMessages('components.ManageSlideOver', {
     '* This will irreversibly remove this movie from Radarr, including all files.',
   openarr: 'Open in Radarr',
   removearr: 'Remove from Radarr',
-  openarr4k: 'Open in 4K Radarr',
-  removearr4k: 'Remove from 4K Radarr',
   clearmediadataerror: 'Something went wrong while clearing the media data.',
   removemediaerror: 'Something went wrong while removing the media.',
   downloadstatus: 'Downloads',
   markavailable: 'Mark as Available',
-  mark4kavailable: 'Mark as Available in 4K',
 });
 
 interface ManageSlideOverProps {
@@ -73,7 +68,6 @@ const ManageSlideOver = ({
   const { hasPermission } = useUser();
   const intl = useIntl();
   const { addToast } = useToasts();
-  const settings = useSettings();
   const { data: radarrData } = useSWR<RadarrSettings[]>(
     hasPermission(Permission.ADMIN) ? '/api/v1/settings/radarr' : null
   );
@@ -93,12 +87,10 @@ const ManageSlideOver = ({
     }
   };
 
-  const deleteMediaFile = async (is4k = false) => {
+  const deleteMediaFile = async () => {
     if (data.mediaInfo) {
       try {
-        await axios.delete(
-          `/api/v1/media/${data.mediaInfo.id}/file?is4k=${is4k}`
-        );
+        await axios.delete(`/api/v1/media/${data.mediaInfo.id}/file`);
       } catch (e) {
         if (!axios.isAxiosError(e) || e.response?.status !== 404) {
           addToast(intl.formatMessage(messages.removemediaerror), {
@@ -114,20 +106,14 @@ const ManageSlideOver = ({
     }
   };
 
-  const isDefaultService = (is4k: boolean) =>
+  const isDefaultService =
     radarrData?.some(
-      (radarr) =>
-        radarr.isDefault &&
-        radarr.is4k === is4k &&
-        radarr.id ===
-          (is4k ? data.mediaInfo?.serviceId4k : data.mediaInfo?.serviceId)
+      (radarr) => radarr.isDefault && radarr.id === data.mediaInfo?.serviceId
     ) ?? false;
 
-  const markAvailable = async (is4k = false) => {
+  const markAvailable = async () => {
     if (data.mediaInfo) {
-      await axios.post(`/api/v1/media/${data.mediaInfo?.id}/available`, {
-        is4k,
-      });
+      await axios.post(`/api/v1/media/${data.mediaInfo?.id}/available`);
       revalidate();
     }
   };
@@ -137,10 +123,8 @@ const ManageSlideOver = ({
       (request) => request.status !== MediaRequestStatus.DECLINED
     ) ?? [];
 
-  const radarrActions = (is4k: boolean) => {
-    const serviceUrl = is4k
-      ? data.mediaInfo?.serviceUrl4k
-      : data.mediaInfo?.serviceUrl;
+  const radarrActions = () => {
+    const serviceUrl = data.mediaInfo?.serviceUrl;
 
     if (!serviceUrl) {
       return null;
@@ -149,9 +133,7 @@ const ManageSlideOver = ({
     return (
       <div>
         <h3 className="mb-2 text-xl font-bold">
-          {intl.formatMessage(
-            is4k ? messages.manageModalMedia4k : messages.manageModalMedia
-          )}
+          {intl.formatMessage(messages.manageModalMedia)}
         </h3>
         <div className="space-y-2">
           <a
@@ -162,26 +144,18 @@ const ManageSlideOver = ({
           >
             <Button buttonType="ghost" className="w-full">
               <ServerIcon />
-              <span>
-                {intl.formatMessage(
-                  is4k ? messages.openarr4k : messages.openarr
-                )}
-              </span>
+              <span>{intl.formatMessage(messages.openarr)}</span>
             </Button>
           </a>
-          {isDefaultService(is4k) && (
+          {isDefaultService && (
             <div>
               <ConfirmButton
-                onClick={() => deleteMediaFile(is4k)}
+                onClick={() => deleteMediaFile()}
                 confirmText={intl.formatMessage(globalMessages.areyousure)}
                 className="w-full"
               >
                 <TrashIcon />
-                <span>
-                  {intl.formatMessage(
-                    is4k ? messages.removearr4k : messages.removearr
-                  )}
-                </span>
+                <span>{intl.formatMessage(messages.removearr)}</span>
               </ConfirmButton>
               <div className="mt-1 text-xs text-gray-400">
                 {intl.formatMessage(messages.manageModalRemoveMediaWarning)}
@@ -203,8 +177,7 @@ const ManageSlideOver = ({
       subText={data.title}
     >
       <div className="space-y-6">
-        {((data?.mediaInfo?.downloadStatus ?? []).length > 0 ||
-          (data?.mediaInfo?.downloadStatus4k ?? []).length > 0) && (
+        {(data?.mediaInfo?.downloadStatus ?? []).length > 0 && (
           <div>
             <h3 className="mb-2 text-xl font-bold">
               {intl.formatMessage(messages.downloadstatus)}
@@ -219,18 +192,6 @@ const ManageSlideOver = ({
                     >
                       <li className="border-b border-gray-700 last:border-b-0">
                         <DownloadBlock downloadItem={status} />
-                      </li>
-                    </Tooltip>
-                  )
-                )}
-                {filterDuplicateDownloads(data.mediaInfo?.downloadStatus4k).map(
-                  (status, index) => (
-                    <Tooltip
-                      key={`dl-status-4k-${status.externalId}-${index}`}
-                      content={status.title}
-                    >
-                      <li className="border-b border-gray-700 last:border-b-0">
-                        <DownloadBlock downloadItem={status} is4k />
                       </li>
                     </Tooltip>
                   )
@@ -261,8 +222,7 @@ const ManageSlideOver = ({
             </div>
           </div>
         )}
-        {hasPermission(Permission.ADMIN) && radarrActions(false)}
-        {hasPermission(Permission.ADMIN) && radarrActions(true)}
+        {hasPermission(Permission.ADMIN) && radarrActions()}
         {hasPermission(Permission.ADMIN) && data?.mediaInfo && (
           <div>
             <h3 className="mb-2 text-xl font-bold">
@@ -279,17 +239,6 @@ const ManageSlideOver = ({
                   <span>{intl.formatMessage(messages.markavailable)}</span>
                 </Button>
               )}
-              {data.mediaInfo.status4k !== MediaStatus.AVAILABLE &&
-                settings.currentSettings.movie4kEnabled && (
-                  <Button
-                    onClick={() => markAvailable(true)}
-                    className="w-full"
-                    buttonType="success"
-                  >
-                    <CheckCircleIcon />
-                    <span>{intl.formatMessage(messages.mark4kavailable)}</span>
-                  </Button>
-                )}
               <div>
                 <ConfirmButton
                   onClick={() => deleteMedia()}

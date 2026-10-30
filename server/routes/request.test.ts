@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { before, beforeEach, describe, it, mock } from 'node:test';
+import { before, describe, it } from 'node:test';
 
 import TheMovieDb from '@server/api/themoviedb';
 import type { TmdbMovieDetails } from '@server/api/themoviedb/interfaces';
@@ -16,22 +16,12 @@ import { getSettings } from '@server/lib/settings';
 import { checkUser } from '@server/middleware/auth';
 import { MediaRequestSubscriber } from '@server/subscriber/MediaRequestSubscriber';
 import { setupTestDb } from '@server/test/db';
-import {
-  assertNoCredentials,
-  seedUserSettings,
-} from '@server/test/userSettings';
 import type { Express } from 'express';
 import express from 'express';
 import session from 'express-session';
 import request from 'supertest';
 import authRoutes from './auth';
 import requestRoutes from './request';
-
-const sendNotificationMock = mock.method(
-  MediaRequest,
-  'sendNotification',
-  async () => undefined
-).mock;
 
 const getMovieImpl: (args: {
   movieId: number;
@@ -92,10 +82,6 @@ before(async () => {
   app = createApp();
 });
 
-beforeEach(() => {
-  sendNotificationMock.resetCalls();
-});
-
 setupTestDb();
 
 async function loginAs(email: string, password: string) {
@@ -127,7 +113,6 @@ async function seedRequest(status = MediaRequestStatus.PENDING) {
       mediaType: MediaType.MOVIE,
       tmdbId: 12345,
       status: MediaStatus.UNKNOWN,
-      status4k: MediaStatus.UNKNOWN,
     })
   );
 
@@ -137,7 +122,6 @@ async function seedRequest(status = MediaRequestStatus.PENDING) {
       status,
       media,
       requestedBy,
-      is4k: false,
       updatedAt: new Date('2025-03-01T00:00:00.000Z'),
     })
   );
@@ -182,7 +166,6 @@ describe('DELETE /request/:requestId', () => {
         mediaType: MediaType.MOVIE,
         tmdbId: 54321,
         status: MediaStatus.UNKNOWN,
-        status4k: MediaStatus.UNKNOWN,
       })
     );
 
@@ -192,7 +175,6 @@ describe('DELETE /request/:requestId', () => {
         status: MediaRequestStatus.PENDING,
         media,
         requestedBy: owner,
-        is4k: false,
       })
     );
 
@@ -230,132 +212,6 @@ describe('DELETE /request/:requestId', () => {
 
     assert.deepStrictEqual(results.map((r) => r.status).sort(), [204, 404]);
     assert.strictEqual(await repo.count({ where: { id: mediaRequest.id } }), 0);
-  });
-});
-
-describe('PUT /request/:requestId (movie)', () => {
-  it('persists server and root folder changes to the database', async () => {
-    const requestRepo = getRepository(MediaRequest);
-    const mediaRequest = await seedRequest();
-
-    const agent = await loginAs('admin@seerr.dev', 'test1234');
-    const res = await agent.put(`/request/${mediaRequest.id}`).send({
-      mediaType: MediaType.MOVIE,
-      serverId: 3,
-      profileId: 7,
-      rootFolder: '/updated/movies',
-      tags: [1, 2],
-    });
-
-    assert.strictEqual(res.status, 200);
-
-    const saved = await requestRepo.findOneOrFail({
-      where: { id: mediaRequest.id },
-    });
-    assert.strictEqual(saved.serverId, 3);
-    assert.strictEqual(saved.profileId, 7);
-    assert.strictEqual(saved.rootFolder, '/updated/movies');
-  });
-
-  it('refuses to modify a request that is no longer pending', async () => {
-    const requestRepo = getRepository(MediaRequest);
-    const mediaRequest = await seedRequest(MediaRequestStatus.APPROVED);
-
-    const agent = await loginAs('admin@seerr.dev', 'test1234');
-    const res = await agent.put(`/request/${mediaRequest.id}`).send({
-      mediaType: MediaType.MOVIE,
-      serverId: 3,
-      rootFolder: '/updated/movies',
-    });
-
-    assert.strictEqual(res.status, 409);
-    assert.match(res.body.message, /pending/i);
-
-    const saved = await requestRepo.findOneOrFail({
-      where: { id: mediaRequest.id },
-    });
-    assert.strictEqual(saved.serverId, null);
-    assert.strictEqual(saved.rootFolder, null);
-  });
-});
-
-async function seedUser(
-  email: string,
-  quotas: {
-    movieQuotaLimit?: number;
-    tvQuotaLimit?: number;
-    tvQuotaDays?: number;
-  } = {}
-) {
-  const userRepo = getRepository(User);
-  const user = await userRepo.findOneOrFail({ where: { email } });
-  Object.assign(user, quotas);
-
-  return userRepo.save(user);
-}
-
-describe('PUT /request/:requestId (quota)', () => {
-  it('rejects reassignment of a movie request to a user at their limit', async () => {
-    const requestRepo = getRepository(MediaRequest);
-    const mediaRepo = getRepository(Media);
-
-    const owner = await seedUser('admin@seerr.dev');
-    const target = await seedUser('demo@seerr.dev', { movieQuotaLimit: 1 });
-
-    // Uses up the target's single movie request
-    await seedRequest();
-
-    const media = await mediaRepo.save(
-      new Media({
-        mediaType: MediaType.MOVIE,
-        tmdbId: 55555,
-        status: MediaStatus.PENDING,
-        status4k: MediaStatus.UNKNOWN,
-      })
-    );
-    const mediaRequest = await requestRepo.save(
-      new MediaRequest({
-        type: MediaType.MOVIE,
-        status: MediaRequestStatus.PENDING,
-        media,
-        requestedBy: owner,
-        is4k: false,
-      })
-    );
-
-    const agent = await loginAs('admin@seerr.dev', 'test1234');
-    const res = await agent.put(`/request/${mediaRequest.id}`).send({
-      mediaType: MediaType.MOVIE,
-      userId: target.id,
-    });
-
-    assert.strictEqual(res.status, 403);
-
-    const saved = await requestRepo.findOneOrFail({
-      where: { id: mediaRequest.id },
-    });
-    assert.strictEqual(saved.requestedBy.id, owner.id);
-  });
-});
-
-describe('GET /request/:requestId', () => {
-  it('omits notification settings from requestedBy and modifiedBy', async () => {
-    const pending = await seedRequest();
-    await seedUserSettings('demo@seerr.dev');
-    await seedUserSettings('admin@seerr.dev');
-
-    const admin = await loginAs('admin@seerr.dev', 'test1234');
-    const approved = await admin.post(`/request/${pending.id}/approve`);
-    assert.strictEqual(approved.status, 200);
-
-    const res = await admin.get(`/request/${pending.id}`);
-
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.requestedBy.email, 'demo@seerr.dev');
-    assert.strictEqual(res.body.modifiedBy.email, 'admin@seerr.dev');
-    assert.ok(!('settings' in res.body.requestedBy));
-    assert.ok(!('settings' in res.body.modifiedBy));
-    assertNoCredentials(res.body);
   });
 });
 
@@ -531,7 +387,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         mediaType: MediaType.MOVIE,
         tmdbId: 99001,
         status: MediaStatus.DELETED,
-        status4k: MediaStatus.UNKNOWN,
       })
     );
 
@@ -541,7 +396,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         status: MediaRequestStatus.COMPLETED,
         media,
         requestedBy: admin,
-        is4k: false,
         isAutoRequest: true,
       })
     );
@@ -555,7 +409,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         status: MediaRequestStatus.APPROVED,
         media,
         requestedBy: admin,
-        is4k: false,
       })
     );
 
@@ -573,57 +426,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
 
     const updated = await mediaRepo.findOneOrFail({ where: { id: media.id } });
     assert.strictEqual(updated.status, MediaStatus.DELETED);
-  });
-
-  it('restores media status4k to DELETED when the re-request is deleted and a stale completed request remains', async () => {
-    const userRepo = getRepository(User);
-    const mediaRepo = getRepository(Media);
-    const requestRepo = getRepository(MediaRequest);
-
-    const admin = await userRepo.findOneOrFail({
-      where: { email: 'admin@seerr.dev' },
-    });
-
-    const media = await mediaRepo.save(
-      new Media({
-        mediaType: MediaType.MOVIE,
-        tmdbId: 99003,
-        status: MediaStatus.UNKNOWN,
-        status4k: MediaStatus.DELETED,
-      })
-    );
-
-    await requestRepo.save(
-      new MediaRequest({
-        type: MediaType.MOVIE,
-        status: MediaRequestStatus.COMPLETED,
-        media,
-        requestedBy: admin,
-        is4k: true,
-        isAutoRequest: true,
-      })
-    );
-
-    media.status4k = MediaStatus.PENDING;
-    await mediaRepo.save(media);
-
-    const newRequest = await requestRepo.save(
-      new MediaRequest({
-        type: MediaType.MOVIE,
-        status: MediaRequestStatus.APPROVED,
-        media,
-        requestedBy: admin,
-        is4k: true,
-      })
-    );
-
-    const agent = await loginAs('admin@seerr.dev', 'test1234');
-    const res = await agent.delete(`/request/${newRequest.id}`);
-
-    assert.strictEqual(res.status, 204);
-
-    const updated = await mediaRepo.findOneOrFail({ where: { id: media.id } });
-    assert.strictEqual(updated.status4k, MediaStatus.DELETED);
   });
 
   it('resets media status to UNKNOWN when the stale completed request is also deleted', async () => {
@@ -648,59 +450,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
     assert.strictEqual(remaining.length, 0);
   });
 
-  it('resets media status4k to UNKNOWN when the stale completed 4K request is also deleted', async () => {
-    const userRepo = getRepository(User);
-    const mediaRepo = getRepository(Media);
-    const requestRepo = getRepository(MediaRequest);
-
-    const admin = await userRepo.findOneOrFail({
-      where: { email: 'admin@seerr.dev' },
-    });
-
-    const media = await mediaRepo.save(
-      new Media({
-        mediaType: MediaType.MOVIE,
-        tmdbId: 99004,
-        status: MediaStatus.UNKNOWN,
-        status4k: MediaStatus.DELETED,
-      })
-    );
-
-    const staleRequest = await requestRepo.save(
-      new MediaRequest({
-        type: MediaType.MOVIE,
-        status: MediaRequestStatus.COMPLETED,
-        media,
-        requestedBy: admin,
-        is4k: true,
-        isAutoRequest: true,
-      })
-    );
-
-    media.status4k = MediaStatus.PENDING;
-    await mediaRepo.save(media);
-
-    const newRequest = await requestRepo.save(
-      new MediaRequest({
-        type: MediaType.MOVIE,
-        status: MediaRequestStatus.APPROVED,
-        media,
-        requestedBy: admin,
-        is4k: true,
-      })
-    );
-
-    const agent = await loginAs('admin@seerr.dev', 'test1234');
-
-    await agent.delete(`/request/${newRequest.id}`);
-
-    const res = await agent.delete(`/request/${staleRequest.id}`);
-    assert.strictEqual(res.status, 204);
-
-    const updated = await mediaRepo.findOneOrFail({ where: { id: media.id } });
-    assert.strictEqual(updated.status4k, MediaStatus.UNKNOWN);
-  });
-
   it('does not reset media status when other active requests still exist', async () => {
     const userRepo = getRepository(User);
     const mediaRepo = getRepository(Media);
@@ -715,7 +464,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         mediaType: MediaType.MOVIE,
         tmdbId: 99002,
         status: MediaStatus.PENDING,
-        status4k: MediaStatus.UNKNOWN,
       })
     );
 
@@ -725,7 +473,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         status: MediaRequestStatus.PENDING,
         media,
         requestedBy: admin,
-        is4k: false,
       })
     );
 
@@ -735,7 +482,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         status: MediaRequestStatus.PENDING,
         media,
         requestedBy: admin,
-        is4k: false,
       })
     );
 
@@ -762,7 +508,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         mediaType: MediaType.MOVIE,
         tmdbId: 99005,
         status: MediaStatus.PARTIALLY_AVAILABLE,
-        status4k: MediaStatus.UNKNOWN,
       })
     );
 
@@ -772,7 +517,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         status: MediaRequestStatus.COMPLETED,
         media,
         requestedBy: admin,
-        is4k: false,
       })
     );
 

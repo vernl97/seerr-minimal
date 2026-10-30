@@ -9,15 +9,3 @@ export interface UserResultsResponse extends PaginatedResponse {
 export interface UserRequestsResponse extends PaginatedResponse {
   results: MediaRequest[];
 }
-
-export interface QuotaStatus {
-  days?: number;
-  limit?: number;
-  used: number;
-  remaining?: number;
-  restricted: boolean;
-}
-
-export interface QuotaResponse {
-  movie: QuotaStatus;
-}

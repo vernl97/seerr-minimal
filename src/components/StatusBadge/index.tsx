@@ -11,7 +11,6 @@ import { useIntl } from 'react-intl';
 
 const messages = defineMessages('components.StatusBadge', {
   status: '{status}',
-  status4k: '4K {status}',
   openinarr: 'Open in {arr}',
   managemedia: 'Manage {mediaType}',
 });
@@ -19,7 +18,6 @@ const messages = defineMessages('components.StatusBadge', {
 interface StatusBadgeProps {
   status?: MediaStatus;
   downloadItem?: DownloadingItem[];
-  is4k?: boolean;
   inProgress?: boolean;
   serviceUrl?: string;
   tmdbId?: number;
@@ -30,7 +28,6 @@ interface StatusBadgeProps {
 const StatusBadge = ({
   status,
   downloadItem = [],
-  is4k = false,
   inProgress = false,
   serviceUrl,
   tmdbId,
@@ -71,7 +68,6 @@ const StatusBadge = ({
           <DownloadBlock
             downloadItem={status}
             title={Array.isArray(title) ? title[index] : title}
-            is4k={is4k}
           />
         </li>
       ))}
@@ -121,14 +117,11 @@ const StatusBadge = ({
               }`}
             >
               <span>
-                {intl.formatMessage(
-                  is4k ? messages.status4k : messages.status,
-                  {
-                    status: inProgress
-                      ? intl.formatMessage(globalMessages.processing)
-                      : intl.formatMessage(globalMessages.available),
-                  }
-                )}
+                {intl.formatMessage(messages.status, {
+                  status: inProgress
+                    ? intl.formatMessage(globalMessages.processing)
+                    : intl.formatMessage(globalMessages.available),
+                })}
               </span>
               {inProgress && (
                 <>
@@ -165,14 +158,11 @@ const StatusBadge = ({
               }`}
             >
               <span>
-                {intl.formatMessage(
-                  is4k ? messages.status4k : messages.status,
-                  {
-                    status: inProgress
-                      ? intl.formatMessage(globalMessages.processing)
-                      : intl.formatMessage(globalMessages.partiallyavailable),
-                  }
-                )}
+                {intl.formatMessage(messages.status, {
+                  status: inProgress
+                    ? intl.formatMessage(globalMessages.processing)
+                    : intl.formatMessage(globalMessages.partiallyavailable),
+                })}
               </span>
               {inProgress && (
                 <>
@@ -209,14 +199,11 @@ const StatusBadge = ({
               }`}
             >
               <span>
-                {intl.formatMessage(
-                  is4k ? messages.status4k : messages.status,
-                  {
-                    status: inProgress
-                      ? intl.formatMessage(globalMessages.processing)
-                      : intl.formatMessage(globalMessages.requested),
-                  }
-                )}
+                {intl.formatMessage(messages.status, {
+                  status: inProgress
+                    ? intl.formatMessage(globalMessages.processing)
+                    : intl.formatMessage(globalMessages.requested),
+                })}
               </span>
               {inProgress && (
                 <>
@@ -232,7 +219,7 @@ const StatusBadge = ({
       return (
         <Tooltip content={mediaLinkDescription}>
           <Badge badgeType="warning" href={mediaLink}>
-            {intl.formatMessage(is4k ? messages.status4k : messages.status, {
+            {intl.formatMessage(messages.status, {
               status: intl.formatMessage(globalMessages.pending),
             })}
           </Badge>
@@ -243,7 +230,7 @@ const StatusBadge = ({
       return (
         <Tooltip content={mediaLinkDescription}>
           <Badge badgeType="danger" href={mediaLink}>
-            {intl.formatMessage(is4k ? messages.status4k : messages.status, {
+            {intl.formatMessage(messages.status, {
               status:
                 statusLabelOverride ??
                 intl.formatMessage(globalMessages.blocklisted),
@@ -277,14 +264,11 @@ const StatusBadge = ({
               }`}
             >
               <span>
-                {intl.formatMessage(
-                  is4k ? messages.status4k : messages.status,
-                  {
-                    status: inProgress
-                      ? intl.formatMessage(globalMessages.processing)
-                      : intl.formatMessage(globalMessages.deleted),
-                  }
-                )}
+                {intl.formatMessage(messages.status, {
+                  status: inProgress
+                    ? intl.formatMessage(globalMessages.processing)
+                    : intl.formatMessage(globalMessages.deleted),
+                })}
               </span>
               {inProgress && (
                 <>

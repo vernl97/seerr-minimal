@@ -5,7 +5,6 @@ import PageTitle from '@app/components/Common/PageTitle';
 import ManageSlideOver from '@app/components/ManageSlideOver';
 import RequestButton from '@app/components/RequestButton';
 import StatusBadge from '@app/components/StatusBadge';
-import useSettings from '@app/hooks/useSettings';
 import { Permission, useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
@@ -45,7 +44,6 @@ interface MovieDetailsProps {
 }
 
 const MovieDetails = ({ movie }: MovieDetailsProps) => {
-  const settings = useSettings();
   const { hasPermission } = useUser();
   const router = useRouter();
   const intl = useIntl();
@@ -60,7 +58,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
     refreshInterval: refreshIntervalHelper(
       {
         downloadStatus: movie?.mediaInfo?.downloadStatus,
-        downloadStatus4k: movie?.mediaInfo?.downloadStatus4k,
       },
       15000
     ),
@@ -172,8 +169,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
   const canManage =
     hasPermission(Permission.MANAGE_REQUESTS) &&
     !!data.mediaInfo &&
-    (data.mediaInfo.status !== MediaStatus.UNKNOWN ||
-      data.mediaInfo.status4k !== MediaStatus.UNKNOWN);
+    data.mediaInfo.status !== MediaStatus.UNKNOWN;
 
   return (
     <div className="relative">
@@ -233,27 +229,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
               tmdbId={data.mediaInfo?.tmdbId}
               serviceUrl={data.mediaInfo?.serviceUrl}
             />
-            {settings.currentSettings.movie4kEnabled &&
-              hasPermission(
-                [
-                  Permission.MANAGE_REQUESTS,
-                  Permission.REQUEST_4K,
-                  Permission.REQUEST_4K_MOVIE,
-                ],
-                { type: 'or' }
-              ) && (
-                <StatusBadge
-                  status={data.mediaInfo?.status4k}
-                  downloadItem={data.mediaInfo?.downloadStatus4k}
-                  title={data.title}
-                  is4k
-                  inProgress={
-                    (data.mediaInfo?.downloadStatus4k ?? []).length > 0
-                  }
-                  tmdbId={data.mediaInfo?.tmdbId}
-                  serviceUrl={data.mediaInfo?.serviceUrl4k}
-                />
-              )}
           </div>
           <h1
             className="font-serif text-4xl font-medium leading-tight text-gray-100 sm:text-5xl"

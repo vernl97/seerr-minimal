@@ -19,15 +19,11 @@ radarrRoutes.post('/', async (req, res) => {
   const lastItem = settings.radarr[settings.radarr.length - 1];
   newRadarr.id = lastItem ? lastItem.id + 1 : 0;
 
-  // If we are setting this as the default, clear any previous defaults for the same type first
-  // ex: if is4k is true, it will only remove defaults for other servers that have is4k set to true
-  // and are the default
+  // If we are setting this as the default, clear any previous default first
   if (req.body.isDefault) {
-    settings.radarr
-      .filter((radarrInstance) => radarrInstance.is4k === req.body.is4k)
-      .forEach((radarrInstance) => {
-        radarrInstance.isDefault = false;
-      });
+    settings.radarr.forEach((radarrInstance) => {
+      radarrInstance.isDefault = false;
+    });
   }
 
   settings.radarr = [...settings.radarr, newRadarr];
@@ -87,15 +83,11 @@ radarrRoutes.put<{ id: string }, RadarrSettings, RadarrSettings>(
       return next({ status: '404', message: 'Settings instance not found' });
     }
 
-    // If we are setting this as the default, clear any previous defaults for the same type first
-    // ex: if is4k is true, it will only remove defaults for other servers that have is4k set to true
-    // and are the default
+    // If we are setting this as the default, clear any previous default first
     if (req.body.isDefault) {
-      settings.radarr
-        .filter((radarrInstance) => radarrInstance.is4k === req.body.is4k)
-        .forEach((radarrInstance) => {
-          radarrInstance.isDefault = false;
-        });
+      settings.radarr.forEach((radarrInstance) => {
+        radarrInstance.isDefault = false;
+      });
     }
 
     settings.radarr[radarrIndex] = {

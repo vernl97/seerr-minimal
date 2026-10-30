@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-A deliberately minimal fork of Seerr: users search for a **movie**, open a slim details page, request it, and see their requests. Admins approve/decline requests, manage users and configure Radarr and notifications. There is **no TV, no discover/trending/genres, no issues, watchlists, blocklist, override rules, Sonarr, Tautulli, Jellyfin or Emby**. Plex is used only for sign-in and importing users; movie availability comes **only from Radarr** (the Radarr scan marks movies available, the availability sync resets them when Radarr loses the file). Keep changes within this scope unless asked.
+A deliberately minimal fork of Seerr: users search for a **movie**, open a slim details page, request it, and see their requests. Admins approve/decline requests, manage users and configure Radarr. Users check request status on the site itself. There is **no TV, no discover/trending/genres, no issues, watchlists, blocklist, override rules, Sonarr, Tautulli, Jellyfin or Emby**, and also **no 4K requests, request quotas, advanced request options (per-request server/profile/folder/user), notifications of any kind (email, web push, Discord, …), password-reset emails, translations (English only), or Logs/Jobs/About settings pages**. Requests always go to the default Radarr server with its default profile and folder; admins set passwords for local users directly. Plex is used only for sign-in and importing users; movie availability comes **only from Radarr** (the Radarr scan marks movies available, the availability sync resets them when Radarr loses the file). Keep changes within this scope unless asked.
 
 It is a single Node process: a custom Express server (`server/`) that also serves a Next.js pages-router frontend (`src/`). Requires Node 22 and pnpm 10 (`preinstall` enforces pnpm; `devenv.nix` provides both).
 
@@ -24,8 +24,8 @@ pnpm test                                        # all server/**/*.test.ts and s
 pnpm test server/routes/request.test.ts          # single file
 pnpm test server/routes/request.test.ts -m "name pattern"
 
-pnpm i18n:extract        # regenerate src/i18n/locale/en.json and server/i18n/locale/en.json
-node bin/check-i18n.js   # fails if en.json files are out of sync with source
+pnpm i18n:extract        # regenerate src/i18n/locale/en.json
+node bin/check-i18n.js   # fails if en.json is out of sync with source
 
 pnpm migration:generate server/migration/sqlite/<Name>
 DB_TYPE=postgres pnpm migration:generate server/migration/postgres/<Name>
@@ -42,17 +42,17 @@ Postgres for local dev: `compose.postgres.yaml`. Commits follow Conventional Com
 - `server/routes/index.ts` wires sub-routers and applies `checkUser` + `isAuthenticated(Permission.X)` (`server/middleware/auth.ts`, bitflags in `server/lib/permissions.ts`; TV/issue/blocklist bits still exist in the enum because they are stored in the DB, but the UI no longer exposes them).
 - Request bodies still carry `mediaType`; `MediaRequest.request()` rejects anything but `movie`.
 
-**Database (`server/datasource.ts`)**: TypeORM with SQLite (default) or Postgres (`DB_TYPE=postgres`). Entities: `Media`, `MediaRequest`, `Session`, `User`, `UserPushSubscription`, `UserSettings`. Dev SQLite uses `synchronize: true`; production and Postgres use migrations, so **every schema change needs a migration in both `server/migration/sqlite/` and `server/migration/postgres/`**. `migration:generate` does not drop tables of deleted entities; add those drops by hand (see `*-MinimalMoviesOnly.ts`). Request side effects (sending to Radarr, notifications, status propagation) live in `server/subscriber/`.
+**Database (`server/datasource.ts`)**: TypeORM with SQLite (default) or Postgres (`DB_TYPE=postgres`). Entities: `Media`, `MediaRequest`, `Session`, `User`. Dev SQLite uses `synchronize: true`; production and Postgres use migrations, so **every schema change needs a migration in both `server/migration/sqlite/` and `server/migration/postgres/`**. `migration:generate` does not drop tables of deleted entities; add those drops by hand (see `*-MinimalMoviesOnly.ts` and `*-MinimalTrim.ts`). Request side effects (sending to Radarr, status propagation) live in `server/subscriber/`.
 
 **Settings (`server/lib/settings/`)**: JSON at `$CONFIG_DIRECTORY/settings.json` (default `config/settings.json`) via the `getSettings()` singleton. Shape changes to existing settings need a numbered migration in `server/lib/settings/migrations/` (the migrator requires the directory to contain at least one file).
 
-**Integrations**: `server/api/` holds TMDB, Radarr (`servarr/`), plex.tv (`plextv.ts`, sign-in and user import) and a minimal Plex server client (`plexapi.ts`, used only to resolve the server's machine ID); `server/lib/scanners/radarr` updates availability; `server/lib/notifications/agents/` has one class per agent.
+**Integrations**: `server/api/` holds TMDB, Radarr (`servarr/`), plex.tv (`plextv.ts`, sign-in and user import) and a minimal Plex server client (`plexapi.ts`, used only to resolve the server's machine ID); `server/lib/scanners/radarr` updates availability.
 
 **Frontend (`src/`)**: pages in `src/pages/` wrap components in `src/components/`. `components/Layout` is a top header (title, `NavLinks`, `SearchInput`, `ThemeToggle`, `UserDropdown`) plus `MobileMenu` at the bottom on phones; there is no sidebar. Home (`components/Home`) has the hero search with request counters, an admin "Waiting for approval" list (`RequestCard fluid`) and a poster grid (`Home/RequestPoster`, whose `requestState()` drives both the labels and the counters). Search uses `/api/v1/search` (movies only) through `useDiscover` + `ListView`. Data fetching is SWR against `/api/v1`; forms Formik + Yup. Imports use `@app/*` (→ `src/`) and `@server/*` (→ `server/`); ESLint forbids relative imports except within the same folder and enforces `import type`.
 
 **Styling and theme**: the look copies the owner's "server starter" site: Fraunces (headings, `font-serif`) and Figtree (body), loaded from Google Fonts in `src/pages/_document.tsx`; cream key-style primary buttons (`shadow-key`); status colours blue = available (`indigo-400`), ginger = on the way (`orange-400`), pink = declined/failed (`purple-400`), grey = pending. Tailwind's `white`, `gray`, `indigo`, `purple` and `orange` are **CSS variables** (`--c-*` RGB channels at the top of `src/styles/globals.css`) with a light palette on `:root` and a dark one for `prefers-color-scheme: dark` or `data-theme="dark"`. The gray scale is inverted in light mode (`gray-900` is always the page, `gray-200` always the main text), so keep using the existing classes rather than hex values, and draw overlays with `rgb(var(--c-gray-900) / <alpha>)` so they follow the theme. `ThemeToggle` stores an explicit choice in `localStorage.theme`; an inline script in `_document.tsx` applies it before first paint.
 
-**i18n**: strings are declared with `defineMessages(prefix, {...})` (`src/utils/defineMessages.ts`). After changing strings run `pnpm i18n:extract`. Only edit `en.json`; other locale files still carry stale upstream keys, which is harmless.
+**i18n**: strings are declared with `defineMessages(prefix, {...})` (`src/utils/defineMessages.ts`). After changing strings run `pnpm i18n:extract`. The app is English only: `src/i18n/locale/en.json` is the only locale file and `_app.tsx` imports it directly. The server has no translations.
 
 ## Deployment
 

@@ -20,21 +20,15 @@ const messages = defineMessages('components.Settings', {
   services: 'Services',
   radarrsettings: 'Radarr Settings',
   serviceSettingsDescription:
-    'Configure your {serverType} server(s) below. You can connect multiple {serverType} servers, but only two of them can be marked as defaults (one non-4K and one 4K). Administrators are able to override the server used to process new requests prior to approval.',
+    'Configure your {serverType} server(s) below. You can connect multiple {serverType} servers, but only one of them can be marked as default; new requests are sent there.',
   deleteserverconfirm: 'Are you sure you want to delete this server?',
   ssl: 'SSL',
   default: 'Default',
-  default4k: 'Default 4K',
-  is4k: '4K',
   address: 'Address',
   activeProfile: 'Active Profile',
   addradarr: 'Add Radarr Server',
   noDefaultServer:
     'At least one {serverType} server must be marked as default in order for {mediaType} requests to be processed.',
-  noDefaultNon4kServer:
-    'If you only have a single {serverType} server for both non-4K and 4K content (or if you only download 4K content), your {serverType} server should <strong>NOT</strong> be designated as a 4K server.',
-  noDefault4kServer:
-    'A 4K {serverType} server must be marked as default in order to enable users to submit 4K {mediaType} requests.',
   mediaTypeMovie: 'movie',
   deleteServer: 'Delete {serverType} Server',
 });
@@ -42,7 +36,6 @@ const messages = defineMessages('components.Settings', {
 interface ServerInstanceProps {
   name: string;
   isDefault?: boolean;
-  is4k?: boolean;
   hostname: string;
   port: number;
   isSSL?: boolean;
@@ -75,7 +68,6 @@ const ServerInstance = ({
   hostname,
   port,
   profileName,
-  is4k = false,
   isDefault = false,
   isSSL = false,
   externalUrl,
@@ -103,17 +95,7 @@ const ServerInstance = ({
                 {name}
               </a>
             </h3>
-            {isDefault && !is4k && (
-              <Badge>{intl.formatMessage(messages.default)}</Badge>
-            )}
-            {isDefault && is4k && (
-              <Badge>{intl.formatMessage(messages.default4k)}</Badge>
-            )}
-            {!isDefault && is4k && (
-              <Badge badgeType="warning">
-                {intl.formatMessage(messages.is4k)}
-              </Badge>
-            )}
+            {isDefault && <Badge>{intl.formatMessage(messages.default)}</Badge>}
             {isSSL && (
               <Badge badgeType="success">
                 {intl.formatMessage(messages.ssl)}
@@ -269,39 +251,14 @@ const SettingsServices = () => {
         {radarrData && !radarrError && (
           <>
             {radarrData.length > 0 &&
-              (!radarrData.some((radarr) => radarr.isDefault) ? (
+              !radarrData.some((radarr) => radarr.isDefault) && (
                 <Alert
                   title={intl.formatMessage(messages.noDefaultServer, {
                     serverType: 'Radarr',
                     mediaType: intl.formatMessage(messages.mediaTypeMovie),
                   })}
                 />
-              ) : !radarrData.some(
-                  (radarr) => radarr.isDefault && !radarr.is4k
-                ) ? (
-                <Alert
-                  title={intl.formatMessage(messages.noDefaultNon4kServer, {
-                    serverType: 'Radarr',
-                    strong: (msg: React.ReactNode) => (
-                      <strong className="font-semibold text-white">
-                        {msg}
-                      </strong>
-                    ),
-                  })}
-                />
-              ) : (
-                radarrData.some((radarr) => radarr.is4k) &&
-                !radarrData.some(
-                  (radarr) => radarr.isDefault && radarr.is4k
-                ) && (
-                  <Alert
-                    title={intl.formatMessage(messages.noDefault4kServer, {
-                      serverType: 'Radarr',
-                      mediaType: intl.formatMessage(messages.mediaTypeMovie),
-                    })}
-                  />
-                )
-              ))}
+              )}
             <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
               {radarrData.map((radarr) => (
                 <ServerInstance
@@ -312,7 +269,6 @@ const SettingsServices = () => {
                   profileName={radarr.activeProfileName}
                   isSSL={radarr.useSsl}
                   isDefault={radarr.isDefault}
-                  is4k={radarr.is4k}
                   externalUrl={radarr.externalUrl}
                   onEdit={() => setEditRadarrModal({ open: true, radarr })}
                   onDelete={() =>

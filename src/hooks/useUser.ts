@@ -1,7 +1,6 @@
 import { UserType } from '@server/constants/user';
 import type { PermissionCheckOptions } from '@server/lib/permissions';
 import { hasPermission, Permission } from '@server/lib/permissions';
-import type { NotificationAgentKey } from '@server/lib/settings';
 import { useRouter } from 'next/router';
 import type { MutatorCallback } from 'swr';
 import useSWR from 'swr';
@@ -11,7 +10,6 @@ export type { PermissionCheckOptions };
 
 export interface User {
   id: number;
-  warnings: string[];
   plexUsername?: string | null;
   username?: string;
   displayName: string;
@@ -22,19 +20,6 @@ export interface User {
   createdAt: Date;
   updatedAt: Date;
   requestCount: number;
-  settings?: UserSettings;
-}
-
-type NotificationAgentTypes = Record<NotificationAgentKey, number>;
-
-export interface UserSettings {
-  discoverRegion?: string;
-  streamingRegion?: string;
-  originalLanguage?: string;
-  locale?: string;
-  notificationTypes: Partial<NotificationAgentTypes>;
-  watchlistSyncMovies?: boolean;
-  watchlistSyncTv?: boolean;
 }
 
 interface UserHookResponse {
@@ -56,9 +41,7 @@ export const useUser = ({
   initialData,
 }: { id?: number; initialData?: User } = {}): UserHookResponse => {
   const router = useRouter();
-  const isAuthPage = /^\/(login|setup|resetpassword(?:\/|$))/.test(
-    router.pathname
-  );
+  const isAuthPage = /^\/(login|setup)/.test(router.pathname);
 
   const {
     data,

@@ -16,73 +16,19 @@ export const messages = defineMessages('components.PermissionEdit', {
   managerequestsDescription:
     'Grant permission to manage media requests. All requests made by a user with this permission will be automatically approved.',
   request: 'Request',
-  requestDescription: 'Grant permission to submit requests for non-4K media.',
+  requestDescription: 'Grant permission to submit requests for media.',
   requestMovies: 'Request Movies',
-  requestMoviesDescription:
-    'Grant permission to submit requests for non-4K movies.',
-  requestTv: 'Request Series',
-  requestTvDescription:
-    'Grant permission to submit requests for non-4K series.',
+  requestMoviesDescription: 'Grant permission to submit requests for movies.',
   autoapprove: 'Auto-Approve',
-  autoapproveDescription:
-    'Grant automatic approval for all non-4K media requests.',
+  autoapproveDescription: 'Grant automatic approval for all media requests.',
   autoapproveMovies: 'Auto-Approve Movies',
-  autoapproveMoviesDescription:
-    'Grant automatic approval for non-4K movie requests.',
-  autoapproveSeries: 'Auto-Approve Series',
-  autoapproveSeriesDescription:
-    'Grant automatic approval for non-4K series requests.',
-  autoapprove4k: 'Auto-Approve 4K',
-  autoapprove4kDescription:
-    'Grant automatic approval for all 4K media requests.',
-  autoapprove4kMovies: 'Auto-Approve 4K Movies',
-  autoapprove4kMoviesDescription:
-    'Grant automatic approval for 4K movie requests.',
-  autoapprove4kSeries: 'Auto-Approve 4K Series',
-  autoapprove4kSeriesDescription:
-    'Grant automatic approval for 4K series requests.',
-  request4k: 'Request 4K',
-  request4kDescription: 'Grant permission to submit requests for 4K media.',
-  request4kMovies: 'Request 4K Movies',
-  request4kMoviesDescription:
-    'Grant permission to submit requests for 4K movies.',
-  request4kTv: 'Request 4K Series',
-  request4kTvDescription: 'Grant permission to submit requests for 4K series.',
-  advancedrequest: 'Advanced Requests',
-  advancedrequestDescription:
-    'Grant permission to modify advanced media request options.',
-  autorequest: 'Auto-Request',
-  autorequestDescription:
-    'Grant permission to automatically submit requests for non-4K media via Plex Watchlist.',
-  autorequestMovies: 'Auto-Request Movies',
-  autorequestMoviesDescription:
-    'Grant permission to automatically submit requests for non-4K movies via Plex Watchlist.',
-  autorequestSeries: 'Auto-Request Series',
-  autorequestSeriesDescription:
-    'Grant permission to automatically submit requests for non-4K series via Plex Watchlist.',
+  autoapproveMoviesDescription: 'Grant automatic approval for movie requests.',
   viewrequests: 'View Requests',
   viewrequestsDescription:
     'Grant permission to view media requests submitted by other users.',
-  manageissues: 'Manage Issues',
-  manageissuesDescription: 'Grant permission to manage media issues.',
-  createissues: 'Report Issues',
-  createissuesDescription: 'Grant permission to report media issues.',
-  viewissues: 'View Issues',
-  viewissuesDescription:
-    'Grant permission to view media issues reported by other users.',
   viewrecent: 'View Recently Added',
   viewrecentDescription:
     'Grant permission to view the list of recently added media.',
-  viewwatchlists: 'View {mediaServerName} Watchlists',
-  viewwatchlistsDescription:
-    "Grant permission to view other users' {mediaServerName} Watchlists.",
-  manageblocklist: 'Manage Blocklist',
-  manageblocklistDescription: 'Grant permission to manage blocklisted media.',
-  blocklistedItems: 'Blocklist media.',
-  blocklistedItemsDescription: 'Grant permission to blocklist media.',
-  viewblocklistedItems: 'View blocklisted media.',
-  viewblocklistedItemsDescription:
-    'Grant permission to view blocklisted media.',
 });
 
 interface PermissionEditProps {
@@ -119,12 +65,6 @@ export const PermissionEdit = ({
       description: intl.formatMessage(messages.managerequestsDescription),
       permission: Permission.MANAGE_REQUESTS,
       children: [
-        {
-          id: 'advancedrequest',
-          name: intl.formatMessage(messages.advancedrequest),
-          description: intl.formatMessage(messages.advancedrequestDescription),
-          permission: Permission.REQUEST_ADVANCED,
-        },
         {
           id: 'viewrequests',
           name: intl.formatMessage(messages.viewrequests),
@@ -170,47 +110,6 @@ export const PermissionEdit = ({
           requires: [
             {
               permissions: [Permission.REQUEST, Permission.REQUEST_MOVIE],
-              type: 'or',
-            },
-          ],
-        },
-      ],
-    },
-    {
-      id: 'request4k',
-      name: intl.formatMessage(messages.request4k),
-      description: intl.formatMessage(messages.request4kDescription),
-      permission: Permission.REQUEST_4K,
-      children: [
-        {
-          id: 'request4k-movies',
-          name: intl.formatMessage(messages.request4kMovies),
-          description: intl.formatMessage(messages.request4kMoviesDescription),
-          permission: Permission.REQUEST_4K_MOVIE,
-        },
-      ],
-    },
-    {
-      id: 'autoapprove4k',
-      name: intl.formatMessage(messages.autoapprove4k),
-      description: intl.formatMessage(messages.autoapprove4kDescription),
-      permission: Permission.AUTO_APPROVE_4K,
-      requires: [
-        {
-          permissions: [Permission.REQUEST_4K],
-        },
-      ],
-      children: [
-        {
-          id: 'autoapprove4k-movies',
-          name: intl.formatMessage(messages.autoapprove4kMovies),
-          description: intl.formatMessage(
-            messages.autoapprove4kMoviesDescription
-          ),
-          permission: Permission.AUTO_APPROVE_4K_MOVIE,
-          requires: [
-            {
-              permissions: [Permission.REQUEST_4K, Permission.REQUEST_4K_MOVIE],
               type: 'or',
             },
           ],

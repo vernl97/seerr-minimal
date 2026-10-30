@@ -33,10 +33,6 @@ export const checkUser: Middleware = async (req, _res, next) => {
     req.user = user;
   }
 
-  req.locale = user?.settings?.locale
-    ? user.settings.locale
-    : settings.main.locale;
-
   next();
 };
 

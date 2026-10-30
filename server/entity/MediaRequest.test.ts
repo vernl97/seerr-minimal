@@ -4,11 +4,9 @@ import { beforeEach, describe, it, mock } from 'node:test';
 import ExternalAPI from '@server/api/externalapi';
 import { MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
-import Media from '@server/entity/Media';
 import {
   DuplicateMediaRequestError,
   MediaRequest,
-  QuotaRestrictedError,
 } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import { Permission } from '@server/lib/permissions';
@@ -37,23 +35,16 @@ const externalApiGetMock = mock.method(
   }
 ).mock;
 
-mock.method(MediaRequest, 'sendNotification', async () => undefined);
-
 setupTestDb();
 
 beforeEach(() => {
   externalApiGetMock.resetCalls();
 });
 
-async function seedRequester(movieQuotaLimit: number): Promise<User> {
-  const userRepository = getRepository(User);
-
-  const requester = await userRepository.findOneOrFail({
+async function seedRequester(): Promise<User> {
+  return getRepository(User).findOneOrFail({
     where: { email: 'demo@seerr.dev' },
   });
-  requester.movieQuotaLimit = movieQuotaLimit;
-
-  return userRepository.save(requester);
 }
 
 async function createRequester(
@@ -66,10 +57,7 @@ async function createRequester(
 function requestMovies(mediaIds: number[], requester: User) {
   return Promise.allSettled(
     mediaIds.map((mediaId) =>
-      MediaRequest.request(
-        { mediaId, mediaType: MediaType.MOVIE, is4k: false },
-        requester
-      )
+      MediaRequest.request({ mediaId, mediaType: MediaType.MOVIE }, requester)
     )
   );
 }
@@ -81,22 +69,9 @@ function rejections(results: PromiseSettledResult<MediaRequest>[]) {
 }
 
 describe('MediaRequest.request', () => {
-  it('rejects the second of two concurrent requests at the movie quota', async () => {
-    const requestRepository = getRepository(MediaRequest);
-    const requester = await seedRequester(1);
-
-    const results = await requestMovies([11111, 22222], requester);
-    const rejected = rejections(results);
-
-    assert.strictEqual(rejected.length, 1);
-    assert.ok(rejected[0].reason instanceof QuotaRestrictedError);
-    assert.strictEqual(await requestRepository.count(), 1);
-    assert.strictEqual(externalApiGetMock.callCount(), 1);
-  });
-
   it('rejects a concurrent duplicate request for the same movie', async () => {
     const requestRepository = getRepository(MediaRequest);
-    const requester = await seedRequester(5);
+    const requester = await seedRequester();
 
     const results = await requestMovies([33333, 33333], requester);
     const rejected = rejections(results);
@@ -107,9 +82,9 @@ describe('MediaRequest.request', () => {
     assert.strictEqual(externalApiGetMock.callCount(), 2);
   });
 
-  it('rejects a duplicate request that omits is4k', async () => {
+  it('rejects a sequential duplicate request for the same movie', async () => {
     const requestRepository = getRepository(MediaRequest);
-    const requester = await seedRequester(5);
+    const requester = await seedRequester();
     const body = { mediaId: 66666, mediaType: MediaType.MOVIE };
 
     await MediaRequest.request(body, requester);
@@ -123,13 +98,13 @@ describe('MediaRequest.request', () => {
 
   it('rejects a concurrent duplicate request from a different user', async () => {
     const requestRepository = getRepository(MediaRequest);
-    const requester = await seedRequester(5);
+    const requester = await seedRequester();
     const otherRequester = await createRequester('second@seerr.dev');
 
     const results = await Promise.allSettled(
       [requester, otherRequester].map((user) =>
         MediaRequest.request(
-          { mediaId: 44444, mediaType: MediaType.MOVIE, is4k: false },
+          { mediaId: 44444, mediaType: MediaType.MOVIE },
           user
         )
       )
@@ -139,36 +114,5 @@ describe('MediaRequest.request', () => {
     assert.strictEqual(rejected.length, 1);
     assert.ok(rejected[0].reason instanceof DuplicateMediaRequestError);
     assert.strictEqual(await requestRepository.count(), 1);
-  });
-
-  it('creates one media row for concurrent 4k and non-4k requests', async () => {
-    const mediaRepository = getRepository(Media);
-    const requestRepository = getRepository(MediaRequest);
-    const requester = await seedRequester(5);
-    const otherRequester = await createRequester(
-      'second@seerr.dev',
-      Permission.REQUEST_4K
-    );
-
-    const results = await Promise.allSettled(
-      [
-        [requester, false],
-        [otherRequester, true],
-      ].map(([user, is4k]) =>
-        MediaRequest.request(
-          { mediaId: 88888, mediaType: MediaType.MOVIE, is4k: is4k as boolean },
-          user as User
-        )
-      )
-    );
-
-    assert.strictEqual(rejections(results).length, 0);
-    assert.strictEqual(await requestRepository.count(), 2);
-    assert.strictEqual(
-      await mediaRepository.count({
-        where: { tmdbId: 88888, mediaType: MediaType.MOVIE },
-      }),
-      1
-    );
   });
 });

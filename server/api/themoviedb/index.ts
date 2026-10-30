@@ -1,7 +1,6 @@
 import ExternalAPI from '@server/api/externalapi';
 import type { CacheStore } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
-import { getSettings } from '@server/lib/settings';
 import { sortBy } from 'lodash';
 import type {
   TmdbCollection,
@@ -194,7 +193,7 @@ class TheMovieDb extends ExternalAPI {
         },
       }
     );
-    this.locale = getSettings().main?.locale || 'en';
+    this.locale = 'en';
     this.discoverRegion = discoverRegion;
     this.originalLanguage = originalLanguage;
   }

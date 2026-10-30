@@ -9,11 +9,9 @@ import {
 import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
-import notificationManager, { Notification } from '@server/lib/notifications';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { withNestedTransaction } from '@server/utils/nestedTransaction';
-import { isEqual, truncate } from 'lodash';
 import type {
   EntityManager,
   EntitySubscriberInterface,
@@ -35,65 +33,6 @@ const sanitizeDisplayName = (displayName: string): string => {
 
 @EventSubscriber()
 export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRequest> {
-  private async notifyAvailableMovie(
-    entity: MediaRequest,
-    event?: UpdateEvent<MediaRequest>
-  ) {
-    // Get fresh media state using event manager
-    let latestMedia: Media | null = null;
-    if (event?.manager) {
-      latestMedia = await event.manager.findOne(Media, {
-        where: { id: entity.media.id },
-      });
-    }
-    if (!latestMedia) {
-      const mediaRepository = getRepository(Media);
-      latestMedia = await mediaRepository.findOne({
-        where: { id: entity.media.id },
-      });
-    }
-
-    // Check availability using fresh media state
-    if (
-      !latestMedia ||
-      latestMedia[entity.is4k ? 'status4k' : 'status'] !== MediaStatus.AVAILABLE
-    ) {
-      return;
-    }
-
-    const tmdb = new TheMovieDb();
-
-    try {
-      const movie = await tmdb.getMovie({
-        movieId: entity.media.tmdbId,
-      });
-
-      notificationManager.sendNotification(Notification.MEDIA_AVAILABLE, {
-        event: `${entity.is4k ? '4K ' : ''}Movie Request Now Available`,
-        notifyAdmin: false,
-        notifySystem: true,
-        notifyUser: entity.requestedBy,
-        subject: `${movie.title}${
-          movie.release_date ? ` (${movie.release_date.slice(0, 4)})` : ''
-        }`,
-        message: truncate(movie.overview, {
-          length: 500,
-          separator: /\s/,
-          omission: '…',
-        }),
-        media: latestMedia,
-        image: `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`,
-        request: entity,
-      });
-    } catch (e) {
-      logger.error('Something went wrong sending media notification(s)', {
-        label: 'Notifications',
-        errorMessage: e.message,
-        mediaId: entity.id,
-      });
-    }
-  }
-
   public async sendToRadarr(
     entity: MediaRequest,
     manager: EntityManager
@@ -117,35 +56,13 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           return;
         }
 
-        let radarrSettings = settings.radarr.find(
-          (radarr) => radarr.isDefault && radarr.is4k === entity.is4k
+        const radarrSettings = settings.radarr.find(
+          (radarr) => radarr.isDefault
         );
-
-        if (
-          entity.serverId !== null &&
-          entity.serverId >= 0 &&
-          radarrSettings?.id !== entity.serverId
-        ) {
-          radarrSettings = settings.radarr.find(
-            (radarr) => radarr.id === entity.serverId
-          );
-          logger.info(
-            `Request has an override server: ${radarrSettings?.name}`,
-            {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-            }
-          );
-        }
 
         if (!radarrSettings) {
           logger.warn(
-            `There is no default ${
-              entity.is4k ? '4K ' : ''
-            }Radarr server configured. Did you set any of your ${
-              entity.is4k ? '4K ' : ''
-            }Radarr servers as default?`,
+            'There is no default Radarr server configured. Did you set any of your Radarr servers as default?',
             {
               label: 'Media Request',
               requestId: entity.id,
@@ -155,47 +72,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           return;
         }
 
-        let rootFolder = radarrSettings.activeDirectory;
-        let qualityProfile = radarrSettings.activeProfileId;
-        let tags = radarrSettings.tags ? [...radarrSettings.tags] : [];
-
-        if (
-          entity.rootFolder &&
-          entity.rootFolder !== '' &&
-          entity.rootFolder !== radarrSettings.activeDirectory
-        ) {
-          rootFolder = entity.rootFolder;
-          logger.info(`Request has an override root folder: ${rootFolder}`, {
-            label: 'Media Request',
-            requestId: entity.id,
-            mediaId: entity.media.id,
-          });
-        }
-
-        if (
-          entity.profileId &&
-          entity.profileId !== radarrSettings.activeProfileId
-        ) {
-          qualityProfile = entity.profileId;
-          logger.info(
-            `Request has an override quality profile ID: ${qualityProfile}`,
-            {
-              label: 'Media Request',
-              requestId: entity.id,
-              mediaId: entity.media.id,
-            }
-          );
-        }
-
-        if (entity.tags && !isEqual(entity.tags, radarrSettings.tags)) {
-          tags = entity.tags;
-          logger.info(`Request has override tags`, {
-            label: 'Media Request',
-            requestId: entity.id,
-            mediaId: entity.media.id,
-            tagIds: tags,
-          });
-        }
+        const tags = radarrSettings.tags ? [...radarrSettings.tags] : [];
 
         const media = await mediaRepository.findOne({
           where: { id: entity.media.id },
@@ -210,9 +87,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           return;
         }
 
-        if (
-          media[entity.is4k ? 'status4k' : 'status'] === MediaStatus.AVAILABLE
-        ) {
+        if (media.status === MediaStatus.AVAILABLE) {
           logger.warn('Media already exists, marking request as COMPLETED', {
             label: 'Media Request',
             requestId: entity.id,
@@ -278,9 +153,9 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         }
 
         const radarrMovieOptions: RadarrMovieOptions = {
-          profileId: qualityProfile,
-          qualityProfileId: qualityProfile,
-          rootFolderPath: rootFolder,
+          profileId: radarrSettings.activeProfileId,
+          qualityProfileId: radarrSettings.activeProfileId,
+          rootFolderPath: radarrSettings.activeDirectory,
           minimumAvailability: radarrSettings.minimumAvailability,
           title: movie.title,
           tmdbId: movie.id,
@@ -305,13 +180,9 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
               throw new Error('Media data not found');
             }
 
-            media[entity.is4k ? 'externalServiceId4k' : 'externalServiceId'] =
-              radarrMovie.id;
-            media[
-              entity.is4k ? 'externalServiceSlug4k' : 'externalServiceSlug'
-            ] = radarrMovie.titleSlug;
-            media[entity.is4k ? 'serviceId4k' : 'serviceId'] =
-              radarrSettings?.id;
+            media.externalServiceId = radarrMovie.id;
+            media.externalServiceSlug = radarrMovie.titleSlug;
+            media.serviceId = radarrSettings.id;
             await mediaRepository.save(media);
           })
           .catch(async () => {
@@ -342,19 +213,11 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
                 radarrMovieOptions,
               }
             );
-
-            MediaRequest.sendNotification(
-              entity,
-              media,
-              Notification.MEDIA_FAILED
-            );
           })
           .finally(() => {
             radarr.clearCache({
               tmdbId: movie.id,
-              externalId: entity.is4k
-                ? media.externalServiceId4k
-                : media.externalServiceId,
+              externalId: media.externalServiceId,
             });
           });
         logger.info('Sent request to Radarr', {
@@ -382,12 +245,6 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
               errorMessage: e.message,
             }
           );
-
-          MediaRequest.sendNotification(
-            entity,
-            media,
-            Notification.MEDIA_FAILED
-          );
         }
       }
     }
@@ -410,24 +267,22 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
       return;
     }
 
-    const statusKey = entity.is4k ? 'status4k' : 'status';
-
     if (
       entity.status === MediaRequestStatus.APPROVED &&
       // Do not update the status if the item is already partially available or available
-      media[statusKey] !== MediaStatus.AVAILABLE &&
-      media[statusKey] !== MediaStatus.PARTIALLY_AVAILABLE &&
-      media[statusKey] !== MediaStatus.PROCESSING
+      media.status !== MediaStatus.AVAILABLE &&
+      media.status !== MediaStatus.PARTIALLY_AVAILABLE &&
+      media.status !== MediaStatus.PROCESSING
     ) {
-      media[statusKey] = MediaStatus.PROCESSING;
+      media.status = MediaStatus.PROCESSING;
       await mediaRepository.save(media);
     }
 
     if (
       entity.status === MediaRequestStatus.DECLINED &&
-      media[statusKey] !== MediaStatus.DELETED
+      media.status !== MediaStatus.DELETED
     ) {
-      media[statusKey] = MediaStatus.UNKNOWN;
+      media.status = MediaStatus.UNKNOWN;
       await mediaRepository.save(media);
     }
   }
@@ -443,50 +298,26 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
     const hasActive = fullMedia.requests.some(
       (request) =>
-        !request.is4k &&
-        request.status !== MediaRequestStatus.COMPLETED &&
-        request.status !== MediaRequestStatus.DECLINED
-    );
-    const hasActive4k = fullMedia.requests.some(
-      (request) =>
-        request.is4k &&
         request.status !== MediaRequestStatus.COMPLETED &&
         request.status !== MediaRequestStatus.DECLINED
     );
 
-    const needsStatusUpdate =
+    if (
       !hasActive &&
       fullMedia.status !== MediaStatus.AVAILABLE &&
-      fullMedia.status !== MediaStatus.PARTIALLY_AVAILABLE;
-
-    const needs4kStatusUpdate =
-      !hasActive4k &&
-      fullMedia.status4k !== MediaStatus.AVAILABLE &&
-      fullMedia.status4k !== MediaStatus.PARTIALLY_AVAILABLE;
-
-    if (needsStatusUpdate || needs4kStatusUpdate) {
+      fullMedia.status !== MediaStatus.PARTIALLY_AVAILABLE
+    ) {
       // Re-fetch WITHOUT requests to avoid cascade issues on save
       const cleanMedia = await manager.findOneOrFail(Media, {
         where: { id: entity.media.id },
       });
 
-      if (needsStatusUpdate) {
-        const hadCompleted = fullMedia.requests.some(
-          (r) => !r.is4k && r.status === MediaRequestStatus.COMPLETED
-        );
-        cleanMedia.status = hadCompleted
-          ? MediaStatus.DELETED
-          : MediaStatus.UNKNOWN;
-      }
-
-      if (needs4kStatusUpdate) {
-        const hadCompleted4k = fullMedia.requests.some(
-          (r) => r.is4k && r.status === MediaRequestStatus.COMPLETED
-        );
-        cleanMedia.status4k = hadCompleted4k
-          ? MediaStatus.DELETED
-          : MediaStatus.UNKNOWN;
-      }
+      const hadCompleted = fullMedia.requests.some(
+        (r) => r.status === MediaRequestStatus.COMPLETED
+      );
+      cleanMedia.status = hadCompleted
+        ? MediaStatus.DELETED
+        : MediaStatus.UNKNOWN;
 
       await manager.save(cleanMedia);
     }
@@ -511,10 +342,6 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
       await withNestedTransaction(event.manager, async (manager) => {
         await this.updateParentStatus(manager, event.entity as MediaRequest);
       });
-
-      if (event.entity.status === MediaRequestStatus.COMPLETED) {
-        await this.notifyAvailableMovie(event.entity as MediaRequest, event);
-      }
     } catch (e) {
       logger.error(
         'Error while updating parent status in afterUpdate subscriber',

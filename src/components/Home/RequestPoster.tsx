@@ -20,7 +20,7 @@ export type RequestState = 'available' | 'onTheWay' | 'pending' | 'problem';
 export const requestState = (
   request: NonFunctionProperties<MediaRequest>
 ): RequestState => {
-  const mediaStatus = request.media[request.is4k ? 'status4k' : 'status'];
+  const mediaStatus = request.media.status;
 
   if (
     request.status === MediaRequestStatus.DECLINED ||
@@ -53,10 +53,8 @@ const RequestPoster = ({ request }: RequestPosterProps) => {
     inView ? `/api/v1/movie/${request.media.tmdbId}` : null
   );
 
-  const mediaStatus = request.media[request.is4k ? 'status4k' : 'status'];
-  const downloading =
-    (request.media[request.is4k ? 'downloadStatus4k' : 'downloadStatus'] ?? [])
-      .length > 0;
+  const mediaStatus = request.media.status;
+  const downloading = (request.media.downloadStatus ?? []).length > 0;
 
   // Same colour language as the server starter: blue when it's there,
   // ginger while it's on its way, pink when something went wrong
@@ -106,7 +104,7 @@ const RequestPoster = ({ request }: RequestPosterProps) => {
           <span
             className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold ${toneClass[tone]}`}
           >
-            {request.is4k ? `4K ${label}` : label}
+            {label}
           </span>
         </div>
         <div className="mt-2 truncate text-sm font-semibold text-gray-200">

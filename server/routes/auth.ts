@@ -9,7 +9,6 @@ import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { Router } from 'express';
-import validator from 'validator';
 
 const authRoutes = Router();
 
@@ -25,26 +24,7 @@ authRoutes.get('/me', isAuthenticated(), async (req, res) => {
     where: { id: req.user.id },
   });
 
-  // check if email is required in settings and if user has an valid email
-  const settings = await getSettings();
-  if (
-    settings.notifications.agents.email.options.userEmailRequired &&
-    !validator.isEmail(user.email, { require_tld: false })
-  ) {
-    user.warnings.push('userEmailRequired');
-    logger.warn(`User ${user.username} has no valid email address`);
-  }
-
-  return res.status(200).json({
-    ...user.toJSON(),
-    settings: user.settings && {
-      locale: user.settings.locale,
-      discoverRegion: user.settings.discoverRegion,
-      streamingRegion: user.settings.streamingRegion,
-      originalLanguage: user.settings.originalLanguage,
-      notificationTypes: user.settings.notificationTypes,
-    },
-  });
+  return res.status(200).json(user);
 });
 
 authRoutes.post('/plex', async (req, res, next) => {
@@ -311,100 +291,6 @@ authRoutes.post('/logout', async (req, res, next) => {
     });
     next({ status: 500, message: 'Error during logout process.' });
   }
-});
-
-authRoutes.post('/reset-password', async (req, res, next) => {
-  const userRepository = getRepository(User);
-  const body = req.body as { email?: string };
-
-  if (!body.email) {
-    return next({
-      status: 500,
-      message: 'Email address required.',
-    });
-  }
-
-  const user = await userRepository
-    .createQueryBuilder('user')
-    .where('user.email = :email', { email: body.email.toLowerCase() })
-    .getOne();
-
-  if (user) {
-    await user.resetPassword();
-    await userRepository.save(user);
-    logger.info('Successfully sent password reset link', {
-      label: 'API',
-      ip: req.ip,
-      email: body.email,
-    });
-  } else {
-    logger.error('Something went wrong sending password reset link', {
-      label: 'API',
-      ip: req.ip,
-      email: body.email,
-    });
-  }
-
-  return res.status(200).json({ status: 'ok' });
-});
-
-authRoutes.post('/reset-password/:guid', async (req, res, next) => {
-  const userRepository = getRepository(User);
-
-  if (!req.body.password || req.body.password?.length < 8) {
-    logger.warn('Failed password reset attempt using invalid new password', {
-      label: 'API',
-      ip: req.ip,
-      guid: req.params.guid,
-    });
-    return next({
-      status: 500,
-      message: 'Password must be at least 8 characters long.',
-    });
-  }
-
-  const user = await userRepository.findOne({
-    where: { resetPasswordGuid: req.params.guid },
-  });
-
-  if (!user) {
-    logger.warn('Failed password reset attempt using invalid recovery link', {
-      label: 'API',
-      ip: req.ip,
-      guid: req.params.guid,
-    });
-    return next({
-      status: 500,
-      message: 'Invalid password reset link.',
-    });
-  }
-
-  if (
-    !user.recoveryLinkExpirationDate ||
-    user.recoveryLinkExpirationDate <= new Date()
-  ) {
-    logger.warn('Failed password reset attempt using expired recovery link', {
-      label: 'API',
-      ip: req.ip,
-      guid: req.params.guid,
-      email: user.email,
-    });
-    return next({
-      status: 500,
-      message: 'Invalid password reset link.',
-    });
-  }
-  user.recoveryLinkExpirationDate = null;
-  await user.setPassword(req.body.password);
-  await userRepository.save(user);
-  logger.info('Successfully reset password', {
-    label: 'API',
-    ip: req.ip,
-    guid: req.params.guid,
-    email: user.email,
-  });
-
-  return res.status(200).json({ status: 'ok' });
 });
 
 export default authRoutes;
