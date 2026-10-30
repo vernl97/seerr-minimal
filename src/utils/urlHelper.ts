@@ -1,9 +1,7 @@
-import { Address6 } from 'ip-address';
-
 export function getHostAndPort(): string {
   let host = process.env.HOST || 'localhost';
-  if (Address6.isValid(host)) {
-    // If host is an IPv6 literal it needs to be placed in square brackets
+  // Only IPv6 literals contain a colon, and they need square brackets
+  if (host.includes(':') && !host.startsWith('[')) {
     host = `[${host}]`;
   }
 

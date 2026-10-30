@@ -1,54 +1,40 @@
 // Runs unit tests using the `node:test` runner.
 
-import { Command, Option } from 'commander';
 import { createWriteStream } from 'node:fs';
 import { glob } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { run } from 'node:test';
 import * as reporters from 'node:test/reporters';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 const resolveImport = (specifier: string) =>
   fileURLToPath(import.meta.resolve(specifier));
 const BASE_DIR = join(import.meta.dirname, '../..');
 
-const program = new Command();
-program
-  .name('test')
-  .argument('[file...]', 'Test file(s) to run (default: all)')
-  .option(
-    '-m, --test-name-pattern <pattern>',
-    'Run tests matching the given pattern',
-    (v, acc: string[]) => [...acc, v],
-    [] as string[]
-  )
-  .option(
-    '--test-reporter <reporter>',
-    'Test reporter to use (repeatable)',
-    (v, acc: string[]) => [...acc, v],
-    [] as string[]
-  )
-  .option(
-    '--test-reporter-destination <dest>',
-    'Test reporter destination: stdout, stderr, or a file path (repeatable)',
-    (v, acc: string[]) => [...acc, v],
-    [] as string[]
-  )
-  .option(
-    '--coverage, --experimental-test-coverage',
-    'Enable code coverage collection'
-  )
-  // ignore additional options passed by vscode test runner
-  .addOption(new Option('--test').hideHelp())
-  .parse();
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    // Run tests matching the given pattern
+    'test-name-pattern': { type: 'string', short: 'm', multiple: true },
+    'test-reporter': { type: 'string', multiple: true },
+    // stdout, stderr, or a file path
+    'test-reporter-destination': { type: 'string', multiple: true },
+    coverage: { type: 'boolean' },
+    'experimental-test-coverage': { type: 'boolean' },
+    // Passed by the VS Code test runner
+    test: { type: 'boolean' },
+  },
+});
 
-const positionals: string[] = program.args;
-const opts = program.opts<{
-  testNamePattern: string[];
-  testReporter: string[];
-  testReporterDestination: string[];
-  experimentalTestCoverage: boolean;
-}>();
+const opts = {
+  testNamePattern: values['test-name-pattern'] ?? [],
+  testReporter: values['test-reporter'] ?? [],
+  testReporterDestination: values['test-reporter-destination'] ?? [],
+  experimentalTestCoverage: !!(
+    values.coverage || values['experimental-test-coverage']
+  ),
+};
 
 let files: string[];
 
