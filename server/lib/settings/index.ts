@@ -59,17 +59,6 @@ export interface MainSettings {
   trustProxy: boolean;
 }
 
-export interface ProxySettings {
-  enabled: boolean;
-  hostname: string;
-  port: number;
-  useSsl: boolean;
-  user: string;
-  password: string;
-  bypassFilter: string;
-  bypassLocalAddresses: boolean;
-}
-
 interface PublicSettings {
   initialized: boolean;
 }

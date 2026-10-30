@@ -169,30 +169,9 @@
     height: calc(4rem + env(safe-area-inset-top));
   }
 
-  .sidebar {
-    @apply border-r border-gray-700;
-    padding-top: env(safe-area-inset-top);
-    padding-left: env(safe-area-inset-left);
-    background: rgb(var(--c-gray-900));
-  }
-
   .slideover {
     padding-top: calc(0.75rem + env(safe-area-inset-top)) !important;
     padding-bottom: calc(0.75rem + env(safe-area-inset-top)) !important;
-  }
-
-  .sidebar-close-button {
-    top: env(safe-area-inset-top);
-  }
-
-  .server-type-button {
-    @apply rounded-md border border-gray-500 bg-gray-700 px-4 py-2 text-white transition duration-150 ease-in-out hover:bg-gray-500;
-  }
-  .jellyfin-server svg {
-    @apply h-6 w-6;
-  }
-  .emby-server svg {
-    @apply h-7 w-7;
   }
 
   ul.cards-vertical,
@@ -208,35 +187,8 @@
     grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
   }
 
-  .provider-icons {
-    grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr));
-  }
-
   .service-error-banner {
     @apply mb-2 flex items-center gap-2 rounded-md border border-yellow-500 bg-yellow-500/20 px-3 py-2 text-sm text-yellow-200;
-  }
-
-  .media-page {
-    @apply relative -mx-4 bg-cover bg-center px-4;
-    margin-top: calc(-4rem - env(safe-area-inset-top));
-    padding-top: calc(4rem + env(safe-area-inset-top));
-  }
-
-  .media-page-bg-image {
-    @apply absolute inset-0 h-full w-full;
-    z-index: -10;
-  }
-
-  .media-header {
-    @apply flex flex-col items-center pt-4 xl:flex-row xl:items-end;
-  }
-
-  .media-poster {
-    @apply w-32 overflow-hidden rounded shadow md:w-44 md:rounded-lg md:shadow-2xl xl:mr-4 xl:w-52;
-  }
-
-  .media-status {
-    @apply mb-2 space-x-2;
   }
 
   .media-title {
@@ -247,44 +199,8 @@
     @apply text-2xl font-bold xl:text-4xl;
   }
 
-  h1 .media-year {
-    @apply text-2xl;
-  }
-
-  .media-attributes {
-    @apply mt-1 flex flex-wrap items-center justify-center space-x-1 text-xs text-gray-300 sm:text-sm xl:mt-0 xl:justify-start xl:text-base;
-  }
-
-  .media-attributes a {
-    @apply transition duration-300 hover:text-white hover:underline;
-  }
-
-  .media-actions {
-    @apply relative mt-4 flex flex-shrink-0 flex-wrap items-center justify-center sm:flex-nowrap sm:justify-end xl:mt-0;
-  }
-
-  .media-actions > * {
-    @apply mb-3 sm:mb-0;
-  }
-
-  .media-overview {
-    @apply flex flex-col pb-4 pt-8 text-white lg:flex-row;
-  }
-
-  .media-overview-left {
-    @apply flex-1 lg:mr-8;
-  }
-
   .tagline {
     @apply mb-4 text-xl italic text-gray-400 lg:text-2xl;
-  }
-
-  .media-overview h2 {
-    @apply text-xl font-bold text-gray-300 sm:text-2xl;
-  }
-
-  .media-overview p {
-    @apply pt-2 text-sm text-gray-400 sm:text-base;
   }
 
   ul.media-crew {
@@ -299,30 +215,6 @@
   .media-fact-value a,
   .media-fact-value button {
     @apply font-normal text-gray-400 transition duration-300 hover:text-gray-100 hover:underline;
-  }
-
-  .media-overview-right {
-    @apply mt-8 w-full lg:mt-0 lg:w-80;
-  }
-
-  .media-facts {
-    @apply rounded-lg border border-gray-700 bg-gray-900 text-sm font-bold text-gray-300 shadow;
-  }
-
-  .media-fact {
-    @apply flex justify-between border-b border-gray-700 px-4 py-2 last:border-b-0;
-  }
-
-  .media-fact-value {
-    @apply ml-2 text-right text-sm font-normal text-gray-400;
-  }
-
-  .media-ratings {
-    @apply flex items-center justify-center space-x-5 border-b border-gray-700 px-4 py-2 font-medium last:border-b-0;
-  }
-
-  .media-rating {
-    @apply flex items-center space-x-1;
   }
 
   .error-message {
@@ -489,26 +381,6 @@
     width: 360px;
   }
 
-  .datepicker-wrapper > button {
-    @apply top-0;
-  }
-
-  .datepicker-wrapper > div {
-    @apply fixed left-0 right-0 w-full px-4 md:w-auto;
-  }
-
-  .datepicker-wrapper > div > div:nth-child(2) > div {
-    @apply !flex-col;
-  }
-
-  .datepicker-wrapper > div > div:nth-child(2) > div > div > div {
-    @apply !w-full !min-w-full;
-  }
-
-  .datepicker-wrapper > div > div:first-child {
-    @apply hidden;
-  }
-
   input[type='range']::-webkit-slider-thumb {
     @apply rounded-full border-0 bg-indigo-500;
     pointer-events: all;
@@ -527,29 +399,8 @@
 }
 
 @layer utilities {
-  .absolute-top-shift {
-    top: calc(-4rem - env(safe-area-inset-top));
-  }
-
-  .absolute-bottom-shift {
-    bottom: calc(5rem + env(safe-area-inset-bottom));
-  }
-
-  .safe-shift-edit-menu {
-    bottom: calc(54px + env(safe-area-inset-bottom));
-  }
-
   .padding-bottom-safe {
     padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .min-h-screen-shift {
-    min-height: calc(100vh + env(safe-area-inset-top));
-  }
-
-  /* Used for animating height */
-  .extra-max-height {
-    max-height: 100rem;
   }
 
   /* Hide scrollbar for Chrome, Safari and Opera */
@@ -573,27 +424,4 @@
       @apply hidden;
     }
   }
-
-  .extra-bottom-space {
-    height: calc(4rem + env(safe-area-inset-bottom));
-  }
-}
-
-.ptr--ptr {
-  box-shadow: initial !important;
-  position: absolute !important;
-  z-index: 30 !important;
-}
-
-.ptr--refresh {
-  overflow: visible !important;
-  z-index: 30 !important;
-}
-
-.ptr--pull {
-  z-index: 30 !important;
-}
-
-.ptr--box {
-  margin-bottom: -13px !important;
 }
