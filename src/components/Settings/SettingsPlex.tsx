@@ -2,7 +2,6 @@ import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
-import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
 import { formatMessage } from '@app/utils/formatMessage';
@@ -41,10 +40,6 @@ const messages = {
   enablessl: 'Use SSL',
   validationHostnameRequired: 'You must provide a valid hostname or IP address',
   validationPortRequired: 'You must provide a valid port number',
-  webAppUrl: '<WebAppLink>Web App</WebAppLink> URL',
-  webAppUrlTip:
-    'Optionally direct users to the web app on your server instead of https://app.plex.tv/desktop',
-  validationUrl: 'You must provide a valid URL',
 };
 
 interface PresetServerDisplay {
@@ -78,7 +73,6 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
       .nullable()
       .required(messages.validationHostnameRequired),
     port: Yup.number().nullable().required(messages.validationPortRequired),
-    webAppUrl: Yup.string().nullable().url(messages.validationUrl),
   });
 
   const availablePresets = useMemo(() => {
@@ -180,7 +174,6 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
           port: data?.port ?? 32400,
           useSsl: data?.useSsl,
           selectedPreset: undefined,
-          webAppUrl: data?.webAppUrl,
         }}
         validationSchema={PlexSettingsSchema}
         validateOnMount={true}
@@ -201,7 +194,6 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
               ip: values.hostname,
               port: Number(values.port),
               useSsl: values.useSsl,
-              webAppUrl: values.webAppUrl,
             } as PlexSettings);
 
             revalidate();
@@ -360,39 +352,6 @@ const SettingsPlex = ({ isSetupSettings }: SettingsPlexProps) => {
                       setFieldValue('useSsl', !values.useSsl);
                     }}
                   />
-                </div>
-              </div>
-              <div className="form-row">
-                <label htmlFor="webAppUrl" className="text-label">
-                  {formatMessage(messages.webAppUrl, {
-                    WebAppLink: (msg: React.ReactNode) => (
-                      <a
-                        href="https://support.plex.tv/articles/200288666-opening-plex-web-app/"
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {msg}
-                      </a>
-                    ),
-                  })}
-                  <SettingsBadge badgeType="advanced" className="ml-2" />
-                  <span className="label-tip">{messages.webAppUrlTip}</span>
-                </label>
-                <div className="form-input-area">
-                  <div className="form-input-field">
-                    <Field
-                      type="text"
-                      inputMode="url"
-                      id="webAppUrl"
-                      name="webAppUrl"
-                      placeholder="https://your-server-fqdn.com/web/index.html"
-                    />
-                  </div>
-                  {errors.webAppUrl &&
-                    touched.webAppUrl &&
-                    typeof errors.webAppUrl === 'string' && (
-                      <div className="error">{errors.webAppUrl}</div>
-                    )}
                 </div>
               </div>
               <div className="actions">

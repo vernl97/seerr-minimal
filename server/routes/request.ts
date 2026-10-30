@@ -34,84 +34,35 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
       const requestedBy = req.query.requestedBy
         ? Number(req.query.requestedBy)
         : null;
-      const mediaType = (req.query.mediaType as MediaType | 'all') || 'all';
-
-      let statusFilter: MediaRequestStatus[];
+      // 'ready', 'ontheway' and 'problem' match the three states the UI
+      // shows (src/utils/requestState.ts); anything else lists every request
+      let statusFilter = [
+        MediaRequestStatus.PROCESSING,
+        MediaRequestStatus.FAILED,
+        MediaRequestStatus.COMPLETED,
+      ];
+      let mediaStatusFilter = [
+        MediaStatus.UNKNOWN,
+        MediaStatus.PROCESSING,
+        MediaStatus.AVAILABLE,
+        MediaStatus.DELETED,
+      ];
 
       switch (req.query.filter) {
-        case 'processing':
-          statusFilter = [MediaRequestStatus.PROCESSING];
-          break;
-        case 'unavailable':
-          statusFilter = [MediaRequestStatus.PROCESSING];
-          break;
-        case 'failed':
-          statusFilter = [MediaRequestStatus.FAILED];
-          break;
-        case 'ontheway':
         case 'ready':
           statusFilter = [
             MediaRequestStatus.PROCESSING,
             MediaRequestStatus.COMPLETED,
           ];
-          break;
-        case 'completed':
-        case 'available':
-        case 'deleted':
-          statusFilter = [MediaRequestStatus.COMPLETED];
-          break;
-        default:
-          statusFilter = [
-            MediaRequestStatus.PROCESSING,
-            MediaRequestStatus.FAILED,
-            MediaRequestStatus.COMPLETED,
-          ];
-      }
-
-      let mediaStatusFilter: MediaStatus[];
-
-      switch (req.query.filter) {
-        case 'available':
-        case 'ready':
           mediaStatusFilter = [MediaStatus.AVAILABLE];
           break;
-        case 'processing':
-        case 'unavailable':
         case 'ontheway':
+          statusFilter = [
+            MediaRequestStatus.PROCESSING,
+            MediaRequestStatus.COMPLETED,
+          ];
           mediaStatusFilter = [MediaStatus.UNKNOWN, MediaStatus.PROCESSING];
           break;
-        case 'deleted':
-          mediaStatusFilter = [MediaStatus.DELETED];
-          break;
-        default:
-          mediaStatusFilter = [
-            MediaStatus.UNKNOWN,
-            MediaStatus.PROCESSING,
-            MediaStatus.AVAILABLE,
-            MediaStatus.DELETED,
-          ];
-      }
-
-      let sortFilter: string;
-      let sortDirection: 'ASC' | 'DESC';
-
-      switch (req.query.sort) {
-        case 'modified':
-          sortFilter = 'request.updatedAt';
-          break;
-        case 'added':
-          sortFilter = 'request.createdAt';
-          break;
-        default:
-          sortFilter = 'request.id';
-      }
-
-      switch (req.query.sortDirection) {
-        case 'asc':
-          sortDirection = 'ASC';
-          break;
-        default:
-          sortDirection = 'DESC';
       }
 
       let query = getRepository(MediaRequest)
@@ -120,9 +71,7 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         .leftJoinAndSelect('request.modifiedBy', 'modifiedBy')
         .leftJoinAndSelect('request.requestedBy', 'requestedBy')
         .where(
-          // 'ready', 'ontheway' and 'problem' match the three states the UI
-          // shows (src/utils/requestState.ts); 'problem' is the only one that
-          // needs an OR
+          // 'problem' is the only filter that needs an OR
           req.query.filter === 'problem'
             ? new Brackets((qb) =>
                 qb
@@ -166,19 +115,9 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         });
       }
 
-      switch (mediaType) {
-        case 'all':
-          break;
-        case 'movie':
-          query = query.andWhere('request.type = :type', {
-            type: MediaType.MOVIE,
-          });
-          break;
-      }
-
       const [requests, requestCount] = await query
-        .orderBy(sortFilter, sortDirection)
-        .addOrderBy('request.id', sortDirection)
+        .orderBy('request.createdAt', 'DESC')
+        .addOrderBy('request.id', 'DESC')
         .take(pageSize)
         .skip(skip)
         .getManyAndCount();
@@ -306,38 +245,6 @@ requestRoutes.get('/count', async (_req, res, next) => {
       errorMessage: e.message,
     });
     next({ status: 500, message: 'Unable to retrieve request counts.' });
-  }
-});
-
-requestRoutes.get('/:requestId', async (req, res, next) => {
-  const requestRepository = getRepository(MediaRequest);
-
-  try {
-    const request = await requestRepository.findOneOrFail({
-      where: { id: Number(req.params.requestId) },
-      relations: { requestedBy: true, modifiedBy: true },
-    });
-
-    if (
-      request.requestedBy.id !== req.user?.id &&
-      !req.user?.hasPermission(
-        [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-        { type: 'or' }
-      )
-    ) {
-      return next({
-        status: 403,
-        message: 'You do not have permission to view this request.',
-      });
-    }
-
-    return res.status(200).json(request);
-  } catch (e) {
-    logger.debug('Failed to retrieve request.', {
-      label: 'API',
-      errorMessage: e.message,
-    });
-    next({ status: 404, message: 'Request not found.' });
   }
 });
 

@@ -42,7 +42,7 @@ const Home = () => {
 
   const { data: requests } = useSWR<RequestResultsResponse>(
     user
-      ? `/api/v1/request?filter=all&take=100&sort=added&skip=0&requestedBy=${user.id}`
+      ? `/api/v1/request?filter=all&take=100&skip=0&requestedBy=${user.id}`
       : null,
     { revalidateOnMount: true }
   );

@@ -4,40 +4,16 @@ import type {
   Permission,
   PermissionCheckOptions,
 } from '@server/lib/permissions';
-import { getSettings } from '@server/lib/settings';
-import { createHash, timingSafeEqual } from 'crypto';
-
-// Hashing first gives equal-length buffers, so the comparison time reveals nothing
-const sha256 = (value: string) => createHash('sha256').update(value).digest();
-
-const isValidApiKey = (header: string | undefined, apiKey: string) =>
-  !!header && !!apiKey && timingSafeEqual(sha256(header), sha256(apiKey));
 
 export const checkUser: Middleware = async (req, _res, next) => {
-  const settings = getSettings();
-  let user: User | undefined | null;
-
-  if (isValidApiKey(req.header('X-API-Key'), settings.main.apiKey)) {
-    const userRepository = getRepository(User);
-
-    let userId = 1; // Work on original administrator account
-
-    // If a User ID is provided, we will act on that user's behalf
-    if (req.header('X-API-User')) {
-      userId = Number(req.header('X-API-User'));
-    }
-
-    user = await userRepository.findOne({ where: { id: userId } });
-  } else if (req.session?.userId) {
-    const userRepository = getRepository(User);
-
-    user = await userRepository.findOne({
+  if (req.session?.userId) {
+    const user = await getRepository(User).findOne({
       where: { id: req.session.userId },
     });
-  }
 
-  if (user) {
-    req.user = user;
+    if (user) {
+      req.user = user;
+    }
   }
 
   next();

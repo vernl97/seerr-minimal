@@ -3,10 +3,7 @@ import { UserType } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
-import type {
-  UserRequestsResponse,
-  UserResultsResponse,
-} from '@server/interfaces/api/userInterfaces';
+import type { UserResultsResponse } from '@server/interfaces/api/userInterfaces';
 import { Permission, hasPermission } from '@server/lib/permissions';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
@@ -218,62 +215,6 @@ router.get<{ id: string }>('/:id', async (req, res, next) => {
 });
 
 router.use('/:id/settings', userSettingsRoutes);
-
-router.get<{ id: string }, UserRequestsResponse>(
-  '/:id/requests',
-  async (req, res, next) => {
-    const pageSize = req.query.take ? Number(req.query.take) : 20;
-    const skip = req.query.skip ? Number(req.query.skip) : 0;
-
-    try {
-      const user = await getRepository(User).findOne({
-        where: { id: Number(req.params.id) },
-      });
-
-      if (!user) {
-        return next({ status: 404, message: 'User not found.' });
-      }
-
-      if (
-        user.id !== req.user?.id &&
-        !req.user?.hasPermission(
-          [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-          { type: 'or' }
-        )
-      ) {
-        return next({
-          status: 403,
-          message: "You do not have permission to view this user's requests.",
-        });
-      }
-
-      const [requests, requestCount] = await getRepository(MediaRequest)
-        .createQueryBuilder('request')
-        .leftJoinAndSelect('request.media', 'media')
-        .leftJoinAndSelect('request.modifiedBy', 'modifiedBy')
-        .leftJoinAndSelect('request.requestedBy', 'requestedBy')
-        .andWhere('requestedBy.id = :id', {
-          id: user.id,
-        })
-        .orderBy('request.id', 'DESC')
-        .take(pageSize)
-        .skip(skip)
-        .getManyAndCount();
-
-      return res.status(200).json({
-        pageInfo: {
-          pages: Math.ceil(requestCount / pageSize),
-          pageSize,
-          results: requestCount,
-          page: Math.ceil(skip / pageSize) + 1,
-        },
-        results: requests,
-      });
-    } catch (e) {
-      next({ status: 500, message: e.message });
-    }
-  }
-);
 
 export const canMakePermissionsChange = (
   permissions: number,

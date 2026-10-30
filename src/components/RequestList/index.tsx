@@ -56,7 +56,7 @@ const RequestList = () => {
   } = useSWR<RequestResultsResponse>(
     `/api/v1/request?take=${PAGE_SIZE}&skip=${
       pageIndex * PAGE_SIZE
-    }&filter=${currentFilter}&sort=added${
+    }&filter=${currentFilter}${
       router.query.userId ? `&requestedBy=${router.query.userId}` : ''
     }`
   );

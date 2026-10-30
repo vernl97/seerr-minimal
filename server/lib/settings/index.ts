@@ -30,7 +30,6 @@ export interface PlexSettings {
   ip: string;
   port: number;
   useSsl?: boolean;
-  webAppUrl?: string;
 }
 
 export interface RadarrSettings {
@@ -49,7 +48,6 @@ export interface RadarrSettings {
 }
 
 export interface MainSettings {
-  apiKey: string;
   applicationTitle: string;
   applicationUrl: string;
   localLogin: boolean;
@@ -94,7 +92,6 @@ class Settings {
       clientId: randomUUID(),
       sessionSecret: '',
       main: {
-        apiKey: '',
         applicationTitle: 'Seerr',
         applicationUrl: '',
         localLogin: true,
@@ -170,20 +167,6 @@ class Settings {
     return this.data.sessionSecret!;
   }
 
-  public async regenerateApiKey(): Promise<MainSettings> {
-    this.main.apiKey = this.generateApiKey();
-    await this.save();
-    return this.main;
-  }
-
-  private generateApiKey(): string {
-    if (process.env.API_KEY) {
-      return process.env.API_KEY;
-    } else {
-      return Buffer.from(`${Date.now()}${randomUUID()}`).toString('base64');
-    }
-  }
-
   /**
    * Settings Load
    *
@@ -224,15 +207,7 @@ class Settings {
       this.data = JSON.parse(data);
     }
 
-    // generate keys and ids if it's missing
-    if (!this.data.main.apiKey) {
-      this.data.main.apiKey = this.generateApiKey();
-      change = true;
-    } else if (process.env.API_KEY) {
-      if (this.main.apiKey != process.env.API_KEY) {
-        this.main.apiKey = process.env.API_KEY;
-      }
-    }
+    // generate ids if they're missing
     if (!this.data.clientId) {
       this.data.clientId = randomUUID();
       change = true;

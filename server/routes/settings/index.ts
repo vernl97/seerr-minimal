@@ -4,7 +4,6 @@ import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
 import type { PlexConnection } from '@server/interfaces/api/plexInterfaces';
 import { Permission } from '@server/lib/permissions';
-import type { MainSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
@@ -17,27 +16,8 @@ const settingsRoutes = Router();
 
 settingsRoutes.use('/radarr', radarrRoutes);
 
-const filteredMainSettings = (
-  user: User,
-  main: MainSettings
-): Partial<MainSettings> => {
-  if (!user?.hasPermission(Permission.ADMIN)) {
-    const filtered: Partial<MainSettings> = { ...main };
-    delete filtered.apiKey;
-    return filtered;
-  }
-
-  return main;
-};
-
-settingsRoutes.get('/main', (req, res, next) => {
-  const settings = getSettings();
-
-  if (!req.user) {
-    return next({ status: 400, message: 'User missing from request.' });
-  }
-
-  res.status(200).json(filteredMainSettings(req.user, settings.main));
+settingsRoutes.get('/main', (_req, res) => {
+  res.status(200).json(getSettings().main);
 });
 
 settingsRoutes.post(
@@ -61,18 +41,6 @@ settingsRoutes.post(
   }
 );
 
-settingsRoutes.post('/main/regenerate', async (req, res, next) => {
-  const settings = getSettings();
-
-  const main = await settings.regenerateApiKey();
-
-  if (!req.user) {
-    return next({ status: 500, message: 'User missing from request.' });
-  }
-
-  return res.status(200).json(filteredMainSettings(req.user, main));
-});
-
 settingsRoutes.get('/plex', (_req, res) => {
   const settings = getSettings();
 
@@ -85,7 +53,6 @@ settingsRoutes.post(
     ip: 'string',
     port: 'number',
     useSsl: 'boolean?',
-    webAppUrl: 'string?',
   }),
   async (req, res, next) => {
     const userRepository = getRepository(User);
@@ -273,5 +240,14 @@ settingsRoutes.get(
     }
   }
 );
+
+settingsRoutes.post('/initialize', async (_req, res) => {
+  const settings = getSettings();
+
+  settings.public.initialized = true;
+  await settings.save();
+
+  return res.status(200).json(settings.public);
+});
 
 export default settingsRoutes;

@@ -27,29 +27,23 @@ import { User } from './User';
 export class RequestPermissionError extends Error {}
 export class DuplicateMediaRequestError extends Error {}
 
-type MediaRequestOptions = {
-  isAutoRequest?: boolean;
-};
-
 @Entity()
 export class MediaRequest {
   public static async request(
     requestBody: MediaRequestBody,
-    user: User,
-    options: MediaRequestOptions = {}
+    user: User
   ): Promise<MediaRequest> {
     return requestLock.dispatch(userKey(user.id), () =>
       mediaLock.dispatch(
         mediaKey(requestBody.mediaType, requestBody.mediaId),
-        () => MediaRequest.createRequest(requestBody, user, options)
+        () => MediaRequest.createRequest(requestBody, user)
       )
     );
   }
 
   private static async createRequest(
     requestBody: MediaRequestBody,
-    user: User,
-    options: MediaRequestOptions
+    user: User
   ): Promise<MediaRequest> {
     const tmdb = new TheMovieDb();
     const mediaRepository = getRepository(Media);
@@ -115,21 +109,6 @@ export class MediaRequest {
           'Request for this media already exists.'
         );
       }
-
-      // If an existing auto-request for this media exists from the same user,
-      // don't allow a new one.
-      if (
-        existing.find(
-          (r) =>
-            r.requestedBy.id === user.id &&
-            r.isAutoRequest &&
-            r.media?.status !== MediaStatus.DELETED
-        )
-      ) {
-        throw new DuplicateMediaRequestError(
-          'Auto-request for this media and user already exists.'
-        );
-      }
     }
 
     await mediaRepository.save(media);
@@ -140,7 +119,6 @@ export class MediaRequest {
       requestedBy: user,
       status: MediaRequestStatus.PROCESSING,
       modifiedBy: user,
-      isAutoRequest: options.isAutoRequest ?? false,
     });
 
     await requestRepository.save(request);

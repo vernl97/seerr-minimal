@@ -1,16 +1,12 @@
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
-import SensitiveInput from '@app/components/Common/SensitiveInput';
 import Tooltip from '@app/components/Common/Tooltip';
-import CopyButton from '@app/components/Settings/CopyButton';
 import SettingsBadge from '@app/components/Settings/SettingsBadge';
 import useToasts from '@app/hooks/useToasts';
-import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import { isValidURL } from '@app/utils/urlValidationHelper';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
-import { ArrowPathIcon } from '@heroicons/react/24/solid';
 import type { MainSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Field, Form, Formik } from 'formik';
@@ -22,12 +18,8 @@ const messages = {
   generalsettings: 'General Settings',
   generalsettingsDescription:
     'Configure global and default settings for Seerr.',
-  apikey: 'API Key',
-  apikeyCopied: 'Copied API key to clipboard.',
   applicationTitle: 'Application Title',
   applicationurl: 'Application URL',
-  toastApiKeySuccess: 'New API key generated successfully!',
-  toastApiKeyFailure: 'Something went wrong while generating a new API key.',
   toastSettingsSuccess: 'Settings saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving settings.',
   trustProxy: 'Enable Proxy Support',
@@ -44,7 +36,6 @@ const messages = {
 
 const SettingsMain = () => {
   const { addToast } = useToasts();
-  const { hasPermission: userHasPermission } = useUser();
   const {
     data,
     error,
@@ -63,23 +54,6 @@ const SettingsMain = () => {
         (value) => !value || !value.endsWith('/')
       ),
   });
-
-  const regenerate = async () => {
-    try {
-      await axios.post('/api/v1/settings/main/regenerate');
-
-      revalidate();
-      addToast(messages.toastApiKeySuccess, {
-        autoDismiss: true,
-        appearance: 'success',
-      });
-    } catch {
-      addToast(messages.toastApiKeyFailure, {
-        autoDismiss: true,
-        appearance: 'error',
-      });
-    }
-  };
 
   if (!data && !error) {
     return <LoadingSpinner />;
@@ -136,39 +110,6 @@ const SettingsMain = () => {
           }) => {
             return (
               <Form className="section" data-testid="settings-main-form">
-                {userHasPermission(Permission.ADMIN) && (
-                  <div className="form-row">
-                    <label htmlFor="apiKey" className="text-label">
-                      {messages.apikey}
-                    </label>
-                    <div className="form-input-area">
-                      <div className="form-input-field">
-                        <SensitiveInput
-                          type="text"
-                          id="apiKey"
-                          className="rounded-l-only"
-                          value={data?.apiKey}
-                          readOnly
-                        />
-                        <CopyButton
-                          textToCopy={data?.apiKey ?? ''}
-                          toastMessage={messages.apikeyCopied}
-                          key={data?.apiKey}
-                        />
-                        <button
-                          onClick={(e) => {
-                            e.preventDefault();
-                            regenerate();
-                          }}
-                          className="input-action"
-                          type="button"
-                        >
-                          <ArrowPathIcon />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                )}
                 <div className="form-row">
                   <label htmlFor="applicationTitle" className="text-label">
                     {messages.applicationTitle}

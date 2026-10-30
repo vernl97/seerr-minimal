@@ -46,7 +46,6 @@ function createApp() {
 before(async () => {
   app = createApp();
   getSettings().main.localLogin = true;
-  getSettings().main.apiKey = 'test-api-key';
 });
 
 setupTestDb();
@@ -107,29 +106,8 @@ describe('POST /auth/local', () => {
 });
 
 describe('X-API-Key', () => {
-  it('accepts the configured key', async () => {
-    const res = await request(app)
-      .get('/whoami')
-      .set('X-API-Key', getSettings().main.apiKey);
-    assert.strictEqual(res.status, 200);
-  });
-
-  it('rejects a wrong or empty key', async () => {
-    for (const key of ['wrong', '']) {
-      const res = await request(app).get('/whoami').set('X-API-Key', key);
-      assert.strictEqual(res.status, 403);
-    }
-  });
-
-  it('rejects any key when none is configured', async () => {
-    const settings = getSettings();
-    const apiKey = settings.main.apiKey;
-    settings.main.apiKey = '';
-    try {
-      const res = await request(app).get('/whoami').set('X-API-Key', '');
-      assert.strictEqual(res.status, 403);
-    } finally {
-      settings.main.apiKey = apiKey;
-    }
+  it('is not accepted in place of a session', async () => {
+    const res = await request(app).get('/whoami').set('X-API-Key', 'anything');
+    assert.strictEqual(res.status, 403);
   });
 });

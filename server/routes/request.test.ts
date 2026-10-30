@@ -288,7 +288,6 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
         status: MediaRequestStatus.COMPLETED,
         media,
         requestedBy: admin,
-        isAutoRequest: true,
       })
     );
 
