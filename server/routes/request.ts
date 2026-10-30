@@ -67,11 +67,7 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
           break;
         case 'processing':
         case 'unavailable':
-          mediaStatusFilter = [
-            MediaStatus.UNKNOWN,
-            MediaStatus.PROCESSING,
-            MediaStatus.PARTIALLY_AVAILABLE,
-          ];
+          mediaStatusFilter = [MediaStatus.UNKNOWN, MediaStatus.PROCESSING];
           break;
         case 'deleted':
           mediaStatusFilter = [MediaStatus.DELETED];
@@ -80,7 +76,6 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
           mediaStatusFilter = [
             MediaStatus.UNKNOWN,
             MediaStatus.PROCESSING,
-            MediaStatus.PARTIALLY_AVAILABLE,
             MediaStatus.AVAILABLE,
             MediaStatus.DELETED,
           ];

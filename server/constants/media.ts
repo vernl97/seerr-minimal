@@ -12,10 +12,9 @@ export enum MediaType {
 
 export enum MediaStatus {
   UNKNOWN = 1,
-  // Value 2 is retired.
+  // Values 2, 4 (partially available) and 6 (blocklisted) are retired; keep
+  // the numbers stable for stored data.
   PROCESSING = 3,
-  PARTIALLY_AVAILABLE,
-  AVAILABLE,
-  BLOCKLISTED,
-  DELETED,
+  AVAILABLE = 5,
+  DELETED = 7,
 }

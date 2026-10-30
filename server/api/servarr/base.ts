@@ -161,14 +161,8 @@ class ServarrBase<QueueItemAppendT> extends ExternalAPI {
 
   public getQueue = async (): Promise<(QueueItem & QueueItemAppendT)[]> => {
     try {
-      const response = await this.axios.get<QueueResponse<QueueItemAppendT>>(
-        `/queue`,
-        {
-          params: {
-            includeEpisode: true,
-          },
-        }
-      );
+      const response =
+        await this.axios.get<QueueResponse<QueueItemAppendT>>(`/queue`);
 
       return response.data.records;
     } catch (e) {

@@ -4,7 +4,7 @@ import { Router } from 'express';
 
 const router = Router();
 
-// Delay the initialization of ImageProxy instances until the proxy (if any) is properly configured
+// Created on first use so settings are loaded by then
 let _tmdbImageProxy: ImageProxy;
 function initTmdbImageProxy() {
   if (!_tmdbImageProxy) {
@@ -16,18 +16,6 @@ function initTmdbImageProxy() {
     });
   }
   return _tmdbImageProxy;
-}
-let _tvdbImageProxy: ImageProxy;
-function initTvdbImageProxy() {
-  if (!_tvdbImageProxy) {
-    _tvdbImageProxy = new ImageProxy('tvdb', 'https://artworks.thetvdb.com', {
-      rateLimitOptions: {
-        maxRequests: 20,
-        maxRPS: 50,
-      },
-    });
-  }
-  return _tvdbImageProxy;
 }
 
 router.get<{
@@ -45,8 +33,6 @@ router.get<{
     let imageData;
     if (req.params.type === 'tmdb') {
       imageData = await initTmdbImageProxy().getImage(imagePath);
-    } else if (req.params.type === 'tvdb') {
-      imageData = await initTvdbImageProxy().getImage(imagePath);
     } else {
       logger.error('Unsupported image type', {
         imagePath,

@@ -2,7 +2,6 @@ import defineMessages from '@app/utils/defineMessages';
 
 const globalMessages = defineMessages('i18n', {
   available: 'Available',
-  partiallyavailable: 'Partially Available',
   deleted: 'Deleted',
   processing: 'Processing',
   unavailable: 'Unavailable',
@@ -12,7 +11,6 @@ const globalMessages = defineMessages('i18n', {
   failed: 'Failed',
   completed: 'Completed',
   movie: 'Movie',
-  tvshow: 'Series',
   cancel: 'Cancel',
   delete: 'Delete',
   retry: 'Retry',
@@ -45,7 +43,6 @@ const globalMessages = defineMessages('i18n', {
   resultsperpage: 'Display {pageSize} results per page',
   noresults: 'No results.',
   open: 'Open',
-  blocklisted: 'Blocklisted',
 });
 
 export default globalMessages;

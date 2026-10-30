@@ -1879,7 +1879,6 @@ paths:
             enum:
               - all
               - available
-              - partial
               - allavailable
               - processing
               - deleted
@@ -1963,7 +1962,6 @@ paths:
             type: string
             enum:
               - available
-              - partial
               - processing
               - unknown
               - deleted

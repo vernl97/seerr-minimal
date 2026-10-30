@@ -385,39 +385,4 @@ describe('DELETE /request/:requestId, deleted media status restoration', () => {
     const updated = await mediaRepo.findOneOrFail({ where: { id: media.id } });
     assert.strictEqual(updated.status, MediaStatus.PROCESSING);
   });
-
-  it('does not reset media status when status is PARTIALLY_AVAILABLE and only completed requests remain', async () => {
-    const userRepo = getRepository(User);
-    const mediaRepo = getRepository(Media);
-    const requestRepo = getRepository(MediaRequest);
-
-    const admin = await userRepo.findOneOrFail({
-      where: { email: 'admin@seerr.dev' },
-    });
-
-    const media = await mediaRepo.save(
-      new Media({
-        mediaType: MediaType.MOVIE,
-        tmdbId: 99005,
-        status: MediaStatus.PARTIALLY_AVAILABLE,
-      })
-    );
-
-    const completedRequest = await requestRepo.save(
-      new MediaRequest({
-        type: MediaType.MOVIE,
-        status: MediaRequestStatus.COMPLETED,
-        media,
-        requestedBy: admin,
-      })
-    );
-
-    const agent = await loginAs('admin@seerr.dev', 'test1234');
-    const res = await agent.delete(`/request/${completedRequest.id}`);
-
-    assert.strictEqual(res.status, 204);
-
-    const updated = await mediaRepo.findOneOrFail({ where: { id: media.id } });
-    assert.strictEqual(updated.status, MediaStatus.PARTIALLY_AVAILABLE);
-  });
 });

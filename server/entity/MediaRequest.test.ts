@@ -19,7 +19,7 @@ const externalApiGetMock = mock.method(
   },
   'get',
   async (endpoint: string) => {
-    const tmdbId = Number(endpoint.replace(/^\/(movie|tv)\//, ''));
+    const tmdbId = Number(endpoint.replace(/^\/movie\//, ''));
 
     if (!tmdbId) {
       throw new Error(`Unstubbed external endpoint: ${endpoint}`);
@@ -27,10 +27,7 @@ const externalApiGetMock = mock.method(
 
     return {
       id: tmdbId,
-      external_ids: {},
-      seasons: [1, 2, 3].map((season_number) => ({ season_number })),
-      // Skips getMovie's localized fallback call
-      videos: { results: [{ type: 'Trailer', key: 'trailer' }] },
+      videos: { results: [] },
     };
   }
 ).mock;

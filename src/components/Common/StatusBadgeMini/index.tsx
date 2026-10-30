@@ -1,11 +1,6 @@
 import Spinner from '@app/assets/spinner.svg';
 import { CheckCircleIcon } from '@heroicons/react/20/solid';
-import {
-  ClockIcon,
-  EyeSlashIcon,
-  MinusSmallIcon,
-  TrashIcon,
-} from '@heroicons/react/24/solid';
+import { ClockIcon, TrashIcon } from '@heroicons/react/24/solid';
 import { MediaStatus } from '@server/constants/media';
 
 interface StatusBadgeMiniProps {
@@ -40,16 +35,6 @@ const StatusBadgeMini = ({
         'bg-indigo-400 border-indigo-400 ring-indigo-400 text-gray-900'
       );
       indicatorIcon = <CheckCircleIcon />;
-      break;
-    case MediaStatus.BLOCKLISTED:
-      badgeStyle.push('bg-red-500/80 border-white ring-white text-white');
-      indicatorIcon = <EyeSlashIcon />;
-      break;
-    case MediaStatus.PARTIALLY_AVAILABLE:
-      badgeStyle.push(
-        'bg-indigo-400 border-indigo-400 ring-indigo-400 text-gray-900'
-      );
-      indicatorIcon = <MinusSmallIcon />;
       break;
     case MediaStatus.DELETED:
       badgeStyle.push(

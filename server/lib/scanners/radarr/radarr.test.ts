@@ -338,27 +338,6 @@ describe('Radarr Scanner', () => {
       assert.strictEqual(updated.status, MediaStatus.PROCESSING);
     });
 
-    it('does not reset TV media that is missing from Radarr', async () => {
-      const mediaRepository = getRepository(Media);
-
-      // TV show stuck in processing so Radarr scanner should not touch it
-      const media = new Media();
-      media.tmdbId = 800;
-      media.mediaType = MediaType.TV;
-      media.status = MediaStatus.PROCESSING;
-      await mediaRepository.save(media);
-
-      configureRadarr({ syncEnabled: true });
-      getMoviesImpl = async () => [];
-
-      await runWithMockTimers(() => radarrScanner.run());
-
-      const updated = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 800 },
-      });
-      assert.strictEqual(updated.status, MediaStatus.PROCESSING);
-    });
-
     it('does not reset a movie added to Radarr after the scan started', async () => {
       const mediaRepository = getRepository(Media);
 

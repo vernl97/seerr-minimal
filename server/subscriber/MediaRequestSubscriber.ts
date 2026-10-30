@@ -254,9 +254,8 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
 
     if (
       entity.status === MediaRequestStatus.PROCESSING &&
-      // Do not update the status if the item is already partially available or available
+      // Do not update the status if the item is already available
       media.status !== MediaStatus.AVAILABLE &&
-      media.status !== MediaStatus.PARTIALLY_AVAILABLE &&
       media.status !== MediaStatus.PROCESSING
     ) {
       media.status = MediaStatus.PROCESSING;
@@ -277,11 +276,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
       (request) => request.status !== MediaRequestStatus.COMPLETED
     );
 
-    if (
-      !hasActive &&
-      fullMedia.status !== MediaStatus.AVAILABLE &&
-      fullMedia.status !== MediaStatus.PARTIALLY_AVAILABLE
-    ) {
+    if (!hasActive && fullMedia.status !== MediaStatus.AVAILABLE) {
       // Re-fetch WITHOUT requests to avoid cascade issues on save
       const cleanMedia = await manager.findOneOrFail(Media, {
         where: { id: entity.media.id },

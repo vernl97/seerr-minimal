@@ -22,7 +22,6 @@ interface StatusBadgeProps {
   serviceUrl?: string;
   tmdbId?: number;
   title?: string | string[];
-  statusLabelOverride?: string;
 }
 
 const StatusBadge = ({
@@ -32,7 +31,6 @@ const StatusBadge = ({
   serviceUrl,
   tmdbId,
   title,
-  statusLabelOverride,
 }: StatusBadgeProps) => {
   const intl = useIntl();
   const { hasPermission } = useUser();
@@ -133,47 +131,6 @@ const StatusBadge = ({
         </Tooltip>
       );
 
-    case MediaStatus.PARTIALLY_AVAILABLE:
-      return (
-        <Tooltip
-          content={inProgress ? tooltipContent : mediaLinkDescription}
-          className={`${
-            inProgress && 'hidden max-h-96 w-96 overflow-y-auto sm:block'
-          }`}
-          tooltipConfig={{
-            ...(inProgress && { interactive: true, delayHide: 100 }),
-          }}
-        >
-          <Badge
-            badgeType="success"
-            href={mediaLink}
-            className={`${
-              inProgress && 'relative !bg-gray-700/80 !px-0 hover:!bg-gray-700'
-            } overflow-hidden`}
-          >
-            {inProgress && badgeDownloadProgress}
-            <div
-              className={`relative z-20 flex items-center ${
-                inProgress && 'px-2'
-              }`}
-            >
-              <span>
-                {intl.formatMessage(messages.status, {
-                  status: inProgress
-                    ? intl.formatMessage(globalMessages.processing)
-                    : intl.formatMessage(globalMessages.partiallyavailable),
-                })}
-              </span>
-              {inProgress && (
-                <>
-                  <Spinner className="ml-1 h-3 w-3" />
-                </>
-              )}
-            </div>
-          </Badge>
-        </Tooltip>
-      );
-
     case MediaStatus.PROCESSING:
       return (
         <Tooltip
@@ -211,19 +168,6 @@ const StatusBadge = ({
                 </>
               )}
             </div>
-          </Badge>
-        </Tooltip>
-      );
-
-    case MediaStatus.BLOCKLISTED:
-      return (
-        <Tooltip content={mediaLinkDescription}>
-          <Badge badgeType="danger" href={mediaLink}>
-            {intl.formatMessage(messages.status, {
-              status:
-                statusLabelOverride ??
-                intl.formatMessage(globalMessages.blocklisted),
-            })}
           </Badge>
         </Tooltip>
       );

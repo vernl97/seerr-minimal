@@ -56,11 +56,7 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       return;
     }
 
-    const validStatuses = [
-      MediaStatus.PARTIALLY_AVAILABLE,
-      MediaStatus.AVAILABLE,
-      MediaStatus.DELETED,
-    ];
+    const validStatuses = [MediaStatus.AVAILABLE, MediaStatus.DELETED];
 
     try {
       if (

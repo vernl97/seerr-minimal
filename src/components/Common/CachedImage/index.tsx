@@ -6,7 +6,7 @@ const imageLoader: ImageLoader = ({ src }) => src;
 
 export type CachedImageProps = ImageProps & {
   src: string;
-  type: 'tmdb' | 'avatar' | 'tvdb';
+  type: 'tmdb' | 'avatar';
 };
 
 /**
@@ -24,16 +24,7 @@ const CachedImage = ({ src, type, ...props }: CachedImageProps) => {
       currentSettings.cacheImages && !src.startsWith('/')
         ? src.replace(/^https:\/\/image\.tmdb\.org\//, '/imageproxy/tmdb/')
         : src;
-  } else if (type === 'tvdb') {
-    imageUrl =
-      currentSettings.cacheImages && !src.startsWith('/')
-        ? src.replace(
-            /^https:\/\/artworks\.thetvdb\.com\//,
-            '/imageproxy/tvdb/'
-          )
-        : src;
   } else if (type === 'avatar') {
-    // jellyfin avatar (if any)
     imageUrl = src;
   } else {
     return null;

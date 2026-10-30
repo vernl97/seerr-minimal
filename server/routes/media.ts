@@ -9,7 +9,7 @@ import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { Router } from 'express';
 import type { FindOneOptions } from 'typeorm';
-import { EntityNotFoundError, In, IsNull, Not } from 'typeorm';
+import { EntityNotFoundError, IsNull, Not } from 'typeorm';
 
 const mediaRoutes = Router();
 
@@ -23,16 +23,8 @@ mediaRoutes.get('/', async (req, res, next) => {
 
   switch (req.query.filter) {
     case 'available':
-      statusFilter = MediaStatus.AVAILABLE;
-      break;
-    case 'partial':
-      statusFilter = MediaStatus.PARTIALLY_AVAILABLE;
-      break;
     case 'allavailable':
-      statusFilter = In([
-        MediaStatus.AVAILABLE,
-        MediaStatus.PARTIALLY_AVAILABLE,
-      ]);
+      statusFilter = MediaStatus.AVAILABLE;
       break;
     case 'processing':
       statusFilter = MediaStatus.PROCESSING;
