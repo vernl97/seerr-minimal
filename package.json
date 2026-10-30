@@ -44,7 +44,6 @@
     "formik": "^2.4.9",
     "ip-address": "^10.7.5",
     "lru-cache": "11.2.1",
-    "mime": "^4.1.0",
     "next": "16.4.2",
     "node-schedule": "2.1.1",
     "react": "19.2.6",

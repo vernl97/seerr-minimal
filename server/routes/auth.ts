@@ -174,7 +174,7 @@ authRoutes.post('/plex', async (req, res, next) => {
             plexUsername: account.username,
             plexId: account.id,
             plexToken: account.authToken,
-            permissions: settings.main.defaultPermissions,
+            permissions: Permission.REQUEST,
             avatar: account.thumb,
             userType: UserType.PLEX,
           });

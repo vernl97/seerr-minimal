@@ -8,7 +8,6 @@ import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
 import SensitiveInput from '@app/components/Common/SensitiveInput';
 import Table from '@app/components/Common/Table';
-import BulkEditModal from '@app/components/UserList/BulkEditModal';
 import PlexImportModal from '@app/components/UserList/PlexImportModal';
 import useDebouncedState from '@app/hooks/useDebouncedState';
 import useSettings from '@app/hooks/useSettings';
@@ -28,7 +27,6 @@ import {
   ChevronUpIcon,
   InboxArrowDownIcon,
   MagnifyingGlassIcon,
-  PencilIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/solid';
 import type { UserResultsResponse } from '@server/interfaces/api/userInterfaces';
@@ -50,7 +48,6 @@ const messages = {
   accounttype: 'Type',
   role: 'Role',
   created: 'Joined',
-  bulkedit: 'Bulk Edit',
   owner: 'Owner',
   admin: 'Admin',
   plexuser: 'Plex User',
@@ -160,8 +157,6 @@ const UserList = () => {
   }>({
     isOpen: false,
   });
-  const [showBulkEditModal, setShowBulkEditModal] = useState(false);
-  const [selectedUsers, setSelectedUsers] = useState<number[]>([]);
 
   useEffect(() => {
     const filterString = window.localStorage.getItem('ul-filter-settings');
@@ -264,38 +259,6 @@ const UserList = () => {
       searchInputRef.current?.focus();
     }
   }, [data]);
-
-  const isUserPermsEditable = (userId: number) =>
-    userId !== 1 && userId !== currentUser?.id;
-  const isAllUsersSelected = () => {
-    return (
-      selectedUsers.length ===
-      data?.results.filter((user) => user.id !== currentUser?.id).length
-    );
-  };
-  const isUserSelected = (userId: number) => selectedUsers.includes(userId);
-  const toggleAllUsers = () => {
-    if (
-      data &&
-      selectedUsers.length >= 0 &&
-      selectedUsers.length < data?.results.length - 1
-    ) {
-      setSelectedUsers(
-        data.results
-          .filter((user) => isUserPermsEditable(user.id))
-          .map((u) => u.id)
-      );
-    } else {
-      setSelectedUsers([]);
-    }
-  };
-  const toggleUser = (userId: number) => {
-    if (selectedUsers.includes(userId)) {
-      setSelectedUsers((users) => users.filter((u) => u !== userId));
-    } else {
-      setSelectedUsers((users) => [...users, userId]);
-    }
-  };
 
   const deleteUser = async () => {
     setDeleting(true);
@@ -512,27 +475,6 @@ const UserList = () => {
         leave="transition-opacity duration-300"
         leaveFrom="opacity-100"
         leaveTo="opacity-0"
-        show={showBulkEditModal}
-      >
-        <BulkEditModal
-          onCancel={() => setShowBulkEditModal(false)}
-          onComplete={() => {
-            setShowBulkEditModal(false);
-            revalidate();
-          }}
-          selectedUserIds={selectedUsers}
-          users={data.results}
-        />
-      </Transition>
-
-      <Transition
-        as="div"
-        enter="transition-opacity duration-300"
-        enterFrom="opacity-0"
-        enterTo="opacity-100"
-        leave="transition-opacity duration-300"
-        leaveFrom="opacity-100"
-        leaveTo="opacity-0"
         show={showImportModal}
       >
         <PlexImportModal
@@ -631,19 +573,6 @@ const UserList = () => {
       <Table>
         <thead>
           <tr>
-            <Table.TH>
-              {(data.results ?? []).length > 1 && (
-                <input
-                  type="checkbox"
-                  id="selectAll"
-                  name="selectAll"
-                  checked={isAllUsersSelected()}
-                  onChange={() => {
-                    toggleAllUsers();
-                  }}
-                />
-              )}
-            </Table.TH>
             <SortableColumnHeader
               sortKey="displayname"
               currentSort={currentSort}
@@ -684,39 +613,12 @@ const UserList = () => {
             >
               {messages.created}
             </SortableColumnHeader>
-            <Table.TH className="w-1/12 min-w-[12rem] whitespace-nowrap text-right">
-              {(data.results ?? []).length > 1 && (
-                <div className="flex justify-end">
-                  <Button
-                    buttonType="warning"
-                    className="w-full"
-                    onClick={() => setShowBulkEditModal(true)}
-                    disabled={selectedUsers.length === 0}
-                  >
-                    <PencilIcon />
-                    <span>{messages.bulkedit}</span>
-                  </Button>
-                </div>
-              )}
-            </Table.TH>
+            <Table.TH className="w-1/12 min-w-[12rem] whitespace-nowrap text-right" />
           </tr>
         </thead>
         <Table.TBody>
           {data?.results.map((user) => (
             <tr key={`user-list-${user.id}`} data-testid="user-list-row">
-              <Table.TD>
-                {isUserPermsEditable(user.id) && (
-                  <input
-                    type="checkbox"
-                    id={`user-list-select-${user.id}`}
-                    name={`user-list-select-${user.id}`}
-                    checked={isUserSelected(user.id)}
-                    onChange={() => {
-                      toggleUser(user.id);
-                    }}
-                  />
-                )}
-              </Table.TD>
               <Table.TD>
                 <div className="flex items-center">
                   <Link
@@ -724,7 +626,6 @@ const UserList = () => {
                     className="h-10 w-10 flex-shrink-0"
                   >
                     <CachedImage
-                      type="avatar"
                       className="h-10 w-10 rounded-full object-cover"
                       src={user.avatar}
                       alt=""

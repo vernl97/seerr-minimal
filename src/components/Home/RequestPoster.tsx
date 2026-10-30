@@ -37,7 +37,6 @@ const RequestPoster = ({ request }: RequestPosterProps) => {
         <div className="relative aspect-[2/3] overflow-hidden rounded-xl bg-gray-800 ring-1 ring-gray-700 transition duration-300 group-hover:ring-gray-400 group-focus-visible:ring-2 group-focus-visible:ring-indigo-400">
           {movie ? (
             <CachedImage
-              type="tmdb"
               src={
                 movie.posterPath
                   ? `https://image.tmdb.org/t/p/w300_and_h450_face${movie.posterPath}`

@@ -13,7 +13,6 @@ const defaultSettings = {
   applicationUrl: '',
   localLogin: true,
   mediaServerLogin: true,
-  cacheImages: false,
   newPlexLogin: true,
   plexClientIdentifier: '',
 };

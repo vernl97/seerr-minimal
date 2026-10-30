@@ -5,7 +5,7 @@ const nextConfig = {
   env: {
     commitTag: process.env.COMMIT_TAG || 'local',
   },
-  // Posters come through /imageproxy already; nothing needs Next's optimiser (or sharp)
+  // Posters load straight from TMDB; nothing needs Next's optimiser (or sharp)
   images: {
     unoptimized: true,
   },

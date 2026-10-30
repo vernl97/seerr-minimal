@@ -66,7 +66,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                 >
                   <span className="avatar-sm">
                     <CachedImage
-                      type="avatar"
                       src={request.requestedBy.avatar}
                       alt=""
                       className="avatar-sm object-cover"
@@ -94,7 +93,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                   >
                     <span className="avatar-sm">
                       <CachedImage
-                        type="avatar"
                         src={request.modifiedBy.avatar}
                         alt=""
                         className="avatar-sm object-cover"

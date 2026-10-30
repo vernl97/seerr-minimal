@@ -1,6 +1,5 @@
 import availabilitySync from '@server/lib/availabilitySync';
 import downloadTracker from '@server/lib/downloadtracker';
-import ImageProxy from '@server/lib/imageproxy';
 import refreshToken from '@server/lib/refreshToken';
 import { radarrScanner } from '@server/lib/scanners/radarr';
 import type { JobId } from '@server/lib/settings';
@@ -102,25 +101,6 @@ export const startJobs = (): void => {
         label: 'Jobs',
       });
       downloadTracker.resetDownloadTracker();
-    }),
-  });
-
-  // Run image cache cleanup every 24 hours
-  scheduledJobs.push({
-    id: 'image-cache-cleanup',
-    name: 'Image Cache Cleanup',
-    type: 'process',
-    interval: 'hours',
-    cronSchedule: jobs['image-cache-cleanup'].schedule,
-    job: schedule.scheduleJob(jobs['image-cache-cleanup'].schedule, () => {
-      logger.info('Starting scheduled job: Image Cache Cleanup', {
-        label: 'Jobs',
-      });
-      // Clean TMDB image cache
-      ImageProxy.clearCache('tmdb');
-
-      // Clean users avatar image cache
-      ImageProxy.clearCache('avatar');
     }),
   });
 

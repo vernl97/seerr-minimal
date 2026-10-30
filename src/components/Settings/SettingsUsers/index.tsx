@@ -3,7 +3,6 @@ import Button from '@app/components/Common/Button';
 import LabeledCheckbox from '@app/components/Common/LabeledCheckbox';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
-import PermissionEdit from '@app/components/PermissionEdit';
 import useSettings from '@app/hooks/useSettings';
 import useToasts from '@app/hooks/useToasts';
 import globalMessages from '@app/i18n/globalMessages';
@@ -33,8 +32,6 @@ const messages = {
   newPlexLogin: 'Enable New {mediaServerName} Sign-In',
   newPlexLoginTip:
     'Allow {mediaServerName} users to sign in without first being imported',
-  defaultPermissions: 'Default Permissions',
-  defaultPermissionsTip: 'Initial permissions assigned to new users',
   disabledMediaServerLoginWarning:
     'Some users may not have a {applicationTitle} password set. Disabling {mediaServerName} sign-in could lock them out. Affected users will need to set a password from their profile or via a password reset link.',
 };
@@ -88,7 +85,6 @@ const SettingsUsers = () => {
             localLogin: data?.localLogin,
             mediaServerLogin: data?.mediaServerLogin,
             newPlexLogin: data?.newPlexLogin,
-            defaultPermissions: data?.defaultPermissions ?? 0,
           }}
           validationSchema={schema}
           enableReinitialize
@@ -98,7 +94,6 @@ const SettingsUsers = () => {
                 localLogin: values.localLogin,
                 mediaServerLogin: values.mediaServerLogin,
                 newPlexLogin: values.newPlexLogin,
-                defaultPermissions: values.defaultPermissions,
               });
               mutate('/api/v1/settings/public');
 
@@ -208,30 +203,6 @@ const SettingsUsers = () => {
                         setFieldValue('newPlexLogin', !values.newPlexLogin);
                       }}
                     />
-                  </div>
-                </div>
-                <div
-                  role="group"
-                  aria-labelledby="group-label"
-                  className="form-group"
-                >
-                  <div className="form-row">
-                    <span id="group-label" className="group-label">
-                      {messages.defaultPermissions}
-                      <span className="label-tip">
-                        {messages.defaultPermissionsTip}
-                      </span>
-                    </span>
-                    <div className="form-input-area">
-                      <div className="max-w-lg">
-                        <PermissionEdit
-                          currentPermission={values.defaultPermissions}
-                          onUpdate={(newPermissions) =>
-                            setFieldValue('defaultPermissions', newPermissions)
-                          }
-                        />
-                      </div>
-                    </div>
                   </div>
                 </div>
                 <div className="actions">

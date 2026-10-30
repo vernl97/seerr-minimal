@@ -5,8 +5,6 @@ import globalMessages from '@app/i18n/globalMessages';
 const messages = {
   advancedTooltip:
     'Incorrectly configuring this setting may result in broken functionality',
-  experimentalTooltip:
-    'Enabling this setting may result in unexpected application behavior',
   restartrequiredTooltip:
     'Seerr must be restarted for changes to this setting to take effect',
 };
@@ -15,7 +13,7 @@ const SettingsBadge = ({
   badgeType,
   className,
 }: {
-  badgeType: 'advanced' | 'experimental' | 'restartRequired';
+  badgeType: 'advanced' | 'restartRequired';
   className?: string;
 }) => {
   switch (badgeType) {
@@ -25,12 +23,6 @@ const SettingsBadge = ({
           <Badge badgeType="danger" className={className}>
             {globalMessages.advanced}
           </Badge>
-        </Tooltip>
-      );
-    case 'experimental':
-      return (
-        <Tooltip content={messages.experimentalTooltip}>
-          <Badge badgeType="warning">{globalMessages.experimental}</Badge>
         </Tooltip>
       );
     case 'restartRequired':

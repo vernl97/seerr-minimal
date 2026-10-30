@@ -30,7 +30,6 @@ const globalMessages = {
   previous: 'Previous',
   status: 'Status',
   all: 'All',
-  experimental: 'Experimental',
   advanced: 'Advanced',
   restartRequired: 'Restart Required',
   settings: 'Settings',

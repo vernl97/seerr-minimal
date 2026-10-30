@@ -30,9 +30,6 @@ const messages = {
   toastApiKeyFailure: 'Something went wrong while generating a new API key.',
   toastSettingsSuccess: 'Settings saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving settings.',
-  cacheImages: 'Enable Image Caching',
-  cacheImagesTip:
-    'Cache externally sourced images (requires a significant amount of disk space)',
   trustProxy: 'Enable Proxy Support',
   trustProxyTip:
     'Allow Seerr to correctly register client IP addresses behind a proxy',
@@ -100,7 +97,6 @@ const SettingsMain = () => {
           initialValues={{
             applicationTitle: data?.applicationTitle,
             applicationUrl: data?.applicationUrl,
-            cacheImages: data?.cacheImages,
             trustProxy: data?.trustProxy,
             csrfProtection: data?.csrfProtection,
           }}
@@ -111,7 +107,6 @@ const SettingsMain = () => {
               await axios.post('/api/v1/settings/main', {
                 applicationTitle: values.applicationTitle,
                 applicationUrl: values.applicationUrl,
-                cacheImages: values.cacheImages,
                 trustProxy: values.trustProxy,
                 csrfProtection: values.csrfProtection,
               });
@@ -211,23 +206,6 @@ const SettingsMain = () => {
                       typeof errors.applicationUrl === 'string' && (
                         <div className="error">{errors.applicationUrl}</div>
                       )}
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="cacheImages" className="checkbox-label">
-                    <span className="mr-2">{messages.cacheImages}</span>
-                    <SettingsBadge badgeType="experimental" />
-                    <span className="label-tip">{messages.cacheImagesTip}</span>
-                  </label>
-                  <div className="form-input-area">
-                    <Field
-                      type="checkbox"
-                      id="cacheImages"
-                      name="cacheImages"
-                      onChange={() => {
-                        setFieldValue('cacheImages', !values.cacheImages);
-                      }}
-                    />
                   </div>
                 </div>
                 <div className="form-row">

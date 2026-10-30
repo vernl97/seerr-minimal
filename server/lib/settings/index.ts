@@ -1,4 +1,3 @@
-import { Permission } from '@server/lib/permissions';
 import { runMigrations } from '@server/lib/settings/migrator';
 import { randomBytes, randomUUID } from 'crypto';
 import fs from 'fs/promises';
@@ -55,8 +54,6 @@ export interface MainSettings {
   apiKey: string;
   applicationTitle: string;
   applicationUrl: string;
-  cacheImages: boolean;
-  defaultPermissions: number;
   localLogin: boolean;
   mediaServerLogin: boolean;
   newPlexLogin: boolean;
@@ -84,7 +81,6 @@ interface FullPublicSettings extends PublicSettings {
   applicationUrl: string;
   localLogin: boolean;
   mediaServerLogin: boolean;
-  cacheImages: boolean;
   newPlexLogin: boolean;
   plexClientIdentifier: string;
 }
@@ -98,7 +94,6 @@ export type JobId =
   | 'radarr-scan'
   | 'download-sync'
   | 'download-sync-reset'
-  | 'image-cache-cleanup'
   | 'availability-sync';
 
 export interface AllSettings {
@@ -128,8 +123,6 @@ class Settings {
         apiKey: '',
         applicationTitle: 'Seerr',
         applicationUrl: '',
-        cacheImages: false,
-        defaultPermissions: Permission.REQUEST,
         localLogin: true,
         mediaServerLogin: true,
         newPlexLogin: true,
@@ -160,9 +153,6 @@ class Settings {
         },
         'download-sync-reset': {
           schedule: '0 0 1 * * *',
-        },
-        'image-cache-cleanup': {
-          schedule: '0 0 5 * * *',
         },
       },
       migrations: [],
@@ -211,7 +201,6 @@ class Settings {
       applicationUrl: this.data.main.applicationUrl,
       localLogin: this.data.main.localLogin,
       mediaServerLogin: this.data.main.mediaServerLogin,
-      cacheImages: this.data.main.cacheImages,
       newPlexLogin: this.data.main.newPlexLogin,
       plexClientIdentifier: this.data.clientId,
     };

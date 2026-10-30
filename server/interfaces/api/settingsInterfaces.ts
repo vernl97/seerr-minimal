@@ -4,7 +4,6 @@ export interface PublicSettingsResponse {
   applicationUrl: string;
   localLogin: boolean;
   mediaServerLogin: boolean;
-  cacheImages: boolean;
   newPlexLogin: boolean;
   plexClientIdentifier: string;
 }

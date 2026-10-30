@@ -89,7 +89,6 @@ CoreApp.getInitialProps = async (initialProps) => {
     applicationUrl: '',
     localLogin: true,
     mediaServerLogin: true,
-    cacheImages: false,
     newPlexLogin: true,
     plexClientIdentifier: '',
   };

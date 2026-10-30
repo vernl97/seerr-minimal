@@ -64,8 +64,7 @@ const UserSettings = ({ children }: UserSettingsProps) => {
       text: messages.menuPermissions,
       route: '/settings/permissions',
       regex: /\/settings\/permissions/,
-      requiredPermission: Permission.MANAGE_USERS,
-      hidden: currentUser?.id !== 1 && currentUser?.id === user.id,
+      hidden: currentUser?.id !== 1 || user.id === 1,
     },
   ];
 

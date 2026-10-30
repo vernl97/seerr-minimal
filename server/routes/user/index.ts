@@ -8,12 +8,10 @@ import type {
   UserResultsResponse,
 } from '@server/interfaces/api/userInterfaces';
 import { Permission, hasPermission } from '@server/lib/permissions';
-import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { gravatarUrl } from '@server/utils/gravatar';
 import { Router } from 'express';
-import { In } from 'typeorm';
 import userSettingsRoutes from './usersettings';
 
 const router = Router();
@@ -153,8 +151,6 @@ router.post(
   isAuthenticated(Permission.MANAGE_USERS),
   async (req, res, next) => {
     try {
-      const settings = getSettings();
-
       const body = req.body;
       const email = body.email || body.username;
       const userRepository = getRepository(User);
@@ -188,7 +184,7 @@ router.post(
         avatar: body.avatar ?? avatar,
         username: body.username,
         password: body.password,
-        permissions: settings.main.defaultPermissions,
+        permissions: Permission.REQUEST,
         plexToken: '',
         userType: UserType.LOCAL,
       });
@@ -283,46 +279,6 @@ export const canMakePermissionsChange = (
 ): boolean =>
   // Only let the owner grant admin privileges
   !(hasPermission(Permission.ADMIN, permissions) && user?.id !== 1);
-
-router.put<
-  Record<string, never>,
-  Partial<User>[],
-  { ids: string[]; permissions: number }
->('/', isAuthenticated(Permission.MANAGE_USERS), async (req, res, next) => {
-  try {
-    const isOwner = req.user?.id === 1;
-
-    if (!canMakePermissionsChange(req.body.permissions, req.user)) {
-      return next({
-        status: 403,
-        message: 'You do not have permission to grant this level of access',
-      });
-    }
-
-    const userRepository = getRepository(User);
-
-    const users: User[] = await userRepository.find({
-      where: {
-        id: In(
-          isOwner ? req.body.ids : req.body.ids.filter((id) => Number(id) !== 1)
-        ),
-      },
-    });
-
-    const updatedUsers = await Promise.all(
-      users.map(async (user) => {
-        return userRepository.save(<User>{
-          ...user,
-          ...{ permissions: req.body.permissions },
-        });
-      })
-    );
-
-    return res.status(200).json(updatedUsers);
-  } catch (e) {
-    next({ status: 500, message: e.message });
-  }
-});
 
 router.put<{ id: string }>(
   '/:id',
@@ -433,7 +389,6 @@ router.post(
   isAuthenticated(Permission.MANAGE_USERS),
   async (req, res, next) => {
     try {
-      const settings = getSettings();
       const userRepository = getRepository(User);
       const body = req.body as { plexIds: string[] } | undefined;
 
@@ -477,7 +432,7 @@ router.post(
               const newUser = new User({
                 plexUsername: account.username,
                 email: account.email,
-                permissions: settings.main.defaultPermissions,
+                permissions: Permission.REQUEST,
                 plexId: parseInt(account.id),
                 plexToken: '',
                 avatar: account.thumb,

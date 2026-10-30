@@ -5,9 +5,7 @@ import { User } from '@server/entity/User';
 import { startJobs } from '@server/job/schedule';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
-import clearCookies from '@server/middleware/clearcookies';
 import routes from '@server/routes';
-import imageproxy from '@server/routes/imageproxy';
 import { appDataPermissions } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
 import restartFlag from '@server/utils/restartFlag';
@@ -147,7 +145,6 @@ app
     server.use('/api/v1', routes);
 
     // Do not set cookies so CDNs can cache them
-    server.use('/imageproxy', clearCookies, imageproxy);
 
     server.get('*path', (req, res) => handle(req, res));
     server.use(

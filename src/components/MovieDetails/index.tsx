@@ -145,7 +145,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
       {data.backdropPath && (
         <div className="absolute inset-x-0 top-0 -z-10 -mx-4 h-[30rem] overflow-hidden [mask-image:linear-gradient(to_bottom,black_55%,transparent)] sm:-mx-8 lg:mx-0 lg:rounded-t-2xl">
           <CachedImage
-            type="tmdb"
             alt=""
             src={`https://image.tmdb.org/t/p/w1920_and_h800_multi_faces${data.backdropPath}`}
             fill
@@ -160,7 +159,6 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
         <div className="mx-auto w-44 sm:w-56 lg:col-span-3 lg:mx-0 lg:w-full">
           <div className="relative aspect-[2/3] overflow-hidden rounded-xl shadow-2xl ring-1 ring-gray-700">
             <CachedImage
-              type="tmdb"
               src={
                 data.posterPath
                   ? `https://image.tmdb.org/t/p/w600_and_h900_bestv2${data.posterPath}`

@@ -2,14 +2,14 @@ import Alert from '@app/components/Common/Alert';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import PageTitle from '@app/components/Common/PageTitle';
-import PermissionEdit from '@app/components/PermissionEdit';
 import useToasts from '@app/hooks/useToasts';
 import { useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import ErrorPage from '@app/pages/_error';
 import { ArrowDownOnSquareIcon } from '@heroicons/react/24/outline';
+import { Permission } from '@server/lib/permissions';
 import axios from 'axios';
-import { Form, Formik } from 'formik';
+import { Field, Form, Formik } from 'formik';
 import { useRouter } from 'next/router';
 import useSWR from 'swr';
 
@@ -17,7 +17,11 @@ const messages = {
   toastSettingsSuccess: 'Permissions saved successfully!',
   toastSettingsFailure: 'Something went wrong while saving settings.',
   permissions: 'Permissions',
-  unauthorizedDescription: 'You cannot modify your own permissions.',
+  admin: 'Admin',
+  adminTip:
+    'Can manage users, all requests and settings. Everyone else can request movies and see their own requests.',
+  ownerOnly:
+    'Only the owner can change who is an admin, and the owner always stays one.',
 };
 
 const UserPermissions = () => {
@@ -43,13 +47,13 @@ const UserPermissions = () => {
     return <ErrorPage statusCode={500} />;
   }
 
-  if (currentUser?.id !== 1 && currentUser?.id === user?.id) {
+  if (currentUser?.id !== 1 || user?.id === 1) {
     return (
       <>
         <div className="mb-6">
           <h3 className="heading">{messages.permissions}</h3>
         </div>
-        <Alert title={messages.unauthorizedDescription} type="error" />
+        <Alert title={messages.ownerOnly} type="info" />
       </>
     );
   }
@@ -68,13 +72,15 @@ const UserPermissions = () => {
       </div>
       <Formik
         initialValues={{
-          currentPermissions: data?.permissions,
+          isAdmin: !!((data?.permissions ?? 0) & Permission.ADMIN),
         }}
         enableReinitialize
         onSubmit={async (values) => {
           try {
             await axios.post(`/api/v1/user/${user?.id}/settings/permissions`, {
-              permissions: values.currentPermissions ?? 0,
+              permissions: values.isAdmin
+                ? Permission.ADMIN
+                : Permission.REQUEST,
             });
 
             addToast(messages.toastSettingsSuccess, {
@@ -95,15 +101,19 @@ const UserPermissions = () => {
         {({ isSubmitting, setFieldValue, values }) => {
           return (
             <Form className="section">
-              <div className="max-w-3xl">
-                <PermissionEdit
-                  actingUser={currentUser}
-                  currentUser={user}
-                  currentPermission={values.currentPermissions ?? 0}
-                  onUpdate={(newPermission) =>
-                    setFieldValue('currentPermissions', newPermission)
-                  }
-                />
+              <div className="form-row">
+                <label htmlFor="isAdmin" className="checkbox-label">
+                  {messages.admin}
+                  <span className="label-tip">{messages.adminTip}</span>
+                </label>
+                <div className="form-input-area">
+                  <Field
+                    type="checkbox"
+                    id="isAdmin"
+                    name="isAdmin"
+                    onChange={() => setFieldValue('isAdmin', !values.isAdmin)}
+                  />
+                </div>
               </div>
               <div className="actions">
                 <div className="flex justify-end">
