@@ -1,0 +1,12 @@
+node_modules
+.next
+dist
+config
+pnpm-lock.yaml
+seerr-api.yml
+src/i18n/locale
+server/i18n/locale
+gen-docs
+charts
+next-env.d.ts
+public/offline.html

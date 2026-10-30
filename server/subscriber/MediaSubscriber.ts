@@ -1,12 +1,6 @@
-import {
-  MediaRequestStatus,
-  MediaStatus,
-  MediaType,
-} from '@server/constants/media';
+import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
-import Season from '@server/entity/Season';
-import SeasonRequest from '@server/entity/SeasonRequest';
 import logger from '@server/logger';
 import { withNestedTransaction } from '@server/utils/nestedTransaction';
 import type {
@@ -43,11 +37,9 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
   private async updateRelatedMediaRequest(
     manager: EntityManager,
     event: Media,
-    databaseEvent: Media,
     is4k: boolean
   ) {
     const requestRepository = manager.getRepository(MediaRequest);
-    const seasonRequestRepository = manager.getRepository(SeasonRequest);
 
     const relatedRequests = await requestRepository.find({
       relations: {
@@ -66,63 +58,9 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       const completedRequests: MediaRequest[] = [];
 
       for (const request of relatedRequests) {
-        let shouldComplete = false;
-
-        if (
-          (event[request.is4k ? 'status4k' : 'status'] ===
-            MediaStatus.AVAILABLE ||
-            event[request.is4k ? 'status4k' : 'status'] ===
-              MediaStatus.DELETED) &&
-          event.mediaType === MediaType.MOVIE
-        ) {
-          shouldComplete = true;
-        } else if (event.mediaType === 'tv') {
-          const allSeasonResults: boolean[] = [];
-
-          // Sequential on purpose as these saves share the transaction's connection
-          for (const requestSeason of request.seasons) {
-            const matchingSeason = event.seasons.find(
-              (mediaSeason) =>
-                mediaSeason.seasonNumber === requestSeason.seasonNumber
-            );
-            const matchingOldSeason = databaseEvent.seasons.find(
-              (oldSeason) =>
-                oldSeason.seasonNumber === requestSeason.seasonNumber
-            );
-
-            if (!matchingSeason) {
-              allSeasonResults.push(false);
-              continue;
-            }
-
-            const currentSeasonStatus =
-              matchingSeason[request.is4k ? 'status4k' : 'status'];
-            const previousSeasonStatus =
-              matchingOldSeason?.[request.is4k ? 'status4k' : 'status'];
-
-            const hasStatusChanged =
-              currentSeasonStatus !== previousSeasonStatus;
-
-            const shouldUpdate =
-              (hasStatusChanged ||
-                requestSeason.status === MediaRequestStatus.COMPLETED) &&
-              (currentSeasonStatus === MediaStatus.AVAILABLE ||
-                currentSeasonStatus === MediaStatus.DELETED);
-
-            if (shouldUpdate) {
-              requestSeason.status = MediaRequestStatus.COMPLETED;
-              await seasonRequestRepository.save(requestSeason);
-
-              allSeasonResults.push(true);
-              continue;
-            }
-
-            allSeasonResults.push(false);
-          }
-
-          const allSeasonsReady = allSeasonResults.every((result) => result);
-          shouldComplete = allSeasonsReady;
-        }
+        const status = event[request.is4k ? 'status4k' : 'status'];
+        const shouldComplete =
+          status === MediaStatus.AVAILABLE || status === MediaStatus.DELETED;
 
         if (shouldComplete) {
           request.status = MediaRequestStatus.COMPLETED;
@@ -191,17 +129,6 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
         }
       );
     }
-
-    // Manually load related seasons into databaseEntity
-    // for seasonStatusCheck in afterUpdate
-    const seasons = await event.manager
-      .getRepository(Season)
-      .createQueryBuilder('season')
-      .leftJoin('season.media', 'media')
-      .where('media.id = :id', { id: event.databaseEntity.id })
-      .getMany();
-
-    event.databaseEntity.seasons = seasons;
   }
 
   public async afterUpdate(event: UpdateEvent<Media>): Promise<void> {
@@ -215,29 +142,15 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
       MediaStatus.DELETED,
     ];
 
-    const seasonStatusCheck = (is4k: boolean) => {
-      return event.entity?.seasons?.some((season: Season, index: number) => {
-        const previousSeason = event.databaseEntity.seasons[index];
-
-        return (
-          season[is4k ? 'status4k' : 'status'] !==
-          previousSeason?.[is4k ? 'status4k' : 'status']
-        );
-      });
-    };
-
     try {
       if (
-        (event.entity.status !== event.databaseEntity?.status ||
-          (event.entity.mediaType === MediaType.TV &&
-            seasonStatusCheck(false))) &&
+        event.entity.status !== event.databaseEntity?.status &&
         validStatuses.includes(event.entity.status)
       ) {
         await withNestedTransaction(event.manager, async (manager) => {
           await this.updateRelatedMediaRequest(
             manager,
             event.entity as Media,
-            event.databaseEntity as Media,
             false
           );
         });
@@ -256,16 +169,13 @@ export class MediaSubscriber implements EntitySubscriberInterface<Media> {
 
     try {
       if (
-        (event.entity.status4k !== event.databaseEntity?.status4k ||
-          (event.entity.mediaType === MediaType.TV &&
-            seasonStatusCheck(true))) &&
+        event.entity.status4k !== event.databaseEntity?.status4k &&
         validStatuses.includes(event.entity.status4k)
       ) {
         await withNestedTransaction(event.manager, async (manager) => {
           await this.updateRelatedMediaRequest(
             manager,
             event.entity as Media,
-            event.databaseEntity as Media,
             true
           );
         });

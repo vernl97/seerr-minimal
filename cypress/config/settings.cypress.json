@@ -10,8 +10,7 @@
     "cacheImages": false,
     "defaultPermissions": 32,
     "defaultQuotas": {
-      "movie": {},
-      "tv": {}
+      "movie": {}
     },
     "hideAvailable": false,
     "localLogin": true,
@@ -19,12 +18,8 @@
     "discoverRegion": "",
     "streamingRegion": "",
     "originalLanguage": "",
-    "blocklistedTags": "",
-    "blocklistedTagsLimit": 50,
     "trustProxy": false,
     "mediaServerType": 1,
-    "partialRequestsEnabled": true,
-    "enableSpecialEpisodes": false,
     "locale": "en"
   },
   "plex": {
@@ -32,30 +27,9 @@
     "ip": "192.168.1.1",
     "port": 32400,
     "useSsl": false,
-    "libraries": [
-      {
-        "id": "1",
-        "name": "Movies",
-        "enabled": true,
-        "type": "movie"
-      }
-    ],
     "machineId": "test"
   },
-  "jellyfin": {
-    "name": "",
-    "ip": "",
-    "port": 8096,
-    "useSsl": false,
-    "urlBase": "",
-    "externalHostname": "",
-    "jellyfinForgotPasswordUrl": "",
-    "libraries": [],
-    "serverId": ""
-  },
-  "tautulli": {},
   "radarr": [],
-  "sonarr": [],
   "public": {
     "initialized": true
   },
@@ -147,20 +121,8 @@
     }
   },
   "jobs": {
-    "plex-recently-added-scan": {
-      "schedule": "0 */5 * * * *"
-    },
-    "plex-full-scan": {
-      "schedule": "0 0 3 * * *"
-    },
     "radarr-scan": {
       "schedule": "0 0 4 * * *"
-    },
-    "sonarr-scan": {
-      "schedule": "0 30 4 * * *"
-    },
-    "plex-watchlist-sync": {
-      "schedule": "0 */10 * * * *"
     },
     "availability-sync": {
       "schedule": "0 0 5 * * *"
@@ -170,12 +132,6 @@
     },
     "download-sync-reset": {
       "schedule": "0 0 1 * * *"
-    },
-    "jellyfin-recently-added-scan": {
-      "schedule": "0 */5 * * * *"
-    },
-    "jellyfin-full-scan": {
-      "schedule": "0 0 3 * * *"
     },
     "image-cache-cleanup": {
       "schedule": "0 0 5 * * *"

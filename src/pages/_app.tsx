@@ -12,7 +12,6 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import '@app/styles/globals.css';
 import { polyfillIntl } from '@app/utils/polyfillIntl';
 import { getHostAndPort } from '@app/utils/urlHelper';
-import '@fontsource-variable/inter';
 import { MediaServerType } from '@server/constants/server';
 import type { PublicSettingsResponse } from '@server/interfaces/api/settingsInterfaces';
 import type { AvailableLocale } from '@server/types/languages';
@@ -243,18 +242,14 @@ CoreApp.getInitialProps = async (initialProps) => {
     applicationTitle: '',
     applicationUrl: '',
     hideAvailable: false,
-    hideBlocklisted: false,
     hideRequested: false,
     movie4kEnabled: false,
-    series4kEnabled: false,
     localLogin: true,
     mediaServerLogin: true,
     discoverRegion: '',
     streamingRegion: '',
     originalLanguage: '',
     mediaServerType: MediaServerType.NOT_CONFIGURED,
-    partialRequestsEnabled: true,
-    enableSpecialEpisodes: false,
     cacheImages: false,
     vapidPublic: '',
     enablePushRegistration: false,

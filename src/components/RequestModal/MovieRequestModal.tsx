@@ -290,11 +290,8 @@ const MovieRequestModal = ({
           { type: 'or' }
         ) && (
           <AdvancedRequester
-            type="movie"
-            tmdbId={tmdbId}
             is4k={is4k}
             requestUser={editRequest.requestedBy}
-            requestId={editRequest.id}
             defaultOverrides={{
               folder: editRequest.rootFolder,
               profile: editRequest.profileId,
@@ -367,8 +364,6 @@ const MovieRequestModal = ({
         { type: 'or' }
       ) && (
         <AdvancedRequester
-          tmdbId={tmdbId}
-          type="movie"
           is4k={is4k}
           quota={quota}
           onChange={(overrides) => {

@@ -4,7 +4,6 @@
 const nextConfig = {
   env: {
     commitTag: process.env.COMMIT_TAG || 'local',
-    unsafeDoNotUseDemo: process.env.UNSAFE_DO_NOT_USE_DEMO,
   },
   images: {
     remotePatterns: [
@@ -14,7 +13,6 @@ const nextConfig = {
       { hostname: 'plex.tv' },
     ],
   },
-  transpilePackages: ['country-flag-icons'],
   turbopack: {
     rules: {
       '*.svg': {

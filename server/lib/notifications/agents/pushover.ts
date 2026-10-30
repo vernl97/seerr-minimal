@@ -1,4 +1,3 @@
-import { IssueStatus, IssueTypeName } from '@server/constants/issue';
 import { MediaStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
@@ -139,38 +138,18 @@ class PushoverAgent
       if (status) {
         message += `<small>\n<b>${intl.formatMessage(globalMessages.requestStatus)}:</b> ${status}</small>`;
       }
-    } else if (payload.comment) {
-      message += `<small>\n\n<b>${intl.formatMessage(globalMessages.commentFrom, { userName: payload.comment.user.displayName })}:</b> ${payload.comment.message}</small>`;
-    } else if (payload.issue) {
-      message += `<small>\n\n<b>${intl.formatMessage(globalMessages.reportedBy)}:</b> ${payload.issue.createdBy.displayName}</small>`;
-      message += `<small>\n<b>${intl.formatMessage(globalMessages.issueType)}:</b> ${IssueTypeName[payload.issue.issueType]}</small>`;
-      message += `<small>\n<b>${intl.formatMessage(globalMessages.issueStatus)}:</b> ${
-        payload.issue.status === IssueStatus.OPEN
-          ? intl.formatMessage(globalMessages.open)
-          : intl.formatMessage(globalMessages.resolved)
-      }</small>`;
-
-      if (type === Notification.ISSUE_CREATED) {
-        priority = 1;
-      }
     }
 
     for (const extra of payload.extra ?? []) {
       message += `<small>\n<b>${extra.name}:</b> ${extra.value}</small>`;
     }
 
-    const url = applicationUrl
-      ? payload.issue
-        ? `${applicationUrl}/issues/${payload.issue.id}`
-        : payload.media
-          ? `${applicationUrl}/${payload.media.mediaType}/${payload.media.tmdbId}`
-          : undefined
-      : undefined;
+    const url =
+      applicationUrl && payload.media
+        ? `${applicationUrl}/movie/${payload.media.tmdbId}`
+        : undefined;
     const url_title = url
-      ? intl.formatMessage(
-          payload.issue ? globalMessages.viewIssue : globalMessages.viewMedia,
-          { applicationTitle }
-        )
+      ? intl.formatMessage(globalMessages.viewMedia, { applicationTitle })
       : undefined;
 
     let attachment_base64;

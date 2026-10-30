@@ -1,5 +1,4 @@
-import { IssueType, IssueTypeName } from '@server/constants/issue';
-import { MediaRequestStatus, MediaType } from '@server/constants/media';
+import { MediaRequestStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import MediaRequest from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
@@ -25,11 +24,6 @@ const messages = defineMessages('notifications.agents.webpush', {
   failed: 'Failed to process {quality}{mediaType} request.',
   pending:
     'Approval required for a new {quality}{mediaType} request from {userName}.',
-  issueCreated: 'A new {issueType} was reported by {userName}.',
-  issueComment: '{userName} commented on the {issueType}.',
-  issueResolved: 'The {issueType} was marked as resolved by {userName}!',
-  issueReopened: 'The {issueType} was reopened by {userName}.',
-  viewIssue: 'View Issue',
   viewMedia: 'View Media',
 });
 
@@ -77,20 +71,10 @@ class WebPushAgent
     const { embedPoster } = getSettings().notifications.agents.webpush;
 
     const mediaType = payload.media
-      ? payload.media.mediaType === MediaType.MOVIE
-        ? intl.formatMessage(globalMessages.movie)
-        : intl.formatMessage(globalMessages.series)
+      ? intl.formatMessage(globalMessages.movie)
       : undefined;
     const is4k = payload.request?.is4k;
     const quality = is4k ? '4K ' : '';
-
-    const issueType = payload.issue
-      ? payload.issue.issueType !== IssueType.OTHER
-        ? intl.formatMessage(globalMessages.issueTypeName, {
-            type: IssueTypeName[payload.issue.issueType].toLowerCase(),
-          })
-        : intl.formatMessage(globalMessages.issue)
-      : undefined;
 
     let message: string | undefined;
     switch (type) {
@@ -141,30 +125,6 @@ class WebPushAgent
           userName: payload.request?.requestedBy.displayName,
         });
         break;
-      case Notification.ISSUE_CREATED:
-        message = intl.formatMessage(messages.issueCreated, {
-          issueType,
-          userName: payload.issue?.createdBy.displayName,
-        });
-        break;
-      case Notification.ISSUE_COMMENT:
-        message = intl.formatMessage(messages.issueComment, {
-          userName: payload.comment?.user.displayName,
-          issueType,
-        });
-        break;
-      case Notification.ISSUE_RESOLVED:
-        message = intl.formatMessage(messages.issueResolved, {
-          issueType,
-          userName: payload.issue?.modifiedBy?.displayName,
-        });
-        break;
-      case Notification.ISSUE_REOPENED:
-        message = intl.formatMessage(messages.issueReopened, {
-          issueType,
-          userName: payload.issue?.modifiedBy?.displayName,
-        });
-        break;
       default:
         return {
           notificationType: Notification[type],
@@ -172,16 +132,12 @@ class WebPushAgent
         };
     }
 
-    const actionUrl = payload.issue
-      ? `/issues/${payload.issue.id}`
-      : payload.media
-        ? `/${payload.media.mediaType}/${payload.media.tmdbId}`
-        : undefined;
+    const actionUrl = payload.media
+      ? `/movie/${payload.media.tmdbId}`
+      : undefined;
 
     const actionUrlTitle = actionUrl
-      ? intl.formatMessage(
-          payload.issue ? messages.viewIssue : messages.viewMedia
-        )
+      ? intl.formatMessage(messages.viewMedia)
       : undefined;
 
     return {

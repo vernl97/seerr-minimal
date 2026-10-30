@@ -22,26 +22,18 @@ export interface SettingsAboutResponse {
 }
 
 export interface PublicSettingsResponse {
-  jellyfinHost?: string;
-  jellyfinExternalHost?: string;
-  jellyfinServerName?: string;
-  jellyfinForgotPasswordUrl?: string;
   initialized: boolean;
   applicationTitle: string;
   applicationUrl: string;
   hideAvailable: boolean;
-  hideBlocklisted: boolean;
   hideRequested: boolean;
   localLogin: boolean;
   mediaServerLogin: boolean;
   movie4kEnabled: boolean;
-  series4kEnabled: boolean;
   discoverRegion: string;
   streamingRegion: string;
   originalLanguage: string;
   mediaServerType: number;
-  partialRequestsEnabled: boolean;
-  enableSpecialEpisodes: boolean;
   cacheImages: boolean;
   vapidPublic: string;
   enablePushRegistration: boolean;

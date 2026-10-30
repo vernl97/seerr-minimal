@@ -1,21 +1,16 @@
 import RadarrAPI from '@server/api/servarr/radarr';
-import SonarrAPI from '@server/api/servarr/sonarr';
 import {
   MediaRequestStatus,
   MediaStatus,
   MediaType,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
-import Media from '@server/entity/Media';
 import {
-  BlocklistedMediaError,
   DuplicateMediaRequestError,
   MediaRequest,
-  NoSeasonsAvailableError,
   QuotaRestrictedError,
   RequestPermissionError,
 } from '@server/entity/MediaRequest';
-import SeasonRequest from '@server/entity/SeasonRequest';
 import { User } from '@server/entity/User';
 import type {
   MediaRequestBody,
@@ -25,12 +20,7 @@ import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
-import requestLock, {
-  mediaKey,
-  mediaLock,
-  requestKey,
-  userKey,
-} from '@server/utils/requestLock';
+import requestLock, { requestKey, userKey } from '@server/utils/requestLock';
 import { Router } from 'express';
 
 const requestRoutes = Router();
@@ -134,7 +124,6 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
       let query = getRepository(MediaRequest)
         .createQueryBuilder('request')
         .leftJoinAndSelect('request.media', 'media')
-        .leftJoinAndSelect('request.seasons', 'seasons')
         .leftJoinAndSelect('request.modifiedBy', 'modifiedBy')
         .leftJoinAndSelect('request.requestedBy', 'requestedBy')
         .where('request.status IN (:...requestStatus)', {
@@ -177,11 +166,6 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
             type: MediaType.MOVIE,
           });
           break;
-        case 'tv':
-          query = query.andWhere('request.type = :type', {
-            type: MediaType.TV,
-          });
-          break;
       }
 
       const [requests, requestCount] = await query
@@ -192,21 +176,6 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         .getManyAndCount();
 
       const settings = getSettings();
-
-      // get all quality profiles for every configured sonarr server
-      const sonarrServers = await Promise.all(
-        settings.sonarr.map(async (sonarrSetting) => {
-          const sonarr = new SonarrAPI({
-            apiKey: sonarrSetting.apiKey,
-            url: SonarrAPI.buildUrl(sonarrSetting, '/api/v3'),
-          });
-
-          return {
-            id: sonarrSetting.id,
-            profiles: await sonarr.getProfiles().catch(() => undefined),
-          };
-        })
-      );
 
       // get all quality profiles for every configured radarr server
       const radarrServers = await Promise.all(
@@ -224,57 +193,23 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
       );
 
       // add profile names to the media requests, with undefined if not found
-      let mappedRequests = requests.map((r) => {
-        switch (r.type) {
-          case MediaType.MOVIE: {
-            const profileName = radarrServers
-              .find((serverr) => serverr.id === r.serverId)
-              ?.profiles?.find((profile) => profile.id === r.profileId)?.name;
-
-            return {
-              ...r,
-              profileName,
-            };
-          }
-          case MediaType.TV: {
-            return {
-              ...r,
-              profileName: sonarrServers
-                .find((serverr) => serverr.id === r.serverId)
-                ?.profiles?.find((profile) => profile.id === r.profileId)?.name,
-            };
-          }
-        }
-      });
+      let mappedRequests = requests.map((r) => ({
+        ...r,
+        profileName: radarrServers
+          .find((server) => server.id === r.serverId)
+          ?.profiles?.find((profile) => profile.id === r.profileId)?.name,
+      }));
 
       // add canRemove prop if user has permission
       if (req.user?.hasPermission(Permission.MANAGE_REQUESTS)) {
-        mappedRequests = mappedRequests.map((r) => {
-          switch (r.type) {
-            case MediaType.MOVIE: {
-              return {
-                ...r,
-                // check if the radarr server for this request is configured
-                canRemove: radarrServers.some(
-                  (server) =>
-                    server.id ===
-                    (r.is4k ? r.media.serviceId4k : r.media.serviceId)
-                ),
-              };
-            }
-            case MediaType.TV: {
-              return {
-                ...r,
-                // check if the sonarr server for this request is configured
-                canRemove: sonarrServers.some(
-                  (server) =>
-                    server.id ===
-                    (r.is4k ? r.media.serviceId4k : r.media.serviceId)
-                ),
-              };
-            }
-          }
-        });
+        mappedRequests = mappedRequests.map((r) => ({
+          ...r,
+          // check if the radarr server for this request is configured
+          canRemove: radarrServers.some(
+            (server) =>
+              server.id === (r.is4k ? r.media.serviceId4k : r.media.serviceId)
+          ),
+        }));
       }
 
       return res.status(200).json({
@@ -293,14 +228,6 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
               name:
                 settings.radarr.find((r) => r.id === s.id)?.name ||
                 `Radarr ${s.id}`,
-            })),
-          sonarr: sonarrServers
-            .filter((s) => !s.profiles)
-            .map((s) => ({
-              id: s.id,
-              name:
-                settings.sonarr.find((r) => r.id === s.id)?.name ||
-                `Sonarr ${s.id}`,
             })),
         },
       });
@@ -334,10 +261,6 @@ requestRoutes.post<never, MediaRequest, MediaRequestBody>(
           return next({ status: 403, message: error.message });
         case DuplicateMediaRequestError:
           return next({ status: 409, message: error.message });
-        case NoSeasonsAvailableError:
-          return next({ status: 202, message: error.message });
-        case BlocklistedMediaError:
-          return next({ status: 403, message: error.message });
         default:
           return next({ status: 500, message: error.message });
       }
@@ -358,12 +281,6 @@ requestRoutes.get('/count', async (_req, res, next) => {
     const movieCount = await query
       .where('request.type = :requestType', {
         requestType: MediaType.MOVIE,
-      })
-      .getCount();
-
-    const tvCount = await query
-      .where('request.type = :requestType', {
-        requestType: MediaType.TV,
       })
       .getCount();
 
@@ -418,7 +335,6 @@ requestRoutes.get('/count', async (_req, res, next) => {
     return res.status(200).json({
       total: totalCount,
       movie: movieCount,
-      tv: tvCount,
       pending: pendingCount,
       approved: approvedCount,
       declined: declinedCount,
@@ -488,8 +404,7 @@ requestRoutes.put<{ requestId: string }>(
 
         if (
           (request.requestedBy.id !== req.user?.id ||
-            (req.body.mediaType !== 'tv' &&
-              !req.user?.hasPermission(Permission.REQUEST_ADVANCED))) &&
+            !req.user?.hasPermission(Permission.REQUEST_ADVANCED)) &&
           !req.user?.hasPermission(Permission.MANAGE_REQUESTS)
         ) {
           return next({
@@ -526,12 +441,11 @@ requestRoutes.put<{ requestId: string }>(
           });
         }
 
-        // Reassignment moves every season on the request onto the new owner's
-        // quota, so it is charged in full rather than as a delta
+        // Reassignment moves the request onto the new owner's quota
         const ownerChanging = requestUser.id !== previousOwnerId;
 
         return requestLock.dispatch(userKey(requestUser.id), async () => {
-          if (req.body.mediaType === MediaType.MOVIE) {
+          {
             if (ownerChanging && !request.ignoreQuota) {
               const quotas = await requestUser.getQuota();
 
@@ -550,152 +464,6 @@ requestRoutes.put<{ requestId: string }>(
             request.requestedBy = requestUser as User;
 
             await requestRepository.save(request);
-          } else if (req.body.mediaType === MediaType.TV) {
-            const mediaRepository = getRepository(Media);
-            request.serverId = req.body.serverId;
-            request.profileId = req.body.profileId;
-            request.rootFolder = req.body.rootFolder;
-            request.languageProfileId = req.body.languageProfileId;
-            request.tags = req.body.tags;
-            request.requestedBy = requestUser as User;
-
-            const requestedSeasons = req.body.seasons as number[] | undefined;
-
-            if (!requestedSeasons || requestedSeasons.length === 0) {
-              throw new Error(
-                'Missing seasons. If you want to cancel a series request, use the DELETE method.'
-              );
-            }
-
-            // Same key as create, so an edit cannot claim a season that a new
-            // request is taking at the same moment
-            return mediaLock.dispatch(
-              mediaKey(MediaType.TV, request.media.tmdbId),
-              async () => {
-                // Get existing media so we can work with all the requests
-                const media = await mediaRepository.findOneOrFail({
-                  where: {
-                    tmdbId: request.media.tmdbId,
-                    mediaType: MediaType.TV,
-                  },
-                  relations: { requests: true },
-                });
-
-                // Get all requested seasons that are not part of this request we are editing
-                const existingSeasons = media.requests
-                  .filter(
-                    (r) =>
-                      r.is4k === request.is4k &&
-                      r.id !== request.id &&
-                      r.status !== MediaRequestStatus.DECLINED &&
-                      r.status !== MediaRequestStatus.COMPLETED
-                  )
-                  .reduce((seasons, r) => {
-                    const combinedSeasons = r.seasons.map(
-                      (season) => season.seasonNumber
-                    );
-
-                    return [...seasons, ...combinedSeasons];
-                  }, [] as number[]);
-
-                const currentSeasons = request.seasons.map(
-                  (s) => s.seasonNumber
-                );
-
-                // Seasons the media already covers cannot be requested again, while
-                // the ones this request holds stay on it
-                const coveredSeasons = (media.seasons ?? [])
-                  .filter(
-                    (season) =>
-                      season[request.is4k ? 'status4k' : 'status'] !==
-                        MediaStatus.UNKNOWN &&
-                      season[request.is4k ? 'status4k' : 'status'] !==
-                        MediaStatus.DELETED
-                  )
-                  .map((season) => season.seasonNumber)
-                  .filter((sn) => !currentSeasons.includes(sn));
-
-                const filteredSeasons = requestedSeasons.filter(
-                  (rs) => !existingSeasons.includes(rs)
-                );
-
-                const keptSeasons = filteredSeasons.filter((sn) =>
-                  currentSeasons.includes(sn)
-                );
-
-                const newSeasons = filteredSeasons.filter(
-                  (sn) =>
-                    !currentSeasons.includes(sn) && !coveredSeasons.includes(sn)
-                );
-
-                const resultingSeasonCount =
-                  keptSeasons.length + newSeasons.length;
-
-                if (resultingSeasonCount === 0) {
-                  return next({
-                    status: 202,
-                    message: 'No seasons available to request',
-                  });
-                }
-
-                if (!request.ignoreQuota) {
-                  const quotas = await requestUser.getQuota();
-
-                  // Only the seasons getQuota already counted for this owner are
-                  // paid for, so the edit is charged for everything it left out
-                  const quotaWindowStart = new Date();
-                  if (quotas.tv.days) {
-                    quotaWindowStart.setDate(
-                      quotaWindowStart.getDate() - quotas.tv.days
-                    );
-                  }
-
-                  const countedAlready =
-                    !ownerChanging &&
-                    (!quotas.tv.days || request.createdAt > quotaWindowStart);
-
-                  const priorSeasonCount = countedAlready
-                    ? request.seasons.length
-                    : 0;
-                  const requiredSeasons =
-                    resultingSeasonCount - priorSeasonCount;
-
-                  if (
-                    quotas.tv.limit &&
-                    requiredSeasons > (quotas.tv.remaining ?? 0)
-                  ) {
-                    return next({
-                      status: 403,
-                      message: 'Series Quota exceeded.',
-                    });
-                  }
-                }
-
-                request.seasons = request.seasons.filter((rs) =>
-                  keptSeasons.includes(rs.seasonNumber)
-                );
-
-                if (newSeasons.length > 0) {
-                  logger.debug('Adding new seasons to request', {
-                    label: 'Media Request',
-                    newSeasons,
-                  });
-                  request.seasons.push(
-                    ...newSeasons.map(
-                      (ns) =>
-                        new SeasonRequest({
-                          seasonNumber: ns,
-                          status: MediaRequestStatus.PENDING,
-                        })
-                    )
-                  );
-                }
-
-                await requestRepository.save(request);
-
-                return res.status(200).json(request);
-              }
-            );
           }
 
           return res.status(200).json(request);

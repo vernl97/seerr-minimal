@@ -1,5 +1,5 @@
 import Badge from '@app/components/Common/Badge';
-import { menuMessages } from '@app/components/Layout/Sidebar';
+import { menuMessages } from '@app/components/Layout/NavLinks';
 import useClickOutside from '@app/hooks/useClickOutside';
 import { Permission, useUser } from '@app/hooks/useUser';
 import { Transition } from '@headlessui/react';
@@ -7,21 +7,13 @@ import {
   ClockIcon,
   CogIcon,
   EllipsisHorizontalIcon,
-  ExclamationTriangleIcon,
-  EyeSlashIcon,
-  FilmIcon,
-  SparklesIcon,
-  TvIcon,
+  HomeIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
 import {
   ClockIcon as FilledClockIcon,
   CogIcon as FilledCogIcon,
-  ExclamationTriangleIcon as FilledExclamationTriangleIcon,
-  EyeSlashIcon as FilledEyeSlashIcon,
-  FilmIcon as FilledFilmIcon,
-  SparklesIcon as FilledSparklesIcon,
-  TvIcon as FilledTvIcon,
+  HomeIcon as FilledHomeIcon,
   UsersIcon as FilledUsersIcon,
   XMarkIcon,
 } from '@heroicons/react/24/solid';
@@ -32,8 +24,6 @@ import { useIntl } from 'react-intl';
 
 interface MobileMenuProps {
   pendingRequestsCount: number;
-  openIssuesCount: number;
-  revalidateIssueCount: () => void;
   revalidateRequestsCount: () => void;
 }
 
@@ -51,8 +41,6 @@ interface MenuLink {
 
 const MobileMenu = ({
   pendingRequestsCount,
-  openIssuesCount,
-  revalidateIssueCount,
   revalidateRequestsCount,
 }: MobileMenuProps) => {
   const ref = useRef<HTMLDivElement>(null);
@@ -74,23 +62,9 @@ const MobileMenu = ({
     {
       href: '/',
       content: intl.formatMessage(menuMessages.dashboard),
-      svgIcon: <SparklesIcon className="h-6 w-6" />,
-      svgIconSelected: <FilledSparklesIcon className="h-6 w-6" />,
-      activeRegExp: /^\/(discover\/?)?$/,
-    },
-    {
-      href: '/discover/movies',
-      content: intl.formatMessage(menuMessages.browsemovies),
-      svgIcon: <FilmIcon className="h-6 w-6" />,
-      svgIconSelected: <FilledFilmIcon className="h-6 w-6" />,
-      activeRegExp: /^\/discover\/movies$/,
-    },
-    {
-      href: '/discover/tv',
-      content: intl.formatMessage(menuMessages.browsetv),
-      svgIcon: <TvIcon className="h-6 w-6" />,
-      svgIconSelected: <FilledTvIcon className="h-6 w-6" />,
-      activeRegExp: /^\/discover\/tv$/,
+      svgIcon: <HomeIcon className="h-6 w-6" />,
+      svgIconSelected: <FilledHomeIcon className="h-6 w-6" />,
+      activeRegExp: /^\/$/,
     },
     {
       href: '/requests',
@@ -98,31 +72,6 @@ const MobileMenu = ({
       svgIcon: <ClockIcon className="h-6 w-6" />,
       svgIconSelected: <FilledClockIcon className="h-6 w-6" />,
       activeRegExp: /^\/requests/,
-    },
-    {
-      href: '/blocklist',
-      content: intl.formatMessage(menuMessages.blocklist),
-      svgIcon: <EyeSlashIcon className="h-6 w-6" />,
-      svgIconSelected: <FilledEyeSlashIcon className="h-6 w-6" />,
-      activeRegExp: /^\/blocklist/,
-      requiredPermission: [
-        Permission.MANAGE_BLOCKLIST,
-        Permission.VIEW_BLOCKLIST,
-      ],
-      permissionType: 'or',
-    },
-    {
-      href: '/issues',
-      content: intl.formatMessage(menuMessages.issues),
-      svgIcon: <ExclamationTriangleIcon className="h-6 w-6" />,
-      svgIconSelected: <FilledExclamationTriangleIcon className="h-6 w-6" />,
-      activeRegExp: /^\/issues/,
-      requiredPermission: [
-        Permission.MANAGE_ISSUES,
-        Permission.CREATE_ISSUES,
-        Permission.VIEW_ISSUES,
-      ],
-      permissionType: 'or',
     },
     {
       href: '/users',
@@ -153,19 +102,10 @@ const MobileMenu = ({
   );
 
   useEffect(() => {
-    if (openIssuesCount) {
-      revalidateIssueCount();
-    }
-
     if (pendingRequestsCount) {
       revalidateRequestsCount();
     }
-  }, [
-    revalidateIssueCount,
-    revalidateRequestsCount,
-    pendingRequestsCount,
-    openIssuesCount,
-  ]);
+  }, [revalidateRequestsCount, pendingRequestsCount]);
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-50">
@@ -209,15 +149,6 @@ const MobileMenu = ({
                   <div className="ml-auto flex">
                     <Badge className="rounded-md border-indigo-500 bg-gradient-to-br from-indigo-600 to-purple-600">
                       {pendingRequestsCount}
-                    </Badge>
-                  </div>
-                )}
-              {link.href === '/issues' &&
-                openIssuesCount > 0 &&
-                hasPermission(Permission.MANAGE_ISSUES) && (
-                  <div className="ml-auto flex">
-                    <Badge className="rounded-md border-indigo-500 bg-gradient-to-br from-indigo-600 to-purple-600">
-                      {openIssuesCount}
                     </Badge>
                   </div>
                 )}

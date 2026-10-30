@@ -1,4 +1,3 @@
-import { IssueType, IssueTypeName } from '@server/constants/issue';
 import { MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import { User } from '@server/entity/User';
@@ -20,8 +19,6 @@ const PUBLIC_LOGO_URL =
   'https://raw.githubusercontent.com/seerr-team/seerr/refs/heads/develop/public/logo_full.svg';
 
 const messages = defineMessages('notifications.agents.email', {
-  issueType: '{type} issue',
-  issue: 'issue',
   pendingRequest:
     'A new request for the following {mediaType} is pending approval:',
   pendingRequest4k:
@@ -49,14 +46,6 @@ const messages = defineMessages('notifications.agents.email', {
     'A request for the following {mediaType} failed to be added to {service}:',
   failedRequest4k:
     'A request for the following {mediaType} in 4K failed to be added to {service}:',
-  issueCreated:
-    'A new {issueType} has been reported by {userName} for the {mediaType} {subject}:',
-  issueComment:
-    '{userName} commented on the {issueType} for the {mediaType} {subject}:',
-  issueResolved:
-    'The {issueType} for the {mediaType} {subject} was marked as resolved by {userName}!',
-  issueReopened:
-    'The {issueType} for the {mediaType} {subject} was reopened by {userName}.',
 });
 
 class EmailAgent
@@ -124,9 +113,7 @@ class EmailAgent
     }
 
     const mediaType = payload.media
-      ? payload.media.mediaType === MediaType.MOVIE
-        ? intl.formatMessage(globalMessages.movie)
-        : intl.formatMessage(globalMessages.series)
+      ? intl.formatMessage(globalMessages.movie)
       : undefined;
     const is4k = payload.request?.is4k;
 
@@ -202,75 +189,6 @@ class EmailAgent
           requestedBy: payload.request.requestedBy.displayName,
           actionUrl: applicationUrl
             ? `${applicationUrl}/${payload.media?.mediaType}/${payload.media?.tmdbId}`
-            : undefined,
-          applicationUrl,
-          applicationTitle,
-          logoUrl,
-          recipientName,
-          recipientEmail,
-        },
-      };
-    } else if (payload.issue) {
-      const issueType =
-        payload.issue && payload.issue.issueType !== IssueType.OTHER
-          ? intl.formatMessage(messages.issueType, {
-              type: IssueTypeName[payload.issue.issueType].toLowerCase(),
-            })
-          : intl.formatMessage(messages.issue);
-
-      let body = '';
-
-      switch (type) {
-        case Notification.ISSUE_CREATED:
-          body = intl.formatMessage(messages.issueCreated, {
-            issueType,
-            userName: payload.issue.createdBy.displayName,
-            mediaType,
-            subject: payload.subject,
-          });
-          break;
-        case Notification.ISSUE_COMMENT:
-          body = intl.formatMessage(messages.issueComment, {
-            userName: payload.comment?.user.displayName,
-            issueType,
-            mediaType,
-            subject: payload.subject,
-          });
-          break;
-        case Notification.ISSUE_RESOLVED:
-          body = intl.formatMessage(messages.issueResolved, {
-            issueType,
-            userName: payload.issue.modifiedBy?.displayName,
-            mediaType,
-            subject: payload.subject,
-          });
-          break;
-        case Notification.ISSUE_REOPENED:
-          body = intl.formatMessage(messages.issueReopened, {
-            issueType,
-            userName: payload.issue.modifiedBy?.displayName,
-            mediaType,
-            subject: payload.subject,
-          });
-          break;
-      }
-
-      return {
-        template: path.join(__dirname, '../../../templates/email/media-issue'),
-        message: {
-          to: recipientEmail,
-        },
-        locals: {
-          event: payload.event,
-          body,
-          issueDescription: payload.message,
-          issueComment: payload.comment?.message,
-          mediaName: payload.subject,
-          extra: payload.extra ?? [],
-          imageUrl: embedPoster ? payload.image : undefined,
-          timestamp: new Date().toTimeString(),
-          actionUrl: applicationUrl
-            ? `${applicationUrl}/issues/${payload.issue.id}`
             : undefined,
           applicationUrl,
           applicationTitle,

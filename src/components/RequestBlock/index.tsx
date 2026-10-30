@@ -25,12 +25,10 @@ import { useIntl } from 'react-intl';
 import { mutate } from 'swr';
 
 const messages = defineMessages('components.RequestBlock', {
-  seasons: '{seasonCount, plural, one {Season} other {Seasons}}',
   requestoverrides: 'Request Overrides',
   server: 'Destination Server',
   profilechanged: 'Quality Profile',
   rootfolder: 'Root Folder',
-  languageprofile: 'Language Profile',
   requestdate: 'Request Date',
   requestedby: 'Requested By',
   lastmodifiedby: 'Last Modified By',
@@ -50,8 +48,7 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
   const intl = useIntl();
   const [isUpdating, setIsUpdating] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const { profile, rootFolder, server, languageProfile } =
-    useRequestOverride(request);
+  const { profile, rootFolder, server } = useRequestOverride(request);
 
   const updateRequest = async (type: 'approve' | 'decline'): Promise<void> => {
     setIsUpdating(true);
@@ -81,7 +78,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
       <RequestModal
         show={showEditModal}
         tmdbId={request.media.tmdbId}
-        type={request.type}
         is4k={request.is4k}
         editRequest={request}
         onCancel={() => setShowEditModal(false)}
@@ -260,30 +256,7 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
             </Tooltip>
           </div>
         </div>
-        {(request.seasons ?? []).length > 0 && (
-          <div className="mt-2 flex flex-col text-sm">
-            <div className="mb-1 font-medium">
-              {intl.formatMessage(messages.seasons, {
-                seasonCount: request.seasons.length,
-              })}
-            </div>
-            <div>
-              {request.seasons.map((season) => (
-                <span
-                  key={`season-${season.id}`}
-                  className="mb-1 mr-2 inline-block"
-                >
-                  <Badge>
-                    {season.seasonNumber === 0
-                      ? intl.formatMessage(globalMessages.specials)
-                      : season.seasonNumber}
-                  </Badge>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-        {(server || profile || rootFolder || languageProfile) && (
+        {(server || profile || rootFolder) && (
           <>
             <div className="mb-1 mt-4 text-sm">
               {intl.formatMessage(messages.requestoverrides)}
@@ -311,14 +284,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
                     {intl.formatMessage(messages.rootfolder)}
                   </span>
                   <span>{rootFolder}</span>
-                </li>
-              )}
-              {languageProfile && (
-                <li className="flex justify-between px-1 py-2">
-                  <span className="mr-2 font-bold">
-                    {intl.formatMessage(messages.languageprofile)}
-                  </span>
-                  <span>{languageProfile}</span>
                 </li>
               )}
             </ul>

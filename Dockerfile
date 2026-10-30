@@ -20,7 +20,8 @@ RUN du -shL ./node_modules/.pnpm/* | grep '[0-9]M.*' | grep 'linux-x64-gnu@' | a
 
 FROM base AS build
 
-ARG COMMIT_TAG
+# Must match on both stages or the client keeps showing the update modal
+ARG COMMIT_TAG=local
 ENV COMMIT_TAG=${COMMIT_TAG}
 
 RUN \
@@ -38,7 +39,7 @@ RUN pnpm build
 
 FROM node:22.23.4-alpine3.23@sha256:206878a60dc7014193f418ab9259b6110c15fbd514b3044a267be706509944e4
 ARG SOURCE_DATE_EPOCH
-ARG COMMIT_TAG
+ARG COMMIT_TAG=local
 ENV NODE_ENV=production
 ENV COMMIT_TAG=${COMMIT_TAG}
 
@@ -51,7 +52,7 @@ WORKDIR /app
 COPY --chown=node:node --exclude=src --exclude=server . .
 # @next/swc is only for next build and for next.config.ts
 # ts-node, @swc/core, and typescript are only needed for build-time type checking and compilation
-# ace-builds, country-flag-icons and @heroicons subfolders are large module files not needed for production
+# ace-builds and @heroicons subfolders are large module files not needed for production
 # Source map files are not needed for production
 # Remove large module files not needed for production
 COPY --chown=node:node --from=prod-deps \
@@ -62,9 +63,6 @@ COPY --chown=node:node --from=prod-deps \
   --exclude=**/ace-builds/src-noconflict \
   --exclude=**/ace-builds/src \
   --exclude=**/ace-builds/src-min \
-  --exclude=**/country-flag-icons/react \
-  --exclude=**/country-flag-icons/string \
-  --exclude=**/country-flag-icons/1x1 \
   --exclude=**/@heroicons/react/16 \
   --exclude=**/*.map \
   /app/node_modules ./node_modules

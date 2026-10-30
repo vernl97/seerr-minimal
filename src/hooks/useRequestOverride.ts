@@ -9,18 +9,15 @@ interface OverrideStatus {
   server?: string;
   profile?: string;
   rootFolder?: string;
-  languageProfile?: string;
 }
 
 const useRequestOverride = (request: MediaRequest): OverrideStatus => {
   const { data: allServers } = useSWR<ServiceCommonServer[]>(
-    `/api/v1/service/${request.type === 'movie' ? 'radarr' : 'sonarr'}`
+    '/api/v1/service/radarr'
   );
 
   const { data } = useSWR<ServiceCommonServerWithDetails>(
-    `/api/v1/service/${request.type === 'movie' ? 'radarr' : 'sonarr'}/${
-      request.serverId
-    }`
+    `/api/v1/service/radarr/${request.serverId}`
   );
 
   if (!data || !allServers) {
@@ -48,13 +45,6 @@ const useRequestOverride = (request: MediaRequest): OverrideStatus => {
     rootFolder:
       defaultServer?.activeDirectory !== request.rootFolder
         ? request.rootFolder
-        : undefined,
-    languageProfile:
-      request.type === 'tv' &&
-      defaultServer?.activeLanguageProfileId !== request.languageProfileId
-        ? data.languageProfiles?.find(
-            (profile) => profile.id === request.languageProfileId
-          )?.name
         : undefined,
   };
 };

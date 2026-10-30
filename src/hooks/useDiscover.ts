@@ -5,7 +5,6 @@ import { useEffect } from 'react';
 import { useIntl } from 'react-intl';
 import useSWRInfinite from 'swr/infinite';
 import useSettings from './useSettings';
-import { Permission, useUser } from './useUser';
 
 export interface BaseSearchResult<T> {
   page: number;
@@ -59,10 +58,9 @@ const useDiscover = <
 >(
   endpoint: string,
   options?: O,
-  { hideAvailable = true, hideBlocklisted = true, hideRequested = true } = {}
+  { hideAvailable = true, hideRequested = true } = {}
 ): DiscoverResult<T, S> => {
   const settings = useSettings();
-  const { hasPermission } = useUser();
   const { addToast } = useToasts();
   const intl = useIntl();
   const { data, error, size, setSize, isValidating, mutate } = useSWRInfinite<
@@ -128,18 +126,6 @@ const useDiscover = <
         !(i.mediaType === 'movie' || i.mediaType === 'tv') ||
         (i.mediaInfo?.status !== MediaStatus.AVAILABLE &&
           i.mediaInfo?.status !== MediaStatus.PARTIALLY_AVAILABLE)
-    );
-  }
-
-  if (
-    settings.currentSettings.hideBlocklisted &&
-    hideBlocklisted &&
-    hasPermission(Permission.MANAGE_BLOCKLIST)
-  ) {
-    titles = titles.filter(
-      (i) =>
-        !(i.mediaType === 'movie' || i.mediaType === 'tv') ||
-        i.mediaInfo?.status !== MediaStatus.BLOCKLISTED
     );
   }
 

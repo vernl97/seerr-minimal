@@ -5,15 +5,11 @@ import CachedImage from '@app/components/Common/CachedImage';
 import Tooltip from '@app/components/Common/Tooltip';
 import RequestModal from '@app/components/RequestModal';
 import StatusBadge from '@app/components/StatusBadge';
-import useDeepLinks from '@app/hooks/useDeepLinks';
 import useToasts from '@app/hooks/useToasts';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
-import {
-  getRequestDownloadStatus,
-  refreshIntervalHelper,
-} from '@app/utils/refreshIntervalHelper';
+import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
 import { withProperties } from '@app/utils/typeHelpers';
 import {
   ArrowPathIcon,
@@ -26,7 +22,6 @@ import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
 import type { MovieDetails } from '@server/models/Movie';
-import type { TvDetails } from '@server/models/Tv';
 import axios from 'axios';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -35,12 +30,10 @@ import { useIntl } from 'react-intl';
 import useSWR, { mutate } from 'swr';
 
 const messages = defineMessages('components.RequestCard', {
-  seasons: '{seasonCount, plural, one {Season} other {Seasons}}',
   failedretry: 'Something went wrong while retrying the request.',
   failedmodify: 'Something went wrong while modifying the request.',
   mediaerror: '{mediaType} Not Found',
   tmdbid: 'TMDB ID',
-  tvdbid: 'TheTVDB ID',
   approverequest: 'Approve Request',
   declinerequest: 'Decline Request',
   editrequest: 'Edit Request',
@@ -49,13 +42,14 @@ const messages = defineMessages('components.RequestCard', {
   unknowntitle: 'Unknown Title',
 });
 
-const isMovie = (movie: MovieDetails | TvDetails): movie is MovieDetails => {
-  return (movie as MovieDetails).title !== undefined;
-};
+// Cards inside a slider need a fixed width; in a grid they fill their column
+const cardWidth = (fluid?: boolean) => (fluid ? 'w-full' : 'w-72 sm:w-96');
 
-const RequestCardPlaceholder = () => {
+const RequestCardPlaceholder = ({ fluid }: { fluid?: boolean }) => {
   return (
-    <div className="relative w-72 animate-pulse rounded-xl bg-gray-700 p-4 sm:w-96">
+    <div
+      className={`relative ${cardWidth(fluid)} animate-pulse rounded-xl bg-gray-800 p-4`}
+    >
       <div className="w-20 sm:w-28">
         <div className="w-full" style={{ paddingBottom: '150%' }} />
       </div>
@@ -65,27 +59,17 @@ const RequestCardPlaceholder = () => {
 
 interface RequestCardErrorProps {
   requestData?: NonFunctionProperties<MediaRequest>;
+  fluid?: boolean;
 }
 
-const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
+const RequestCardError = ({ requestData, fluid }: RequestCardErrorProps) => {
   const { hasPermission } = useUser();
   const intl = useIntl();
 
-  const { mediaUrl: plexUrl, mediaUrl4k: plexUrl4k } = useDeepLinks({
-    mediaUrl: requestData?.media?.mediaUrl,
-    mediaUrl4k: requestData?.media?.mediaUrl4k,
-    iOSPlexUrl: requestData?.media?.iOSPlexUrl,
-    iOSPlexUrl4k: requestData?.media?.iOSPlexUrl4k,
-  });
-
-  const requestDownloadStatus = getRequestDownloadStatus(
+  const requestDownloadStatus =
     requestData?.media?.[
       requestData?.is4k ? 'downloadStatus4k' : 'downloadStatus'
-    ],
-    requestData?.type === 'tv'
-      ? (requestData?.seasons ?? []).map((season) => season.seasonNumber)
-      : []
-  );
+    ] ?? [];
 
   const deleteRequest = async () => {
     await axios.delete(`/api/v1/media/${requestData?.media.id}`);
@@ -96,7 +80,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
 
   return (
     <div
-      className="relative flex w-72 overflow-hidden rounded-xl bg-gray-800 p-4 text-gray-400 shadow ring-1 ring-red-500 sm:w-96"
+      className={`relative flex ${cardWidth(fluid)} overflow-hidden rounded-xl bg-gray-800 p-4 text-gray-400 shadow ring-1 ring-purple-500`}
       data-testid="request-card"
     >
       <div className="w-20 sm:w-28">
@@ -109,9 +93,7 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
               {intl.formatMessage(messages.mediaerror, {
                 mediaType: intl.formatMessage(
                   requestData?.type
-                    ? requestData?.type === 'movie'
-                      ? globalMessages.movie
-                      : globalMessages.tvshow
+                    ? globalMessages.movie
                     : globalMessages.request
                 ),
               })}
@@ -165,8 +147,6 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
                       title={intl.formatMessage(messages.unknowntitle)}
                       inProgress={requestDownloadStatus.length > 0}
                       is4k={requestData.is4k}
-                      mediaType={requestData.type}
-                      plexUrl={requestData.is4k ? plexUrl4k : plexUrl}
                       serviceUrl={
                         requestData.is4k
                           ? requestData.media.serviceUrl4k
@@ -214,10 +194,11 @@ const RequestCardError = ({ requestData }: RequestCardErrorProps) => {
 
 interface RequestCardProps {
   request: NonFunctionProperties<MediaRequest>;
-  onTitleData?: (requestId: number, title: MovieDetails | TvDetails) => void;
+  onTitleData?: (requestId: number, title: MovieDetails) => void;
+  fluid?: boolean;
 }
 
-const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
+const RequestCard = ({ request, onTitleData, fluid }: RequestCardProps) => {
   const { ref, inView } = useInView({
     triggerOnce: true,
   });
@@ -229,14 +210,9 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
     'approve' | 'decline' | null
   >(null);
   const [showEditModal, setShowEditModal] = useState(false);
-  const url =
-    request.type === 'movie'
-      ? `/api/v1/movie/${request.media.tmdbId}`
-      : `/api/v1/tv/${request.media.tmdbId}`;
+  const url = `/api/v1/movie/${request.media.tmdbId}`;
 
-  const { data: title, error } = useSWR<MovieDetails | TvDetails>(
-    inView ? `${url}` : null
-  );
+  const { data: title, error } = useSWR<MovieDetails>(inView ? `${url}` : null);
   const {
     data: requestData,
     error: requestError,
@@ -254,13 +230,6 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
       ),
     }
   );
-
-  const { mediaUrl: plexUrl, mediaUrl4k: plexUrl4k } = useDeepLinks({
-    mediaUrl: requestData?.media?.mediaUrl,
-    mediaUrl4k: requestData?.media?.mediaUrl4k,
-    iOSPlexUrl: requestData?.media?.iOSPlexUrl,
-    iOSPlexUrl4k: requestData?.media?.iOSPlexUrl4k,
-  });
 
   const modifyRequest = async (type: 'approve' | 'decline') => {
     setUpdatingType(type);
@@ -312,32 +281,29 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
   if (!title && !error) {
     return (
       <div ref={ref}>
-        <RequestCardPlaceholder />
+        <RequestCardPlaceholder fluid={fluid} />
       </div>
     );
   }
 
   if (!requestData && !requestError) {
-    return <RequestCardError />;
+    return <RequestCardError fluid={fluid} />;
   }
 
   if (!title || !requestData) {
-    return <RequestCardError requestData={requestData} />;
+    return <RequestCardError requestData={requestData} fluid={fluid} />;
   }
 
-  const requestDownloadStatus = getRequestDownloadStatus(
-    requestData.media[requestData.is4k ? 'downloadStatus4k' : 'downloadStatus'],
-    requestData.type === 'tv'
-      ? requestData.seasons.map((season) => season.seasonNumber)
-      : []
-  );
+  const requestDownloadStatus =
+    requestData.media[
+      requestData.is4k ? 'downloadStatus4k' : 'downloadStatus'
+    ] ?? [];
 
   return (
     <>
       <RequestModal
         show={showEditModal}
         tmdbId={request.media.tmdbId}
-        type={request.type}
         is4k={request.is4k}
         editRequest={request}
         onCancel={() => setShowEditModal(false)}
@@ -347,7 +313,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
         }}
       />
       <div
-        className="relative flex w-72 overflow-hidden rounded-xl bg-gray-800 bg-cover bg-center p-4 text-gray-400 shadow ring-1 ring-gray-700 sm:w-96"
+        className={`relative flex ${cardWidth(fluid)} overflow-hidden rounded-xl bg-gray-800 bg-cover bg-center p-4 text-gray-400 shadow ring-1 ring-gray-700`}
         data-testid="request-card"
       >
         {title.backdropPath && (
@@ -363,7 +329,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
               className="absolute inset-0"
               style={{
                 backgroundImage:
-                  'linear-gradient(135deg, rgba(17, 24, 39, 0.47) 0%, rgba(17, 24, 39, 1) 75%)',
+                  'linear-gradient(135deg, rgb(var(--c-gray-900) / 0.47) 0%, rgb(var(--c-gray-900)) 75%)',
               }}
             />
           </div>
@@ -373,20 +339,13 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
           data-testid="request-card-title"
         >
           <div className="hidden text-xs font-medium text-white sm:flex">
-            {(isMovie(title) ? title.releaseDate : title.firstAirDate)?.slice(
-              0,
-              4
-            )}
+            {title.releaseDate?.slice(0, 4)}
           </div>
           <Link
-            href={
-              request.type === 'movie'
-                ? `/movie/${requestData.media.tmdbId}`
-                : `/tv/${requestData.media.tmdbId}`
-            }
+            href={`/movie/${requestData.media.tmdbId}`}
             className="overflow-hidden overflow-ellipsis whitespace-nowrap text-base font-bold text-white hover:underline sm:text-lg"
           >
-            {isMovie(title) ? title.title : title.name}
+            {title.title}
           </Link>
           {hasPermission(
             [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
@@ -411,26 +370,6 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                   {requestData.requestedBy.displayName}
                 </span>
               </Link>
-            </div>
-          )}
-          {!isMovie(title) && request.seasons.length > 0 && (
-            <div className="my-0.5 hidden items-center text-sm sm:my-1 sm:flex">
-              <span className="mr-2 font-bold">
-                {intl.formatMessage(messages.seasons, {
-                  seasonCount: request.seasons.length,
-                })}
-              </span>
-              <div className="hide-scrollbar overflow-x-scroll">
-                {request.seasons.map((season) => (
-                  <span key={`season-${season.id}`} className="mr-2">
-                    <Badge>
-                      {season.seasonNumber === 0
-                        ? intl.formatMessage(globalMessages.specials)
-                        : season.seasonNumber}
-                    </Badge>
-                  </span>
-                ))}
-              </div>
             </div>
           )}
           <div className="mt-2 flex items-center text-sm sm:mt-1">
@@ -463,12 +402,10 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
                   requestData.media[requestData.is4k ? 'status4k' : 'status']
                 }
                 downloadItem={requestDownloadStatus}
-                title={isMovie(title) ? title.title : title.name}
+                title={title.title}
                 inProgress={requestDownloadStatus.length > 0}
                 is4k={requestData.is4k}
                 tmdbId={requestData.media.tmdbId}
-                mediaType={requestData.type}
-                plexUrl={requestData.is4k ? plexUrl4k : plexUrl}
                 serviceUrl={
                   requestData.is4k
                     ? requestData.media.serviceUrl4k
@@ -561,8 +498,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
             {requestData.status === MediaRequestStatus.PENDING &&
               !hasPermission(Permission.MANAGE_REQUESTS) &&
               requestData.requestedBy.id === user?.id &&
-              (requestData.type === 'tv' ||
-                hasPermission(Permission.REQUEST_ADVANCED)) && (
+              hasPermission(Permission.REQUEST_ADVANCED) && (
                 <div>
                   {!hasPermission(Permission.MANAGE_REQUESTS) && (
                     <Button
@@ -617,11 +553,7 @@ const RequestCard = ({ request, onTitleData }: RequestCardProps) => {
           </div>
         </div>
         <Link
-          href={
-            request.type === 'movie'
-              ? `/movie/${requestData.media.tmdbId}`
-              : `/tv/${requestData.media.tmdbId}`
-          }
+          href={`/movie/${requestData.media.tmdbId}`}
           className="w-20 flex-shrink-0 scale-100 transform-gpu cursor-pointer overflow-hidden rounded-md shadow-sm transition duration-300 hover:scale-105 hover:shadow-md sm:w-28"
         >
           <CachedImage

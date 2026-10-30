@@ -1,8 +1,8 @@
-import Discover from '@app/components/Discover';
+import Home from '@app/components/Home';
 import type { NextPage } from 'next';
 
 const Index: NextPage = () => {
-  return <Discover />;
+  return <Home />;
 };
 
 export default Index;

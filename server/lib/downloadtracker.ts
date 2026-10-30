@@ -1,16 +1,9 @@
 import RadarrAPI from '@server/api/servarr/radarr';
-import SonarrAPI from '@server/api/servarr/sonarr';
 import { MediaType } from '@server/constants/media';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { uniqWith } from 'lodash';
 
-interface EpisodeNumberResult {
-  seasonNumber: number;
-  episodeNumber: number;
-  absoluteEpisodeNumber: number;
-  id: number;
-}
 export interface DownloadingItem {
   mediaType: MediaType;
   externalId: number;
@@ -21,12 +14,10 @@ export interface DownloadingItem {
   estimatedCompletionTime: Date;
   title: string;
   downloadId: string;
-  episode?: EpisodeNumberResult;
 }
 
 class DownloadTracker {
   private radarrServers: Record<number, DownloadingItem[]> = {};
-  private sonarrServers: Record<number, DownloadingItem[]> = {};
 
   public getMovieProgress(
     serverId: number,
@@ -41,27 +32,12 @@ class DownloadTracker {
     );
   }
 
-  public getSeriesProgress(
-    serverId: number,
-    externalServiceId: number
-  ): DownloadingItem[] {
-    if (!this.sonarrServers[serverId]) {
-      return [];
-    }
-
-    return this.sonarrServers[serverId].filter(
-      (item) => item.externalId === externalServiceId
-    );
-  }
-
   public async resetDownloadTracker() {
     this.radarrServers = {};
-    this.sonarrServers = {};
   }
 
   public updateDownloads() {
     this.updateRadarrDownloads();
-    this.updateSonarrDownloads();
   }
 
   private async updateRadarrDownloads() {
@@ -135,85 +111,6 @@ class DownloadTracker {
           matchingServers.forEach((ms) => {
             if (ms.syncEnabled) {
               this.radarrServers[ms.id] = this.radarrServers[server.id];
-            }
-          });
-        }
-      })
-    );
-  }
-
-  private async updateSonarrDownloads() {
-    const settings = getSettings();
-
-    // Remove duplicate servers
-    const filteredServers = uniqWith(settings.sonarr, (sonarrA, sonarrB) => {
-      return (
-        sonarrA.hostname === sonarrB.hostname &&
-        sonarrA.port === sonarrB.port &&
-        sonarrA.baseUrl === sonarrB.baseUrl
-      );
-    });
-
-    // Load downloads from Sonarr servers
-    Promise.all(
-      filteredServers.map(async (server) => {
-        if (server.syncEnabled) {
-          const sonarr = new SonarrAPI({
-            apiKey: server.apiKey,
-            url: SonarrAPI.buildUrl(server, '/api/v3'),
-          });
-
-          try {
-            await sonarr.refreshMonitoredDownloads();
-            const queueItems = await sonarr.getQueue();
-
-            this.sonarrServers[server.id] = queueItems.map((item) => ({
-              externalId: item.seriesId,
-              estimatedCompletionTime: new Date(item.estimatedCompletionTime),
-              mediaType: MediaType.TV,
-              size: item.size,
-              sizeLeft: item.sizeleft,
-              status: item.status,
-              timeLeft: item.timeleft,
-              title: item.title,
-              episode: item.episode,
-              downloadId: item.downloadId,
-            }));
-
-            if (queueItems.length > 0) {
-              logger.debug(
-                `Found ${queueItems.length} item(s) in progress on Sonarr server: ${server.name}`,
-                { label: 'Download Tracker' }
-              );
-            }
-          } catch {
-            logger.error(
-              `Unable to get queue from Sonarr server: ${server.name}`,
-              {
-                label: 'Download Tracker',
-              }
-            );
-          }
-
-          // Duplicate this data to matching servers
-          const matchingServers = settings.sonarr.filter(
-            (ss) =>
-              ss.hostname === server.hostname &&
-              ss.port === server.port &&
-              ss.baseUrl === server.baseUrl &&
-              ss.id !== server.id
-          );
-
-          if (matchingServers.length > 0) {
-            logger.debug(
-              `Matching download data to ${matchingServers.length} other Sonarr server(s)`,
-              { label: 'Download Tracker' }
-            );
-          }
-
-          matchingServers.forEach((ms) => {
-            if (ms.syncEnabled) {
-              this.sonarrServers[ms.id] = this.sonarrServers[server.id];
             }
           });
         }

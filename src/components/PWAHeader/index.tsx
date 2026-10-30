@@ -168,7 +168,16 @@ const PWAHeader = ({ applicationTitle = 'Seerr' }: PWAHeaderProps) => {
       />
       <meta name="format-detection" content="telephone=no" />
       <meta name="mobile-web-app-capable" content="yes" />
-      <meta name="theme-color" content="#1f2937" />
+      <meta
+        name="theme-color"
+        content="#f3f0ed"
+        media="(prefers-color-scheme: light)"
+      />
+      <meta
+        name="theme-color"
+        content="#1d1a1f"
+        media="(prefers-color-scheme: dark)"
+      />
       <meta name="application-name" content={applicationTitle} />
     </>
   );

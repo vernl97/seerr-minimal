@@ -2,19 +2,13 @@ import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
 import TheMovieDb from '@server/api/themoviedb';
-import type {
-  TmdbMovieDetails,
-  TmdbTvDetails,
-} from '@server/api/themoviedb/interfaces';
-import { IssueType } from '@server/constants/issue';
+import type { TmdbMovieDetails } from '@server/api/themoviedb/interfaces';
 import {
   MediaRequestStatus,
   MediaStatus,
   MediaType,
 } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
-import Issue from '@server/entity/Issue';
-import IssueComment from '@server/entity/IssueComment';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
@@ -28,11 +22,9 @@ import session from 'express-session';
 import request from 'supertest';
 import authRoutes from './auth';
 import movieRoutes from './movie';
-import tvRoutes from './tv';
 
 const OWNER_EMAIL = 'owner@seerr.dev';
 const OWNER_PLEX_ID = 918273;
-const COMMENT_BODY = 'Only visible to issue viewers';
 
 Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
   get() {
@@ -56,34 +48,6 @@ Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
   configurable: true,
 });
 
-Object.defineProperty(TheMovieDb.prototype, 'getTvShow', {
-  get() {
-    return async ({ tvId }: { tvId: number }) =>
-      ({
-        id: tvId,
-        genres: [],
-        original_language: 'en',
-        overview: 'overview',
-        keywords: { results: [] },
-        external_ids: {},
-        content_ratings: { results: [] },
-        credits: { cast: [], crew: [] },
-        aggregate_credits: { cast: [], crew: [] },
-        seasons: [],
-        networks: [],
-        production_companies: [],
-        production_countries: [],
-        spoken_languages: [],
-        origin_country: [],
-        episode_run_time: [],
-        created_by: [],
-        videos: { results: [] },
-      }) as unknown as TmdbTvDetails;
-  },
-  set() {},
-  configurable: true,
-});
-
 let app: Express;
 
 function createApp() {
@@ -99,7 +63,6 @@ function createApp() {
   app.use(checkUser);
   app.use('/auth', authRoutes);
   app.use('/movie', isAuthenticated(), movieRoutes);
-  app.use('/tv', isAuthenticated(), tvRoutes);
   app.use(
     (
       err: { status?: number; message?: string },
@@ -174,27 +137,10 @@ async function seedMedia(mediaType: MediaType, tmdbId: number) {
     })
   );
 
-  const issue = await getRepository(Issue).save(
-    new Issue({
-      issueType: IssueType.VIDEO,
-      media,
-      createdBy: owner,
-      problemSeason: 2,
-      problemEpisode: 5,
-    })
-  );
-
-  await getRepository(IssueComment).save(
-    new IssueComment({ user: owner, issue, message: COMMENT_BODY })
-  );
-
   return { media, owner };
 }
 
-const routes = [
-  { path: '/movie', tmdbId: 12345, mediaType: MediaType.MOVIE },
-  { path: '/tv', tmdbId: 67890, mediaType: MediaType.TV },
-];
+const routes = [{ path: '/movie', tmdbId: 12345, mediaType: MediaType.MOVIE }];
 
 for (const { path, tmdbId, mediaType } of routes) {
   describe(`GET ${path}/:id mediaInfo`, () => {
@@ -228,46 +174,5 @@ for (const { path, tmdbId, mediaType } of routes) {
       assert.strictEqual(typeof requestedBy.displayName, 'string');
       assert.ok('avatar' in requestedBy);
     });
-
-    it('hides issues from a viewer without an issue permission', async () => {
-      await seedMedia(mediaType, tmdbId);
-      await setViewerPermissions(Permission.REQUEST);
-
-      const agent = await loginAs('demo@seerr.dev', 'test1234');
-      const res = await agent.get(`${path}/${tmdbId}`);
-
-      assert.deepStrictEqual(res.body.mediaInfo.issues, []);
-      assert.ok(!JSON.stringify(res.body).includes(COMMENT_BODY));
-    });
-
-    for (const permission of [
-      Permission.MANAGE_ISSUES,
-      Permission.VIEW_ISSUES,
-      Permission.CREATE_ISSUES,
-    ]) {
-      it(`returns issues without contents to a viewer with ${Permission[permission]}`, async () => {
-        await seedMedia(mediaType, tmdbId);
-        await setViewerPermissions(Permission.REQUEST | permission);
-
-        const agent = await loginAs('demo@seerr.dev', 'test1234');
-        const res = await agent.get(`${path}/${tmdbId}`);
-
-        assert.strictEqual(res.body.mediaInfo.issues.length, 1);
-
-        const [issue] = res.body.mediaInfo.issues;
-        assert.strictEqual(issue.issueType, IssueType.VIDEO);
-        assert.ok(!('comments' in issue), 'comments were serialized');
-        assert.ok(!('problemSeason' in issue), 'problemSeason was serialized');
-        assert.ok(
-          !('problemEpisode' in issue),
-          'problemEpisode was serialized'
-        );
-
-        const serialized = JSON.stringify(res.body);
-        assert.ok(!serialized.includes(COMMENT_BODY));
-        assert.ok(!serialized.includes(OWNER_EMAIL));
-        assert.ok(!serialized.includes(String(OWNER_PLEX_ID)));
-      });
-    }
   });
 }

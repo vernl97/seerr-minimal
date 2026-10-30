@@ -1,7 +1,6 @@
 import { MediaRequestStatus, MediaType } from '@server/constants/media';
 import { UserType } from '@server/constants/user';
 import { getRepository } from '@server/datasource';
-import { Watchlist } from '@server/entity/Watchlist';
 import type { QuotaResponse } from '@server/interfaces/api/userInterfaces';
 import PreparedEmail from '@server/lib/email';
 import type { PermissionCheckOptions } from '@server/lib/permissions';
@@ -25,9 +24,7 @@ import {
   RelationCount,
   UpdateDateColumn,
 } from 'typeorm';
-import Issue from './Issue';
 import { MediaRequest } from './MediaRequest';
-import SeasonRequest from './SeasonRequest';
 import { UserPushSubscription } from './UserPushSubscription';
 import { UserSettings } from './UserSettings';
 
@@ -45,8 +42,6 @@ export class User {
     'plexId',
     'password',
     'resetPasswordGuid',
-    'jellyfinDeviceId',
-    'jellyfinAuthToken',
     'plexToken',
     'settings',
   ];
@@ -70,9 +65,6 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   public plexUsername?: string | null;
 
-  @Column({ type: 'varchar', nullable: true })
-  public jellyfinUsername?: string | null;
-
   @Column({ nullable: true })
   public username?: string;
 
@@ -91,15 +83,6 @@ export class User {
   @Column({ type: 'integer', nullable: true, select: true })
   public plexId?: number | null;
 
-  @Column({ type: 'varchar', nullable: true })
-  public jellyfinUserId?: string | null;
-
-  @Column({ type: 'varchar', nullable: true, select: false })
-  public jellyfinDeviceId?: string | null;
-
-  @Column({ type: 'varchar', nullable: true, select: false })
-  public jellyfinAuthToken?: string | null;
-
   @Column({ type: 'varchar', nullable: true, select: false })
   public plexToken?: string | null;
 
@@ -109,32 +92,17 @@ export class User {
   @Column()
   public avatar: string;
 
-  @Column({ type: 'varchar', nullable: true })
-  public avatarETag?: string | null;
-
-  @Column({ type: 'varchar', nullable: true })
-  public avatarVersion?: string | null;
-
   @RelationCount((user: User) => user.requests)
   public requestCount: number;
 
   @OneToMany(() => MediaRequest, (request) => request.requestedBy)
   public requests: MediaRequest[];
 
-  @OneToMany(() => Watchlist, (watchlist) => watchlist.requestedBy)
-  public watchlists: Watchlist[];
-
   @Column({ nullable: true })
   public movieQuotaLimit?: number;
 
   @Column({ nullable: true })
   public movieQuotaDays?: number;
-
-  @Column({ nullable: true })
-  public tvQuotaLimit?: number;
-
-  @Column({ nullable: true })
-  public tvQuotaDays?: number;
 
   @OneToOne(() => UserSettings, (settings) => settings.user, {
     cascade: true,
@@ -145,9 +113,6 @@ export class User {
 
   @OneToMany(() => UserPushSubscription, (pushSub) => pushSub.user)
   public pushSubscriptions: UserPushSubscription[];
-
-  @OneToMany(() => Issue, (issue) => issue.createdBy, { cascade: true })
-  public createdIssues: Issue[];
 
   @DbAwareColumn({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   public createdAt: Date;
@@ -278,8 +243,7 @@ export class User {
 
   @AfterLoad()
   public setDisplayName(): void {
-    this.displayName =
-      this.username || this.plexUsername || this.jellyfinUsername || this.email;
+    this.displayName = this.username || this.plexUsername || this.email;
   }
 
   public async getQuota(): Promise<QuotaResponse> {
@@ -316,53 +280,6 @@ export class User {
         })
       : 0;
 
-    const tvQuotaLimit = !canBypass
-      ? (this.tvQuotaLimit ?? defaultQuotas.tv.quotaLimit)
-      : 0;
-    const tvQuotaDays = this.tvQuotaDays ?? defaultQuotas.tv.quotaDays;
-
-    // Count tv season requests made during quota period
-    const tvDate = new Date();
-    if (tvQuotaDays) {
-      tvDate.setDate(tvDate.getDate() - tvQuotaDays);
-    }
-    const tvQuotaStartDate = tvDate.toJSON();
-    const tvQuotaUsedQuery = requestRepository
-      .createQueryBuilder('request')
-      .leftJoin('request.requestedBy', 'requestedBy')
-      .where('request.type = :requestType', {
-        requestType: MediaType.TV,
-      })
-      .andWhere('requestedBy.id = :userId', {
-        userId: this.id,
-      })
-      .andWhere('request.status != :declinedStatus', {
-        declinedStatus: MediaRequestStatus.DECLINED,
-      });
-
-    if (tvQuotaDays) {
-      tvQuotaUsedQuery.andWhere('request.createdAt > :date', {
-        date: tvQuotaStartDate,
-      });
-    }
-
-    const tvQuotaUsed = tvQuotaLimit
-      ? (
-          await tvQuotaUsedQuery
-            .andWhere('request.ignoreQuota = :ignoreQuota', {
-              ignoreQuota: false,
-            })
-            .addSelect((subQuery) => {
-              return subQuery
-                .select('COUNT(season.id)', 'seasonCount')
-                .from(SeasonRequest, 'season')
-                .leftJoin('season.request', 'parentRequest')
-                .where('parentRequest.id = request.id');
-            }, 'seasonCount')
-            .getMany()
-        ).reduce((sum: number, req: MediaRequest) => sum + req.seasonCount, 0)
-      : 0;
-
     return {
       movie: {
         days: movieQuotaDays,
@@ -374,15 +291,6 @@ export class User {
         restricted: !!(
           movieQuotaLimit && movieQuotaLimit - movieQuotaUsed <= 0
         ),
-      },
-      tv: {
-        days: tvQuotaDays,
-        limit: tvQuotaLimit,
-        used: tvQuotaUsed,
-        remaining: tvQuotaLimit
-          ? Math.max(0, tvQuotaLimit - tvQuotaUsed)
-          : undefined,
-        restricted: !!(tvQuotaLimit && tvQuotaLimit - tvQuotaUsed <= 0),
       },
     };
   }

@@ -1,32 +1,21 @@
-import JellyfinAPI from '@server/api/jellyfin';
 import PlexTvAPI from '@server/api/plextv';
-import TautulliAPI from '@server/api/tautulli';
-import { MediaType } from '@server/constants/media';
-import { MediaServerType } from '@server/constants/server';
 import { UserType } from '@server/constants/user';
 import dataSource, { getRepository } from '@server/datasource';
-import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import { UserPushSubscription } from '@server/entity/UserPushSubscription';
-import { Watchlist } from '@server/entity/Watchlist';
-import type { WatchlistResponse } from '@server/interfaces/api/discoverInterfaces';
 import type {
   QuotaResponse,
   UserRequestsResponse,
   UserResultsResponse,
-  UserWatchDataResponse,
 } from '@server/interfaces/api/userInterfaces';
 import { Permission, hasPermission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
-import { getHostname } from '@server/utils/getHostname';
-import { normalizeJellyfinGuid } from '@server/utils/jellyfin';
 import { isOwnProfileOrAdmin } from '@server/utils/profileMiddleware';
 import { Router } from 'express';
 import gravatarUrl from 'gravatar-url';
-import { findIndex, sortBy } from 'lodash';
 import type { EntityManager } from 'typeorm';
 import { In, Not } from 'typeorm';
 import userSettingsRoutes from './usersettings';
@@ -78,7 +67,7 @@ router.get('/', async (req, res, next) => {
 
     if (q) {
       query = query.where(
-        'LOWER(user.username) LIKE :q OR LOWER(user.email) LIKE :q OR LOWER(user.plexUsername) LIKE :q OR LOWER(user.jellyfinUsername) LIKE :q',
+        'LOWER(user.username) LIKE :q OR LOWER(user.email) LIKE :q OR LOWER(user.plexUsername) LIKE :q',
         { q: `%${q}%` }
       );
     }
@@ -98,12 +87,8 @@ router.get('/', async (req, res, next) => {
         query = query
           .addSelect(
             `CASE WHEN (user.username IS NULL OR user.username = '') THEN (
-                CASE WHEN (user.plexUsername IS NULL OR user.plexUsername = '') THEN (
-                  CASE WHEN (user.jellyfinUsername IS NULL OR user.jellyfinUsername = '') THEN
-                    "user"."email"
-                  ELSE
-                    LOWER(user.jellyfinUsername)
-                  END)
+                CASE WHEN (user.plexUsername IS NULL OR user.plexUsername = '') THEN
+                  "user"."email"
                 ELSE
                   LOWER(user.plexUsername)
                 END)
@@ -418,30 +403,6 @@ router.get<{ id: string }>('/:id', async (req, res, next) => {
   }
 });
 
-router.get<{ jellyfinUserId: string }>(
-  '/jellyfin/:jellyfinUserId',
-  async (req, res, next) => {
-    try {
-      const userRepository = getRepository(User);
-
-      const jellyfinUserId = normalizeJellyfinGuid(req.params.jellyfinUserId);
-      if (!jellyfinUserId) {
-        return next({ status: 400, message: 'Invalid Jellyfin User ID.' });
-      }
-
-      const user = await userRepository.findOneOrFail({
-        where: { jellyfinUserId },
-      });
-
-      return res
-        .status(200)
-        .json(user.filter(req.user?.hasPermission(Permission.MANAGE_USERS)));
-    } catch {
-      next({ status: 404, message: 'User not found.' });
-    }
-  }
-);
-
 router.use('/:id/settings', userSettingsRoutes);
 
 router.get<{ id: string }, UserRequestsResponse>(
@@ -724,83 +685,6 @@ router.post(
   }
 );
 
-router.post(
-  '/import-from-jellyfin',
-  isAuthenticated(Permission.MANAGE_USERS),
-  async (req, res, next) => {
-    try {
-      const settings = getSettings();
-      const userRepository = getRepository(User);
-      const body = req.body as { jellyfinUserIds: string[] };
-
-      // taken from auth.ts
-      const admin = await userRepository.findOneOrFail({
-        where: { id: 1 },
-        select: ['id', 'jellyfinDeviceId', 'jellyfinUserId'],
-        order: { id: 'ASC' },
-      });
-
-      const hostname = getHostname();
-      const jellyfinClient = new JellyfinAPI(
-        hostname,
-        settings.jellyfin.apiKey,
-        admin.jellyfinDeviceId ?? ''
-      );
-      jellyfinClient.setUserId(admin.jellyfinUserId ?? '');
-
-      //const jellyfinUsersResponse = await jellyfinClient.getUsers();
-      const createdUsers: User[] = [];
-
-      jellyfinClient.setUserId(admin.jellyfinUserId ?? '');
-      const jellyfinUsers = await jellyfinClient.getUsers();
-
-      const jellyfinUsersById = new Map(
-        jellyfinUsers.users.map((user) => [
-          normalizeJellyfinGuid(user.Id),
-          user,
-        ])
-      );
-
-      for (const rawJellyfinUserId of body.jellyfinUserIds) {
-        const jellyfinUserId = normalizeJellyfinGuid(rawJellyfinUserId);
-        if (!jellyfinUserId) {
-          continue;
-        }
-
-        const jellyfinUser = jellyfinUsersById.get(jellyfinUserId);
-
-        const user = await userRepository.findOne({
-          select: ['id', 'jellyfinUserId'],
-          where: { jellyfinUserId: jellyfinUserId },
-        });
-
-        if (!user) {
-          const newUser = new User({
-            jellyfinUsername: jellyfinUser?.Name,
-            jellyfinUserId: jellyfinUser?.Id,
-            jellyfinDeviceId: Buffer.from(
-              `BOT_seerr_${jellyfinUser?.Name ?? ''}`
-            ).toString('base64'),
-            email: jellyfinUser?.Name,
-            permissions: settings.main.defaultPermissions,
-            avatar: `/avatarproxy/${jellyfinUser?.Id}`,
-            userType:
-              settings.main.mediaServerType === MediaServerType.JELLYFIN
-                ? UserType.JELLYFIN
-                : UserType.EMBY,
-          });
-
-          await userRepository.save(newUser);
-          createdUsers.push(newUser);
-        }
-      }
-      return res.status(201).json(User.filterMany(createdUsers));
-    } catch (e) {
-      next({ status: 500, message: e.message });
-    }
-  }
-);
-
 router.get<{ id: string }, QuotaResponse>(
   '/:id/quota',
   async (req, res, next) => {
@@ -831,180 +715,6 @@ router.get<{ id: string }, QuotaResponse>(
     } catch (e) {
       next({ status: 404, message: e.message });
     }
-  }
-);
-
-router.get<{ id: string }, UserWatchDataResponse>(
-  '/:id/watch_data',
-  isOwnProfileOrAdmin(),
-  async (req, res, next) => {
-    const settings = getSettings().tautulli;
-
-    if (!settings.hostname || !settings.port || !settings.apiKey) {
-      return next({
-        status: 404,
-        message: 'Tautulli API not configured.',
-      });
-    }
-
-    try {
-      const user = await getRepository(User).findOneOrFail({
-        where: { id: Number(req.params.id) },
-        select: { id: true, plexId: true },
-      });
-
-      const tautulli = new TautulliAPI(settings);
-
-      const watchStats = await tautulli.getUserWatchStats(user);
-      const watchHistory = await tautulli.getUserWatchHistory(user);
-
-      const recentlyWatched = sortBy(
-        await getRepository(Media).find({
-          where: [
-            {
-              mediaType: MediaType.MOVIE,
-              ratingKey: In(
-                watchHistory
-                  .filter((record) => record.media_type === 'movie')
-                  .map((record) => record.rating_key)
-              ),
-            },
-            {
-              mediaType: MediaType.MOVIE,
-              ratingKey4k: In(
-                watchHistory
-                  .filter((record) => record.media_type === 'movie')
-                  .map((record) => record.rating_key)
-              ),
-            },
-            {
-              mediaType: MediaType.TV,
-              ratingKey: In(
-                watchHistory
-                  .filter((record) => record.media_type === 'episode')
-                  .map((record) => record.grandparent_rating_key)
-              ),
-            },
-            {
-              mediaType: MediaType.TV,
-              ratingKey4k: In(
-                watchHistory
-                  .filter((record) => record.media_type === 'episode')
-                  .map((record) => record.grandparent_rating_key)
-              ),
-            },
-          ],
-        }),
-        [
-          (media) =>
-            findIndex(
-              watchHistory,
-              (record) =>
-                (!!media.ratingKey &&
-                  parseInt(media.ratingKey) ===
-                    (record.media_type === 'movie'
-                      ? record.rating_key
-                      : record.grandparent_rating_key)) ||
-                (!!media.ratingKey4k &&
-                  parseInt(media.ratingKey4k) ===
-                    (record.media_type === 'movie'
-                      ? record.rating_key
-                      : record.grandparent_rating_key))
-            ),
-        ]
-      );
-
-      return res.status(200).json({
-        recentlyWatched,
-        playCount: watchStats.total_plays,
-      });
-    } catch (e) {
-      logger.error('Something went wrong fetching user watch data', {
-        label: 'API',
-        errorMessage: e.message,
-        userId: req.params.id,
-      });
-      next({
-        status: 500,
-        message: 'Failed to fetch user watch data.',
-      });
-    }
-  }
-);
-
-router.get<{ id: string }, WatchlistResponse>(
-  '/:id/watchlist',
-  async (req, res, next) => {
-    if (
-      Number(req.params.id) !== req.user?.id &&
-      !req.user?.hasPermission(
-        [Permission.MANAGE_REQUESTS, Permission.WATCHLIST_VIEW],
-        {
-          type: 'or',
-        }
-      )
-    ) {
-      return next({
-        status: 403,
-        message: "You do not have permission to view this user's Watchlist.",
-      });
-    }
-
-    const itemsPerPage = 20;
-    const page = req.query.page ? Number(req.query.page) : 1;
-    const offset = (page - 1) * itemsPerPage;
-
-    const user = await getRepository(User).findOneOrFail({
-      where: { id: Number(req.params.id) },
-      select: ['id', 'plexToken'],
-    });
-
-    if (user) {
-      const [result, total] = await getRepository(Watchlist).findAndCount({
-        where: { requestedBy: { id: user?.id } },
-        relations: {
-          /*requestedBy: true,media:true*/
-        },
-        // loadRelationIds: true,
-        take: itemsPerPage,
-        skip: offset,
-      });
-      if (total) {
-        return res.json({
-          page: page,
-          totalPages: Math.ceil(total / itemsPerPage),
-          totalResults: total,
-          results: result,
-        });
-      }
-    }
-
-    // We will just return an empty array if the user has no Plex token
-    if (!user.plexToken) {
-      return res.json({
-        page: 1,
-        totalPages: 1,
-        totalResults: 0,
-        results: [],
-      });
-    }
-
-    const plexTV = new PlexTvAPI(user.plexToken);
-
-    const watchlist = await plexTV.getWatchlist({ offset });
-
-    return res.json({
-      page,
-      totalPages: Math.ceil(watchlist.totalSize / itemsPerPage),
-      totalResults: watchlist.totalSize,
-      results: watchlist.items.map((item) => ({
-        id: item.tmdbId,
-        ratingKey: item.ratingKey,
-        title: item.title,
-        mediaType: item.type === 'show' ? 'tv' : 'movie',
-        tmdbId: item.tmdbId,
-      })),
-    });
   }
 );
 

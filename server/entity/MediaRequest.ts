@@ -7,9 +7,7 @@ import {
 import { getRepository } from '@server/datasource';
 import type { MediaRequestBody } from '@server/interfaces/api/requestInterfaces';
 import notificationManager, { Notification } from '@server/lib/notifications';
-import overrideRules from '@server/lib/overrideRules';
 import { Permission } from '@server/lib/permissions';
-import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { DbAwareColumn, resolveDbType } from '@server/utils/DbColumnHelper';
 import requestLock, {
@@ -20,26 +18,20 @@ import requestLock, {
 import { truncate } from 'lodash';
 import {
   AfterInsert,
-  AfterLoad,
   AfterUpdate,
   Column,
   Entity,
   Index,
   ManyToOne,
-  OneToMany,
   PrimaryGeneratedColumn,
-  RelationCount,
   UpdateDateColumn,
 } from 'typeorm';
 import Media from './Media';
-import SeasonRequest from './SeasonRequest';
 import { User } from './User';
 
 export class RequestPermissionError extends Error {}
 export class QuotaRestrictedError extends Error {}
 export class DuplicateMediaRequestError extends Error {}
-export class NoSeasonsAvailableError extends Error {}
-export class BlocklistedMediaError extends Error {}
 
 type MediaRequestOptions = {
   isAutoRequest?: boolean;
@@ -80,7 +72,6 @@ export class MediaRequest {
     const mediaRepository = getRepository(Media);
     const requestRepository = getRepository(MediaRequest);
     const userRepository = getRepository(User);
-    const settings = getSettings();
 
     let requestUser = user;
 
@@ -104,8 +95,11 @@ export class MediaRequest {
       throw new Error('User missing from request context.');
     }
 
+    if (requestBody.mediaType !== MediaType.MOVIE) {
+      throw new RequestPermissionError('Only movie requests are supported.');
+    }
+
     if (
-      requestBody.mediaType === MediaType.MOVIE &&
       !requestUser.hasPermission(
         requestBody.is4k
           ? [Permission.REQUEST_4K, Permission.REQUEST_4K_MOVIE]
@@ -120,22 +114,6 @@ export class MediaRequest {
           requestBody.is4k ? '4K ' : ''
         }movie requests.`
       );
-    } else if (
-      requestBody.mediaType === MediaType.TV &&
-      !requestUser.hasPermission(
-        requestBody.is4k
-          ? [Permission.REQUEST_4K, Permission.REQUEST_4K_TV]
-          : [Permission.REQUEST, Permission.REQUEST_TV],
-        {
-          type: 'or',
-        }
-      )
-    ) {
-      throw new RequestPermissionError(
-        `You do not have permission to make ${
-          requestBody.is4k ? '4K ' : ''
-        }series requests.`
-      );
     }
 
     const quotas = await requestUser.getQuota();
@@ -144,32 +122,19 @@ export class MediaRequest {
     const ignoreQuota =
       requestBody.ignoreQuota === true &&
       canBypassQuota &&
-      ((requestBody.mediaType === MediaType.MOVIE
-        ? quotas.movie.limit
-        : quotas.tv.limit) ?? 0) > 0;
+      (quotas.movie.limit ?? 0) > 0;
 
     if (!ignoreQuota) {
       if (requestBody.ignoreQuota && !canBypassQuota) {
         throw new RequestPermissionError(
           'You do not have permission to bypass user quota limits.'
         );
-      } else if (
-        requestBody.mediaType === MediaType.MOVIE &&
-        quotas.movie.restricted
-      ) {
+      } else if (quotas.movie.restricted) {
         throw new QuotaRestrictedError('Movie Quota exceeded.');
-      } else if (
-        requestBody.mediaType === MediaType.TV &&
-        quotas.tv.restricted
-      ) {
-        throw new QuotaRestrictedError('Series Quota exceeded.');
       }
     }
 
-    const tmdbMedia =
-      requestBody.mediaType === MediaType.MOVIE
-        ? await tmdb.getMovie({ movieId: requestBody.mediaId })
-        : await tmdb.getTvShow({ tvId: requestBody.mediaId });
+    const tmdbMedia = await tmdb.getMovie({ movieId: requestBody.mediaId });
 
     let media = await mediaRepository.findOne({
       where: {
@@ -182,22 +147,11 @@ export class MediaRequest {
     if (!media) {
       media = new Media({
         tmdbId: tmdbMedia.id,
-        tvdbId: requestBody.tvdbId ?? tmdbMedia.external_ids.tvdb_id,
         status: !requestBody.is4k ? MediaStatus.PENDING : MediaStatus.UNKNOWN,
         status4k: requestBody.is4k ? MediaStatus.PENDING : MediaStatus.UNKNOWN,
         mediaType: requestBody.mediaType,
       });
     } else {
-      if (media.status === MediaStatus.BLOCKLISTED) {
-        logger.warn('Request for media blocked due to being blocklisted', {
-          tmdbId: tmdbMedia.id,
-          mediaType: requestBody.mediaType,
-          label: 'Media Request',
-        });
-
-        throw new BlocklistedMediaError('This media is blocklisted.');
-      }
-
       if (
         (media.status === MediaStatus.UNKNOWN ||
           media.status === MediaStatus.DELETED) &&
@@ -229,7 +183,6 @@ export class MediaRequest {
     if (existing && existing.length > 0) {
       // If there is an existing movie request that isn't declined, don't allow a new one.
       if (
-        requestBody.mediaType === MediaType.MOVIE &&
         existing[0].status !== MediaRequestStatus.DECLINED &&
         existing[0].status !== MediaRequestStatus.COMPLETED
       ) {
@@ -262,63 +215,11 @@ export class MediaRequest {
       }
     }
 
-    let rootFolder = requestBody.rootFolder;
-    let profileId = requestBody.profileId;
-    let tags = requestBody.tags;
+    const rootFolder = requestBody.rootFolder;
+    const profileId = requestBody.profileId;
+    const tags = requestBody.tags;
 
-    // Match rules against the server the request will be sent to; an
-    // omitted or unknown serverId falls back to the default server
-    const requestedServiceId =
-      requestBody.serverId !== undefined &&
-      requestBody.serverId >= 0 &&
-      (requestBody.mediaType === MediaType.MOVIE
-        ? settings.radarr
-        : settings.sonarr
-      ).some((server) => server.id === requestBody.serverId)
-        ? requestBody.serverId
-        : undefined;
-
-    const ruleResult = await overrideRules({
-      mediaType: requestBody.mediaType,
-      is4k: requestBody.is4k || false,
-      serviceId: requestedServiceId,
-      tmdbMedia,
-      requestUser,
-      tags,
-    });
-    const isAdvanced = user.hasPermission(
-      [Permission.MANAGE_REQUESTS, Permission.REQUEST_ADVANCED],
-      { type: 'or' }
-    );
-    // Advanced users pick these in the modal, so we don't want to override them if they are set
-    const overrideRulesResult = isAdvanced
-      ? {
-          rootFolder: rootFolder ? null : ruleResult.rootFolder,
-          profileId: profileId ? null : ruleResult.profileId,
-          tags: tags ? null : ruleResult.tags,
-        }
-      : ruleResult;
-    if (overrideRulesResult.rootFolder) {
-      rootFolder = overrideRulesResult.rootFolder;
-    }
-    if (overrideRulesResult.profileId) {
-      profileId = overrideRulesResult.profileId;
-    }
-    if (overrideRulesResult.tags) {
-      tags = overrideRulesResult.tags;
-    }
-    if (
-      overrideRulesResult.rootFolder ||
-      overrideRulesResult.profileId ||
-      overrideRulesResult.tags
-    ) {
-      logger.debug('Override rule applied.', {
-        label: 'Override Rules',
-        overrides: overrideRulesResult,
-      });
-    }
-
-    if (requestBody.mediaType === MediaType.MOVIE) {
+    {
       await mediaRepository.save(media);
 
       const request = new MediaRequest({
@@ -359,142 +260,6 @@ export class MediaRequest {
         profileId: profileId,
         rootFolder: rootFolder,
         tags: tags,
-        isAutoRequest: options.isAutoRequest ?? false,
-        ignoreQuota,
-      });
-
-      await requestRepository.save(request);
-      return request;
-    } else {
-      const tmdbMediaShow = tmdbMedia as Awaited<
-        ReturnType<typeof tmdb.getTvShow>
-      >;
-      let requestedSeasons =
-        requestBody.seasons === 'all'
-          ? tmdbMediaShow.seasons
-              .filter(
-                (season) =>
-                  season.season_number !== 0 && season.episode_count > 0
-              )
-              .map((season) => season.season_number)
-          : (requestBody.seasons as number[]);
-      if (!settings.main.enableSpecialEpisodes) {
-        requestedSeasons = requestedSeasons.filter((sn) => sn > 0);
-      }
-
-      let existingSeasons: number[] = [];
-
-      // We need to check existing requests on this title to make sure we don't double up on seasons that were
-      // already requested. In the case they were, we just throw out any duplicates but still approve the request.
-      // (Unless there are no seasons, in which case we abort)
-      if (media.requests) {
-        existingSeasons = media.requests
-          .filter(
-            (request) =>
-              request.is4k === requestBody.is4k &&
-              request.status !== MediaRequestStatus.DECLINED &&
-              request.status !== MediaRequestStatus.COMPLETED
-          )
-          .reduce((seasons, request) => {
-            const combinedSeasons = request.seasons.map(
-              (season) => season.seasonNumber
-            );
-
-            return [...seasons, ...combinedSeasons];
-          }, [] as number[]);
-      }
-
-      // We should also check seasons that are available/partially available but don't have existing requests
-      if (media.seasons) {
-        existingSeasons = [
-          ...existingSeasons,
-          ...media.seasons
-            .filter(
-              (season) =>
-                season[requestBody.is4k ? 'status4k' : 'status'] !==
-                  MediaStatus.UNKNOWN &&
-                season[requestBody.is4k ? 'status4k' : 'status'] !==
-                  MediaStatus.DELETED
-            )
-            .map((season) => season.seasonNumber),
-        ];
-      }
-
-      const finalSeasons = requestedSeasons.filter(
-        (rs) => !existingSeasons.includes(rs)
-      );
-
-      if (finalSeasons.length === 0) {
-        throw new NoSeasonsAvailableError('No seasons available to request');
-      } else if (
-        !ignoreQuota &&
-        quotas.tv.limit &&
-        finalSeasons.length > (quotas.tv.remaining ?? 0)
-      ) {
-        throw new QuotaRestrictedError('Series Quota exceeded.');
-      }
-
-      await mediaRepository.save(media);
-
-      const request = new MediaRequest({
-        type: MediaType.TV,
-        media,
-        requestedBy: requestUser,
-        // If the user is an admin or has the "auto approve" permission, automatically approve the request
-        status: user.hasPermission(
-          [
-            requestBody.is4k
-              ? Permission.AUTO_APPROVE_4K
-              : Permission.AUTO_APPROVE,
-            requestBody.is4k
-              ? Permission.AUTO_APPROVE_4K_TV
-              : Permission.AUTO_APPROVE_TV,
-            Permission.MANAGE_REQUESTS,
-          ],
-          { type: 'or' }
-        )
-          ? MediaRequestStatus.APPROVED
-          : MediaRequestStatus.PENDING,
-        modifiedBy: user.hasPermission(
-          [
-            requestBody.is4k
-              ? Permission.AUTO_APPROVE_4K
-              : Permission.AUTO_APPROVE,
-            requestBody.is4k
-              ? Permission.AUTO_APPROVE_4K_TV
-              : Permission.AUTO_APPROVE_TV,
-            Permission.MANAGE_REQUESTS,
-          ],
-          { type: 'or' }
-        )
-          ? user
-          : undefined,
-        is4k: requestBody.is4k,
-        serverId: requestBody.serverId,
-        profileId: profileId,
-        rootFolder: rootFolder,
-        languageProfileId: requestBody.languageProfileId,
-        tags: tags,
-        seasons: finalSeasons.map(
-          (sn) =>
-            new SeasonRequest({
-              seasonNumber: sn,
-              status: user.hasPermission(
-                [
-                  requestBody.is4k
-                    ? Permission.AUTO_APPROVE_4K
-                    : Permission.AUTO_APPROVE,
-                  requestBody.is4k
-                    ? Permission.AUTO_APPROVE_4K_TV
-                    : Permission.AUTO_APPROVE_TV,
-                  Permission.MANAGE_REQUESTS,
-                ],
-                { type: 'or' }
-              )
-                ? MediaRequestStatus.APPROVED
-                : MediaRequestStatus.PENDING,
-            })
-        ),
         isAutoRequest: options.isAutoRequest ?? false,
         ignoreQuota,
       });
@@ -545,15 +310,6 @@ export class MediaRequest {
   @Column({ type: 'varchar' })
   public type: MediaType;
 
-  @RelationCount((request: MediaRequest) => request.seasons)
-  public seasonCount: number;
-
-  @OneToMany(() => SeasonRequest, (season) => season.request, {
-    eager: true,
-    cascade: true,
-  })
-  public seasons: SeasonRequest[];
-
   @Column({ default: false })
   public is4k: boolean;
 
@@ -565,9 +321,6 @@ export class MediaRequest {
 
   @Column({ nullable: true })
   public rootFolder: string;
-
-  @Column({ nullable: true })
-  public languageProfileId: number;
 
   @Column({
     type: 'text',
@@ -669,7 +422,11 @@ export class MediaRequest {
       ) {
         logger.info(
           'Media is already available. Sending availability notification instead of approval.',
-          { label: 'Media Request', requestId: this.id, mediaId: this.media.id }
+          {
+            label: 'Media Request',
+            requestId: this.id,
+            mediaId: this.media.id,
+          }
         );
         MediaRequest.sendNotification(
           this,
@@ -710,13 +467,6 @@ export class MediaRequest {
     }
   }
 
-  @AfterLoad()
-  private sortSeasons() {
-    if (Array.isArray(this.seasons)) {
-      this.seasons.sort((a, b) => a.id - b.id);
-    }
-  }
-
   static async sendNotification(
     entity: MediaRequest,
     media: Media,
@@ -725,7 +475,7 @@ export class MediaRequest {
     const tmdb = new TheMovieDb();
 
     try {
-      const mediaType = entity.type === MediaType.MOVIE ? 'Movie' : 'Series';
+      const mediaType = 'Movie';
       let event: string | undefined;
       let notifyAdmin = true;
       let notifySystem = true;
@@ -763,7 +513,7 @@ export class MediaRequest {
           break;
       }
 
-      if (entity.type === MediaType.MOVIE) {
+      {
         const movie = await tmdb.getMovie({ movieId: media.tmdbId });
         notificationManager.sendNotification(type, {
           media,
@@ -781,33 +531,6 @@ export class MediaRequest {
             omission: '…',
           }),
           image: `https://image.tmdb.org/t/p/w600_and_h900_bestv2${movie.poster_path}`,
-        });
-      } else if (entity.type === MediaType.TV) {
-        const tv = await tmdb.getTvShow({ tvId: media.tmdbId });
-        notificationManager.sendNotification(type, {
-          media,
-          request: entity,
-          notifyAdmin,
-          notifySystem,
-          notifyUser: notifyAdmin ? undefined : entity.requestedBy,
-          event,
-          subject: `${tv.name}${
-            tv.first_air_date ? ` (${tv.first_air_date.slice(0, 4)})` : ''
-          }`,
-          message: truncate(tv.overview, {
-            length: 500,
-            separator: /\s/,
-            omission: '…',
-          }),
-          image: `https://image.tmdb.org/t/p/w600_and_h900_bestv2${tv.poster_path}`,
-          extra: [
-            {
-              name: 'Requested Seasons',
-              value: entity.seasons
-                .map((season) => season.seasonNumber)
-                .join(', '),
-            },
-          ],
         });
       }
     } catch (e) {

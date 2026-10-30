@@ -1,22 +1,16 @@
 import RadarrLogo from '@app/assets/services/radarr.svg';
-import SonarrLogo from '@app/assets/services/sonarr.svg';
 import Alert from '@app/components/Common/Alert';
 import Badge from '@app/components/Common/Badge';
 import Button from '@app/components/Common/Button';
 import LoadingSpinner from '@app/components/Common/LoadingSpinner';
 import Modal from '@app/components/Common/Modal';
 import PageTitle from '@app/components/Common/PageTitle';
-import OverrideRuleModal from '@app/components/Settings/OverrideRule/OverrideRuleModal';
-import OverrideRuleTiles from '@app/components/Settings/OverrideRule/OverrideRuleTiles';
 import RadarrModal from '@app/components/Settings/RadarrModal';
-import SonarrModal from '@app/components/Settings/SonarrModal';
 import globalMessages from '@app/i18n/globalMessages';
 import defineMessages from '@app/utils/defineMessages';
 import { Transition } from '@headlessui/react';
 import { PencilIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/solid';
-import type OverrideRule from '@server/entity/OverrideRule';
-import type { OverrideRuleResultsResponse } from '@server/interfaces/api/overrideRuleInterfaces';
-import type { RadarrSettings, SonarrSettings } from '@server/lib/settings';
+import type { RadarrSettings } from '@server/lib/settings';
 import axios from 'axios';
 import { Fragment, useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -25,7 +19,6 @@ import useSWR, { mutate } from 'swr';
 const messages = defineMessages('components.Settings', {
   services: 'Services',
   radarrsettings: 'Radarr Settings',
-  sonarrsettings: 'Sonarr Settings',
   serviceSettingsDescription:
     'Configure your {serverType} server(s) below. You can connect multiple {serverType} servers, but only two of them can be marked as defaults (one non-4K and one 4K). Administrators are able to override the server used to process new requests prior to approval.',
   deleteserverconfirm: 'Are you sure you want to delete this server?',
@@ -36,7 +29,6 @@ const messages = defineMessages('components.Settings', {
   address: 'Address',
   activeProfile: 'Active Profile',
   addradarr: 'Add Radarr Server',
-  addsonarr: 'Add Sonarr Server',
   noDefaultServer:
     'At least one {serverType} server must be marked as default in order for {mediaType} requests to be processed.',
   noDefaultNon4kServer:
@@ -44,12 +36,7 @@ const messages = defineMessages('components.Settings', {
   noDefault4kServer:
     'A 4K {serverType} server must be marked as default in order to enable users to submit 4K {mediaType} requests.',
   mediaTypeMovie: 'movie',
-  mediaTypeSeries: 'series',
   deleteServer: 'Delete {serverType} Server',
-  overrideRules: 'Override Rules',
-  overrideRulesDescription:
-    'Override rules allow you to specify properties that will be replaced if a request matches the rule.',
-  addrule: 'New Override Rule',
 });
 
 interface ServerInstanceProps {
@@ -61,7 +48,6 @@ interface ServerInstanceProps {
   isSSL?: boolean;
   externalUrl?: string;
   profileName: string;
-  isSonarr?: boolean;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -84,15 +70,6 @@ export interface DVRTestResponse {
 
 export type RadarrTestResponse = DVRTestResponse;
 
-export type SonarrTestResponse = DVRTestResponse & {
-  languageProfiles:
-    | {
-        id: number;
-        name: string;
-      }[]
-    | null;
-};
-
 const ServerInstance = ({
   name,
   hostname,
@@ -101,7 +78,6 @@ const ServerInstance = ({
   is4k = false,
   isDefault = false,
   isSSL = false,
-  isSonarr = false,
   externalUrl,
   onEdit,
   onDelete,
@@ -170,11 +146,7 @@ const ServerInstance = ({
           rel="noopener noreferrer"
           className="opacity-50 hover:opacity-100"
         >
-          {isSonarr ? (
-            <SonarrLogo className="h-10 w-10 flex-shrink-0" />
-          ) : (
-            <RadarrLogo className="h-10 w-10 flex-shrink-0" />
-          )}
+          <RadarrLogo className="h-10 w-10 flex-shrink-0" />
         </a>
       </div>
       <div className="border-t border-gray-500">
@@ -210,13 +182,6 @@ const SettingsServices = () => {
     error: radarrError,
     mutate: revalidateRadarr,
   } = useSWR<RadarrSettings[]>('/api/v1/settings/radarr');
-  const {
-    data: sonarrData,
-    error: sonarrError,
-    mutate: revalidateSonarr,
-  } = useSWR<SonarrSettings[]>('/api/v1/settings/sonarr');
-  const { data: rules, mutate: revalidate } =
-    useSWR<OverrideRuleResultsResponse>('/api/v1/overrideRule');
   const [editRadarrModal, setEditRadarrModal] = useState<{
     open: boolean;
     radarr: RadarrSettings | null;
@@ -224,37 +189,21 @@ const SettingsServices = () => {
     open: false,
     radarr: null,
   });
-  const [editSonarrModal, setEditSonarrModal] = useState<{
-    open: boolean;
-    sonarr: SonarrSettings | null;
-  }>({
-    open: false,
-    sonarr: null,
-  });
   const [deleteServerModal, setDeleteServerModal] = useState<{
     open: boolean;
-    type: 'radarr' | 'sonarr';
+    type: 'radarr';
     serverId: number | null;
   }>({
     open: false,
     type: 'radarr',
     serverId: null,
   });
-  const [overrideRuleModal, setOverrideRuleModal] = useState<{
-    open: boolean;
-    rule: OverrideRule | null;
-  }>({
-    open: false,
-    rule: null,
-  });
-
   const deleteServer = async () => {
     await axios.delete(
       `/api/v1/settings/${deleteServerModal.type}/${deleteServerModal.serverId}`
     );
     setDeleteServerModal({ open: false, serverId: null, type: 'radarr' });
     revalidateRadarr();
-    revalidateSonarr();
     mutate('/api/v1/settings/public');
   };
 
@@ -279,28 +228,11 @@ const SettingsServices = () => {
       {editRadarrModal.open && (
         <RadarrModal
           radarr={editRadarrModal.radarr}
-          onClose={() => {
-            if (!overrideRuleModal.open)
-              setEditRadarrModal({ open: false, radarr: null });
-          }}
+          onClose={() => setEditRadarrModal({ open: false, radarr: null })}
           onSave={() => {
             revalidateRadarr();
             mutate('/api/v1/settings/public');
             setEditRadarrModal({ open: false, radarr: null });
-          }}
-        />
-      )}
-      {editSonarrModal.open && (
-        <SonarrModal
-          sonarr={editSonarrModal.sonarr}
-          onClose={() => {
-            if (!overrideRuleModal.open)
-              setEditSonarrModal({ open: false, sonarr: null });
-          }}
-          onSave={() => {
-            revalidateSonarr();
-            mutate('/api/v1/settings/public');
-            setEditSonarrModal({ open: false, sonarr: null });
           }}
         />
       )}
@@ -326,8 +258,7 @@ const SettingsServices = () => {
             })
           }
           title={intl.formatMessage(messages.deleteServer, {
-            serverType:
-              deleteServerModal.type === 'radarr' ? 'Radarr' : 'Sonarr',
+            serverType: 'Radarr',
           })}
         >
           {intl.formatMessage(messages.deleteserverconfirm)}
@@ -411,148 +342,6 @@ const SettingsServices = () => {
           </>
         )}
       </div>
-      <div className="mb-6 mt-10">
-        <h3 className="heading">
-          {intl.formatMessage(messages.sonarrsettings)}
-        </h3>
-        <p className="description">
-          {intl.formatMessage(messages.serviceSettingsDescription, {
-            serverType: 'Sonarr',
-          })}
-        </p>
-      </div>
-      <div className="section">
-        {!sonarrData && !sonarrError && <LoadingSpinner />}
-        {sonarrData && !sonarrError && (
-          <>
-            {sonarrData.length > 0 &&
-              (!sonarrData.some((sonarr) => sonarr.isDefault) ? (
-                <Alert
-                  title={intl.formatMessage(messages.noDefaultServer, {
-                    serverType: 'Sonarr',
-                    mediaType: intl.formatMessage(messages.mediaTypeSeries),
-                  })}
-                />
-              ) : !sonarrData.some(
-                  (sonarr) => sonarr.isDefault && !sonarr.is4k
-                ) ? (
-                <Alert
-                  title={intl.formatMessage(messages.noDefaultNon4kServer, {
-                    serverType: 'Sonarr',
-                    strong: (msg: React.ReactNode) => (
-                      <strong className="font-semibold text-white">
-                        {msg}
-                      </strong>
-                    ),
-                  })}
-                />
-              ) : (
-                sonarrData.some((sonarr) => sonarr.is4k) &&
-                !sonarrData.some(
-                  (sonarr) => sonarr.isDefault && sonarr.is4k
-                ) && (
-                  <Alert
-                    title={intl.formatMessage(messages.noDefault4kServer, {
-                      serverType: 'Sonarr',
-                      mediaType: intl.formatMessage(messages.mediaTypeSeries),
-                    })}
-                  />
-                )
-              ))}
-            <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-              {sonarrData.map((sonarr) => (
-                <ServerInstance
-                  key={`sonarr-config-${sonarr.id}`}
-                  name={sonarr.name}
-                  hostname={sonarr.hostname}
-                  port={sonarr.port}
-                  profileName={sonarr.activeProfileName}
-                  isSSL={sonarr.useSsl}
-                  isSonarr
-                  isDefault={sonarr.isDefault}
-                  is4k={sonarr.is4k}
-                  externalUrl={sonarr.externalUrl}
-                  onEdit={() => setEditSonarrModal({ open: true, sonarr })}
-                  onDelete={() =>
-                    setDeleteServerModal({
-                      open: true,
-                      serverId: sonarr.id,
-                      type: 'sonarr',
-                    })
-                  }
-                />
-              ))}
-              <li className="col-span-1 h-32 rounded-lg border-2 border-dashed border-gray-400 shadow sm:h-44">
-                <div className="flex h-full w-full items-center justify-center">
-                  <Button
-                    buttonType="ghost"
-                    onClick={() =>
-                      setEditSonarrModal({ open: true, sonarr: null })
-                    }
-                  >
-                    <PlusIcon />
-                    <span>{intl.formatMessage(messages.addsonarr)}</span>
-                  </Button>
-                </div>
-              </li>
-            </ul>
-          </>
-        )}
-      </div>
-      <div className="mb-6 mt-10">
-        <h3 className="heading">
-          {intl.formatMessage(messages.overrideRules)}
-        </h3>
-        <p className="description">
-          {intl.formatMessage(messages.overrideRulesDescription, {
-            serverType: 'Sonarr',
-          })}
-        </p>
-      </div>
-      <div className="section">
-        <ul className="grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
-          {rules && radarrData && sonarrData && (
-            <OverrideRuleTiles
-              rules={rules}
-              radarrServices={radarrData}
-              sonarrServices={sonarrData}
-              setOverrideRuleModal={setOverrideRuleModal}
-              revalidate={revalidate}
-            />
-          )}
-          <li className="min-h-[8rem] rounded-lg border-2 border-dashed border-gray-400 shadow sm:min-h-[11rem]">
-            <div className="flex h-full w-full items-center justify-center">
-              <Button
-                buttonType="ghost"
-                disabled={!radarrData?.length && !sonarrData?.length}
-                onClick={() =>
-                  setOverrideRuleModal({
-                    open: true,
-                    rule: null,
-                  })
-                }
-              >
-                <PlusIcon />
-                <span>{intl.formatMessage(messages.addrule)}</span>
-              </Button>
-            </div>
-          </li>
-        </ul>
-      </div>
-      {overrideRuleModal.open && radarrData && sonarrData && (
-        <OverrideRuleModal
-          rule={overrideRuleModal.rule}
-          onClose={() => {
-            setOverrideRuleModal({
-              open: false,
-              rule: null,
-            });
-            revalidate();
-          }}
-          radarrServices={radarrData}
-          sonarrServices={sonarrData}
-        />
-      )}
     </>
   );
 };

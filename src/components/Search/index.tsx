@@ -4,11 +4,7 @@ import PageTitle from '@app/components/Common/PageTitle';
 import useDiscover from '@app/hooks/useDiscover';
 import ErrorPage from '@app/pages/_error';
 import defineMessages from '@app/utils/defineMessages';
-import type {
-  MovieResult,
-  PersonResult,
-  TvResult,
-} from '@server/models/Search';
+import type { MovieResult } from '@server/models/Search';
 import { useRouter } from 'next/router';
 import { useIntl } from 'react-intl';
 
@@ -29,12 +25,12 @@ const Search = () => {
     titles,
     fetchMore,
     error,
-  } = useDiscover<MovieResult | TvResult | PersonResult>(
+  } = useDiscover<MovieResult>(
     `/api/v1/search`,
     {
       query: router.query.query,
     },
-    { hideAvailable: false, hideBlocklisted: false, hideRequested: false }
+    { hideAvailable: false, hideRequested: false }
   );
 
   if (error) {

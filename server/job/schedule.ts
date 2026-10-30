@@ -1,19 +1,10 @@
-import { MediaServerType } from '@server/constants/server';
-import blocklistedTagsProcessor from '@server/job/blocklistedTagsProcessor';
 import availabilitySync from '@server/lib/availabilitySync';
 import downloadTracker from '@server/lib/downloadtracker';
 import ImageProxy from '@server/lib/imageproxy';
 import refreshToken from '@server/lib/refreshToken';
-import {
-  jellyfinFullScanner,
-  jellyfinRecentScanner,
-} from '@server/lib/scanners/jellyfin';
-import { plexFullScanner, plexRecentScanner } from '@server/lib/scanners/plex';
 import { radarrScanner } from '@server/lib/scanners/radarr';
-import { sonarrScanner } from '@server/lib/scanners/sonarr';
 import type { JobId } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
-import watchlistSync from '@server/lib/watchlistsync';
 import logger from '@server/logger';
 import schedule from 'node-schedule';
 
@@ -31,127 +22,28 @@ interface ScheduledJob {
 export const scheduledJobs: ScheduledJob[] = [];
 
 export const startJobs = (): void => {
-  // Reruns once a media server is set after boot
+  // Reruns once the admin account is created after boot
   scheduledJobs.forEach((scheduledJob) => scheduledJob.job.cancel());
   scheduledJobs.length = 0;
 
   const jobs = getSettings().jobs;
-  const mediaServerType = getSettings().main.mediaServerType;
 
-  if (mediaServerType === MediaServerType.PLEX) {
-    // Run recently added plex scan every 5 minutes
-    scheduledJobs.push({
-      id: 'plex-recently-added-scan',
-      name: 'Plex Recently Added Scan',
-      type: 'process',
-      interval: 'minutes',
-      cronSchedule: jobs['plex-recently-added-scan'].schedule,
-      job: schedule.scheduleJob(
-        jobs['plex-recently-added-scan'].schedule,
-        () => {
-          logger.info('Starting scheduled job: Plex Recently Added Scan', {
-            label: 'Jobs',
-          });
-          plexRecentScanner.run();
-        }
-      ),
-      running: () => plexRecentScanner.status().running,
-      cancelFn: () => plexRecentScanner.cancel(),
-    });
+  // Keeps stored Plex tokens valid for Plex sign-in and user import
+  scheduledJobs.push({
+    id: 'plex-refresh-token',
+    name: 'Plex Refresh Token',
+    type: 'process',
+    interval: 'fixed',
+    cronSchedule: jobs['plex-refresh-token'].schedule,
+    job: schedule.scheduleJob(jobs['plex-refresh-token'].schedule, () => {
+      logger.info('Starting scheduled job: Plex Refresh Token', {
+        label: 'Jobs',
+      });
+      refreshToken.run();
+    }),
+  });
 
-    // Run full plex scan every 24 hours
-    scheduledJobs.push({
-      id: 'plex-full-scan',
-      name: 'Plex Full Library Scan',
-      type: 'process',
-      interval: 'hours',
-      cronSchedule: jobs['plex-full-scan'].schedule,
-      job: schedule.scheduleJob(jobs['plex-full-scan'].schedule, () => {
-        logger.info('Starting scheduled job: Plex Full Library Scan', {
-          label: 'Jobs',
-        });
-        plexFullScanner.run();
-      }),
-      running: () => plexFullScanner.status().running,
-      cancelFn: () => plexFullScanner.cancel(),
-    });
-
-    scheduledJobs.push({
-      id: 'plex-refresh-token',
-      name: 'Plex Refresh Token',
-      type: 'process',
-      interval: 'fixed',
-      cronSchedule: jobs['plex-refresh-token'].schedule,
-      job: schedule.scheduleJob(jobs['plex-refresh-token'].schedule, () => {
-        logger.info('Starting scheduled job: Plex Refresh Token', {
-          label: 'Jobs',
-        });
-        refreshToken.run();
-      }),
-    });
-
-    // Watchlist Sync
-    scheduledJobs.push({
-      id: 'plex-watchlist-sync',
-      name: 'Plex Watchlist Sync',
-      type: 'process',
-      interval: 'minutes',
-      cronSchedule: jobs['plex-watchlist-sync'].schedule,
-      job: schedule.scheduleJob(jobs['plex-watchlist-sync'].schedule, () => {
-        logger.info('Starting scheduled job: Plex Watchlist Sync', {
-          label: 'Jobs',
-        });
-        watchlistSync.syncWatchlist().catch((e) => {
-          logger.error('Failed to sync watchlists', {
-            label: 'Plex Watchlist Sync',
-            errorMessage: e.message,
-          });
-        });
-      }),
-    });
-  } else if (
-    mediaServerType === MediaServerType.JELLYFIN ||
-    mediaServerType === MediaServerType.EMBY
-  ) {
-    // Run recently added jellyfin sync every 5 minutes
-    scheduledJobs.push({
-      id: 'jellyfin-recently-added-scan',
-      name: 'Jellyfin Recently Added Scan',
-      type: 'process',
-      interval: 'minutes',
-      cronSchedule: jobs['jellyfin-recently-added-scan'].schedule,
-      job: schedule.scheduleJob(
-        jobs['jellyfin-recently-added-scan'].schedule,
-        () => {
-          logger.info('Starting scheduled job: Jellyfin Recently Added Scan', {
-            label: 'Jobs',
-          });
-          jellyfinRecentScanner.run();
-        }
-      ),
-      running: () => jellyfinRecentScanner.status().running,
-      cancelFn: () => jellyfinRecentScanner.cancel(),
-    });
-
-    // Run full jellyfin sync every 24 hours
-    scheduledJobs.push({
-      id: 'jellyfin-full-scan',
-      name: 'Jellyfin Full Library Scan',
-      type: 'process',
-      interval: 'hours',
-      cronSchedule: jobs['jellyfin-full-scan'].schedule,
-      job: schedule.scheduleJob(jobs['jellyfin-full-scan'].schedule, () => {
-        logger.info('Starting scheduled job: Jellyfin Full Scan', {
-          label: 'Jobs',
-        });
-        jellyfinFullScanner.run();
-      }),
-      running: () => jellyfinFullScanner.status().running,
-      cancelFn: () => jellyfinFullScanner.cancel(),
-    });
-  }
-
-  // Run full radarr scan every 24 hours
+  // Radarr is the source of movie availability, so scan it hourly
   scheduledJobs.push({
     id: 'radarr-scan',
     name: 'Radarr Scan',
@@ -166,22 +58,7 @@ export const startJobs = (): void => {
     cancelFn: () => radarrScanner.cancel(),
   });
 
-  // Run full sonarr scan every 24 hours
-  scheduledJobs.push({
-    id: 'sonarr-scan',
-    name: 'Sonarr Scan',
-    type: 'process',
-    interval: 'hours',
-    cronSchedule: jobs['sonarr-scan'].schedule,
-    job: schedule.scheduleJob(jobs['sonarr-scan'].schedule, () => {
-      logger.info('Starting scheduled job: Sonarr Scan', { label: 'Jobs' });
-      sonarrScanner.run();
-    }),
-    running: () => sonarrScanner.status().running,
-    cancelFn: () => sonarrScanner.cancel(),
-  });
-
-  // Checks if media is still available in plex/sonarr/radarr libs
+  // Checks if available movies still have a file in Radarr
   scheduledJobs.push({
     id: 'availability-sync',
     name: 'Media Availability Sync',
@@ -245,22 +122,6 @@ export const startJobs = (): void => {
       // Clean users avatar image cache
       ImageProxy.clearCache('avatar');
     }),
-  });
-
-  scheduledJobs.push({
-    id: 'process-blocklisted-tags',
-    name: 'Process Blocklisted Tags',
-    type: 'process',
-    interval: 'days',
-    cronSchedule: jobs['process-blocklisted-tags'].schedule,
-    job: schedule.scheduleJob(jobs['process-blocklisted-tags'].schedule, () => {
-      logger.info('Starting scheduled job: Process Blocklisted Tags', {
-        label: 'Jobs',
-      });
-      blocklistedTagsProcessor.run();
-    }),
-    running: () => blocklistedTagsProcessor.status().running,
-    cancelFn: () => blocklistedTagsProcessor.cancel(),
   });
 
   logger.info('Scheduled jobs loaded', { label: 'Jobs' });

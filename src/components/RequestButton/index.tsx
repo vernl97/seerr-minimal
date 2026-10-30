@@ -21,20 +21,10 @@ import { mutate } from 'swr';
 const messages = defineMessages('components.RequestButton', {
   viewrequest: 'View Request',
   viewrequest4k: 'View 4K Request',
-  requestmore: 'Request More',
-  requestmore4k: 'Request More in 4K',
   approverequest: 'Approve Request',
   approverequest4k: 'Approve 4K Request',
   declinerequest: 'Decline Request',
   declinerequest4k: 'Decline 4K Request',
-  approverequests:
-    'Approve {requestCount, plural, one {Request} other {{requestCount} Requests}}',
-  declinerequests:
-    'Decline {requestCount, plural, one {Request} other {{requestCount} Requests}}',
-  approve4krequests:
-    'Approve {requestCount, plural, one {4K Request} other {{requestCount} 4K Requests}}',
-  decline4krequests:
-    'Decline {requestCount, plural, one {4K Request} other {{requestCount} 4K Requests}}',
 });
 
 interface ButtonOption {
@@ -45,22 +35,12 @@ interface ButtonOption {
 }
 
 interface RequestButtonProps {
-  mediaType: 'movie' | 'tv';
   onUpdate: () => void;
   tmdbId: number;
   media?: Media;
-  isShowComplete?: boolean;
-  is4kShowComplete?: boolean;
 }
 
-const RequestButton = ({
-  tmdbId,
-  onUpdate,
-  media,
-  mediaType,
-  isShowComplete = false,
-  is4kShowComplete = false,
-}: RequestButtonProps) => {
+const RequestButton = ({ tmdbId, onUpdate, media }: RequestButtonProps) => {
   const intl = useIntl();
   const settings = useSettings();
   const { user, hasPermission } = useUser();
@@ -104,167 +84,83 @@ const RequestButton = ({
     }
   };
 
-  const modifyRequests = async (
-    requests: MediaRequest[],
-    type: 'approve' | 'decline'
-  ): Promise<void> => {
-    if (!requests) {
-      return;
-    }
-
-    await Promise.all(
-      requests.map(async (request) => {
-        return axios.post(`/api/v1/request/${request.id}/${type}`);
-      })
-    );
-
-    onUpdate();
-    mutate('/api/v1/request/count');
-  };
-
   const buttons: ButtonOption[] = [];
 
   // If there are pending requests, show request management options first
-  if (activeRequest || active4kRequest) {
-    if (
-      activeRequest &&
-      (activeRequest.requestedBy.id === user?.id ||
-        (activeRequests?.length === 1 &&
-          hasPermission(Permission.MANAGE_REQUESTS)))
-    ) {
-      buttons.push({
-        id: 'active-request',
-        text: intl.formatMessage(messages.viewrequest),
+  if (
+    activeRequest &&
+    (activeRequest.requestedBy.id === user?.id ||
+      (activeRequests?.length === 1 &&
+        hasPermission(Permission.MANAGE_REQUESTS)))
+  ) {
+    buttons.push({
+      id: 'active-request',
+      text: intl.formatMessage(messages.viewrequest),
+      action: () => {
+        setEditRequest(true);
+        setShowRequestModal(true);
+      },
+      svg: <InformationCircleIcon />,
+    });
+  }
+
+  if (activeRequest && hasPermission(Permission.MANAGE_REQUESTS)) {
+    buttons.push(
+      {
+        id: 'approve-request',
+        text: intl.formatMessage(messages.approverequest),
         action: () => {
-          setEditRequest(true);
-          setShowRequestModal(true);
+          modifyRequest(activeRequest, 'approve');
         },
-        svg: <InformationCircleIcon />,
-      });
-    }
-
-    if (
-      activeRequest &&
-      hasPermission(Permission.MANAGE_REQUESTS) &&
-      mediaType === 'movie'
-    ) {
-      buttons.push(
-        {
-          id: 'approve-request',
-          text: intl.formatMessage(messages.approverequest),
-          action: () => {
-            modifyRequest(activeRequest, 'approve');
-          },
-          svg: <CheckIcon />,
-        },
-        {
-          id: 'decline-request',
-          text: intl.formatMessage(messages.declinerequest),
-          action: () => {
-            modifyRequest(activeRequest, 'decline');
-          },
-          svg: <XMarkIcon />,
-        }
-      );
-    } else if (
-      activeRequests &&
-      activeRequests.length > 0 &&
-      hasPermission(Permission.MANAGE_REQUESTS) &&
-      mediaType === 'tv'
-    ) {
-      buttons.push(
-        {
-          id: 'approve-request-batch',
-          text: intl.formatMessage(messages.approverequests, {
-            requestCount: activeRequests.length,
-          }),
-          action: () => {
-            modifyRequests(activeRequests, 'approve');
-          },
-          svg: <CheckIcon />,
-        },
-        {
-          id: 'decline-request-batch',
-          text: intl.formatMessage(messages.declinerequests, {
-            requestCount: activeRequests.length,
-          }),
-          action: () => {
-            modifyRequests(activeRequests, 'decline');
-          },
-          svg: <XMarkIcon />,
-        }
-      );
-    }
-
-    if (
-      active4kRequest &&
-      (active4kRequest.requestedBy.id === user?.id ||
-        (active4kRequests?.length === 1 &&
-          hasPermission(Permission.MANAGE_REQUESTS)))
-    ) {
-      buttons.push({
-        id: 'active-4k-request',
-        text: intl.formatMessage(messages.viewrequest4k),
+        svg: <CheckIcon />,
+      },
+      {
+        id: 'decline-request',
+        text: intl.formatMessage(messages.declinerequest),
         action: () => {
-          setEditRequest(true);
-          setShowRequest4kModal(true);
+          modifyRequest(activeRequest, 'decline');
         },
-        svg: <InformationCircleIcon />,
-      });
-    }
+        svg: <XMarkIcon />,
+      }
+    );
+  }
 
-    if (
-      active4kRequest &&
-      hasPermission(Permission.MANAGE_REQUESTS) &&
-      mediaType === 'movie'
-    ) {
-      buttons.push(
-        {
-          id: 'approve-4k-request',
-          text: intl.formatMessage(messages.approverequest4k),
-          action: () => {
-            modifyRequest(active4kRequest, 'approve');
-          },
-          svg: <CheckIcon />,
+  if (
+    active4kRequest &&
+    (active4kRequest.requestedBy.id === user?.id ||
+      (active4kRequests?.length === 1 &&
+        hasPermission(Permission.MANAGE_REQUESTS)))
+  ) {
+    buttons.push({
+      id: 'active-4k-request',
+      text: intl.formatMessage(messages.viewrequest4k),
+      action: () => {
+        setEditRequest(true);
+        setShowRequest4kModal(true);
+      },
+      svg: <InformationCircleIcon />,
+    });
+  }
+
+  if (active4kRequest && hasPermission(Permission.MANAGE_REQUESTS)) {
+    buttons.push(
+      {
+        id: 'approve-4k-request',
+        text: intl.formatMessage(messages.approverequest4k),
+        action: () => {
+          modifyRequest(active4kRequest, 'approve');
         },
-        {
-          id: 'decline-4k-request',
-          text: intl.formatMessage(messages.declinerequest4k),
-          action: () => {
-            modifyRequest(active4kRequest, 'decline');
-          },
-          svg: <XMarkIcon />,
-        }
-      );
-    } else if (
-      active4kRequests &&
-      active4kRequests.length > 0 &&
-      hasPermission(Permission.MANAGE_REQUESTS) &&
-      mediaType === 'tv'
-    ) {
-      buttons.push(
-        {
-          id: 'approve-4k-request-batch',
-          text: intl.formatMessage(messages.approve4krequests, {
-            requestCount: active4kRequests.length,
-          }),
-          action: () => {
-            modifyRequests(active4kRequests, 'approve');
-          },
-          svg: <CheckIcon />,
+        svg: <CheckIcon />,
+      },
+      {
+        id: 'decline-4k-request',
+        text: intl.formatMessage(messages.declinerequest4k),
+        action: () => {
+          modifyRequest(active4kRequest, 'decline');
         },
-        {
-          id: 'decline-4k-request-batch',
-          text: intl.formatMessage(messages.decline4krequests, {
-            requestCount: active4kRequests.length,
-          }),
-          action: () => {
-            modifyRequests(active4kRequests, 'decline');
-          },
-          svg: <XMarkIcon />,
-        }
-      );
-    }
+        svg: <XMarkIcon />,
+      }
+    );
   }
 
   // Standard request button
@@ -272,38 +168,13 @@ const RequestButton = ({
     (!media ||
       media.status === MediaStatus.UNKNOWN ||
       (media.status === MediaStatus.DELETED && !activeRequest)) &&
-    hasPermission(
-      [
-        Permission.REQUEST,
-        mediaType === 'movie'
-          ? Permission.REQUEST_MOVIE
-          : Permission.REQUEST_TV,
-      ],
-      { type: 'or' }
-    )
+    hasPermission([Permission.REQUEST, Permission.REQUEST_MOVIE], {
+      type: 'or',
+    })
   ) {
     buttons.push({
       id: 'request',
       text: intl.formatMessage(globalMessages.request),
-      action: () => {
-        setEditRequest(false);
-        setShowRequestModal(true);
-      },
-      svg: <ArrowDownTrayIcon />,
-    });
-  } else if (
-    mediaType === 'tv' &&
-    (!activeRequest || activeRequest.requestedBy.id !== user?.id) &&
-    hasPermission([Permission.REQUEST, Permission.REQUEST_TV], {
-      type: 'or',
-    }) &&
-    media &&
-    media.status !== MediaStatus.BLOCKLISTED &&
-    !isShowComplete
-  ) {
-    buttons.push({
-      id: 'request-more',
-      text: intl.formatMessage(messages.requestmore),
       action: () => {
         setEditRequest(false);
         setShowRequestModal(true);
@@ -317,41 +188,14 @@ const RequestButton = ({
     (!media ||
       media.status4k === MediaStatus.UNKNOWN ||
       (media.status4k === MediaStatus.DELETED && !active4kRequest)) &&
-    hasPermission(
-      [
-        Permission.REQUEST_4K,
-        mediaType === 'movie'
-          ? Permission.REQUEST_4K_MOVIE
-          : Permission.REQUEST_4K_TV,
-      ],
-      { type: 'or' }
-    ) &&
-    ((settings.currentSettings.movie4kEnabled && mediaType === 'movie') ||
-      (settings.currentSettings.series4kEnabled && mediaType === 'tv'))
+    hasPermission([Permission.REQUEST_4K, Permission.REQUEST_4K_MOVIE], {
+      type: 'or',
+    }) &&
+    settings.currentSettings.movie4kEnabled
   ) {
     buttons.push({
       id: 'request4k',
       text: intl.formatMessage(globalMessages.request4k),
-      action: () => {
-        setEditRequest(false);
-        setShowRequest4kModal(true);
-      },
-      svg: <ArrowDownTrayIcon />,
-    });
-  } else if (
-    mediaType === 'tv' &&
-    (!active4kRequest || active4kRequest.requestedBy.id !== user?.id) &&
-    hasPermission([Permission.REQUEST_4K, Permission.REQUEST_4K_TV], {
-      type: 'or',
-    }) &&
-    media &&
-    media.status4k !== MediaStatus.BLOCKLISTED &&
-    !is4kShowComplete &&
-    settings.currentSettings.series4kEnabled
-  ) {
-    buttons.push({
-      id: 'request-more-4k',
-      text: intl.formatMessage(messages.requestmore4k),
       action: () => {
         setEditRequest(false);
         setShowRequest4kModal(true);
@@ -371,7 +215,6 @@ const RequestButton = ({
       <RequestModal
         tmdbId={tmdbId}
         show={showRequestModal}
-        type={mediaType}
         editRequest={editRequest ? activeRequest : undefined}
         onComplete={() => {
           onUpdate();
@@ -382,7 +225,6 @@ const RequestButton = ({
       <RequestModal
         tmdbId={tmdbId}
         show={showRequest4kModal}
-        type={mediaType}
         editRequest={editRequest ? active4kRequest : undefined}
         is4k
         onComplete={() => {

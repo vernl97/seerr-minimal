@@ -62,7 +62,6 @@ function configureRadarr(overrides: Partial<RadarrSettings>[] = [{}]): void {
     externalUrl: '',
     ...o,
   })) as RadarrSettings[];
-  settings.sonarr = [];
 }
 
 function fakeRadarrMovie(overrides: Partial<RadarrMovie> = {}): RadarrMovie {
@@ -133,7 +132,6 @@ describe('Radarr Scanner', () => {
 
       const settings = getSettings();
       settings.radarr = [];
-      settings.sonarr = [];
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
@@ -549,7 +547,6 @@ describe('Radarr Scanner', () => {
 
       const settings = getSettings();
       settings.radarr = [];
-      settings.sonarr = [];
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
@@ -595,7 +592,6 @@ describe('Radarr Scanner', () => {
 
       const settings = getSettings();
       settings.radarr = [];
-      settings.sonarr = [];
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
@@ -638,7 +634,6 @@ describe('Radarr Scanner', () => {
 
       const settings = getSettings();
       settings.radarr = [];
-      settings.sonarr = [];
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
@@ -705,7 +700,6 @@ describe('Radarr Scanner', () => {
 
       const settings = getSettings();
       settings.radarr = [];
-      settings.sonarr = [];
       const standardRequest = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
@@ -789,7 +783,6 @@ describe('Radarr Scanner', () => {
 
       const settings = getSettings();
       settings.radarr = [];
-      settings.sonarr = [];
 
       return requestRepository.save(
         new MediaRequest({

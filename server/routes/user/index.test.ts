@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 
-import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
-import Media from '@server/entity/Media';
 import { User } from '@server/entity/User';
-import { Watchlist } from '@server/entity/Watchlist';
 import { getSettings } from '@server/lib/settings';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
 import authRoutes from '@server/routes/auth';
@@ -71,40 +68,6 @@ async function loginAs(email: string, password: string) {
     settings.main.localLogin = priorLocalLogin;
   }
 }
-
-describe('GET /user/:id/watchlist', () => {
-  it('omits notification settings from every requestedBy in the page', async () => {
-    const owner = await seedUserSettings('demo@seerr.dev');
-
-    const media = await getRepository(Media).save(
-      new Media({
-        mediaType: MediaType.MOVIE,
-        tmdbId: 12345,
-        status: MediaStatus.UNKNOWN,
-        status4k: MediaStatus.UNKNOWN,
-      })
-    );
-
-    await getRepository(Watchlist).save(
-      new Watchlist({
-        mediaType: MediaType.MOVIE,
-        tmdbId: 12345,
-        title: 'Watchlisted Movie',
-        ratingKey: 'rk-12345',
-        requestedBy: owner,
-        media,
-      })
-    );
-
-    const admin = await loginAs('admin@seerr.dev', 'test1234');
-    const res = await admin.get(`/user/${owner.id}/watchlist`);
-
-    assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.body.results.length, 1);
-    assert.ok(!('settings' in res.body.results[0].requestedBy));
-    assertNoCredentials(res.body);
-  });
-});
 
 describe('GET /user/:id', () => {
   it('still returns full settings to the user themselves', async () => {

@@ -11,3 +11,5 @@ config/*.json
 report.xml
 cypress/videos/
 cypress/screenshots/
+cache/
+next-env.d.ts

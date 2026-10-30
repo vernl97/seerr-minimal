@@ -39,31 +39,6 @@ const messages = defineMessages('components.NotificationTypeSelector', {
     'Send notifications when media requests are declined.',
   usermediadeclinedDescription:
     'Get notified when your media requests are declined.',
-  issuecreated: 'Issue Reported',
-  issuecreatedDescription: 'Send notifications when issues are reported.',
-  userissuecreatedDescription: 'Get notified when other users report issues.',
-  issuecomment: 'Issue Comment',
-  issuecommentDescription:
-    'Send notifications when issues receive new comments.',
-  userissuecommentDescription:
-    'Get notified when issues you reported receive new comments.',
-  adminissuecommentDescription:
-    'Get notified when other users comment on issues.',
-  issueresolved: 'Issue Resolved',
-  issueresolvedDescription: 'Send notifications when issues are resolved.',
-  userissueresolvedDescription:
-    'Get notified when issues you reported are resolved.',
-  adminissueresolvedDescription:
-    'Get notified when issues are resolved by other users.',
-  issuereopened: 'Issue Reopened',
-  issuereopenedDescription: 'Send notifications when issues are reopened.',
-  userissuereopenedDescription:
-    'Get notified when issues you reported are reopened.',
-  adminissuereopenedDescription:
-    'Get notified when issues are reopened by other users.',
-  mediaautorequested: 'Request Automatically Submitted',
-  mediaautorequestedDescription:
-    'Get notified when new media requests are automatically submitted for items on Your Watchlist.',
 });
 
 export const hasNotificationType = (
@@ -101,11 +76,6 @@ export enum Notification {
   TEST_NOTIFICATION = 32,
   MEDIA_DECLINED = 64,
   MEDIA_AUTO_APPROVED = 128,
-  ISSUE_CREATED = 256,
-  ISSUE_COMMENT = 512,
-  ISSUE_RESOLVED = 1024,
-  ISSUE_REOPENED = 2048,
-  MEDIA_AUTO_REQUESTED = 4096,
 }
 
 export const ALL_NOTIFICATIONS = Object.values(Notification)
@@ -152,10 +122,8 @@ const NotificationTypeSelector = ({
           [
             Permission.REQUEST,
             Permission.REQUEST_MOVIE,
-            Permission.REQUEST_TV,
             Permission.REQUEST_4K,
             Permission.REQUEST_4K_MOVIE,
-            Permission.REQUEST_4K_TV,
           ],
           { type: 'or' }
         ) ||
@@ -167,14 +135,6 @@ const NotificationTypeSelector = ({
             [Permission.AUTO_APPROVE, Permission.AUTO_APPROVE_MOVIE],
             { type: 'or' }
           )) &&
-          // Cannot submit non-4K series requests OR has Auto-Approve perms for non-4K series
-          (!hasPermission([Permission.REQUEST, Permission.REQUEST_TV], {
-            type: 'or',
-          }) ||
-            hasPermission(
-              [Permission.AUTO_APPROVE, Permission.AUTO_APPROVE_TV],
-              { type: 'or' }
-            )) &&
           // Cannot submit 4K movie requests OR has Auto-Approve perms for 4K movies
           (!settings.currentSettings.movie4kEnabled ||
             !hasPermission(
@@ -184,37 +144,9 @@ const NotificationTypeSelector = ({
             hasPermission(
               [Permission.AUTO_APPROVE_4K, Permission.AUTO_APPROVE_4K_MOVIE],
               { type: 'or' }
-            )) &&
-          // Cannot submit 4K series requests OR has Auto-Approve perms for 4K series
-          (!settings.currentSettings.series4kEnabled ||
-            !hasPermission([Permission.REQUEST_4K, Permission.REQUEST_4K_TV], {
-              type: 'or',
-            }) ||
-            hasPermission(
-              [Permission.AUTO_APPROVE_4K, Permission.AUTO_APPROVE_4K_TV],
-              { type: 'or' }
             ))));
 
     const types: NotificationItem[] = [
-      {
-        id: 'media-auto-requested',
-        name: intl.formatMessage(messages.mediaautorequested),
-        description: intl.formatMessage(messages.mediaautorequestedDescription),
-        value: Notification.MEDIA_AUTO_REQUESTED,
-        hidden:
-          !user ||
-          (!user.settings?.watchlistSyncMovies &&
-            !user.settings?.watchlistSyncTv) ||
-          !hasPermission(
-            [
-              Permission.AUTO_REQUEST,
-              Permission.AUTO_REQUEST_MOVIE,
-              Permission.AUTO_REQUEST_TV,
-            ],
-            { type: 'or' }
-          ),
-        hasNotifyUser: true,
-      },
       {
         id: 'media-requested',
         name: intl.formatMessage(messages.mediarequested),
@@ -285,75 +217,6 @@ const NotificationTypeSelector = ({
         value: Notification.MEDIA_FAILED,
         hidden: user && !hasPermission(Permission.MANAGE_REQUESTS),
         hasNotifyUser: false,
-      },
-      {
-        id: 'issue-created',
-        name: intl.formatMessage(messages.issuecreated),
-        description: intl.formatMessage(
-          user
-            ? messages.userissuecreatedDescription
-            : messages.issuecreatedDescription
-        ),
-        value: Notification.ISSUE_CREATED,
-        hidden: user && !hasPermission(Permission.MANAGE_ISSUES),
-        hasNotifyUser: false,
-      },
-      {
-        id: 'issue-comment',
-        name: intl.formatMessage(messages.issuecomment),
-        description: intl.formatMessage(
-          user
-            ? hasPermission(Permission.MANAGE_ISSUES)
-              ? messages.adminissuecommentDescription
-              : messages.userissuecommentDescription
-            : messages.issuecommentDescription
-        ),
-        value: Notification.ISSUE_COMMENT,
-        hidden:
-          user &&
-          !hasPermission([Permission.MANAGE_ISSUES, Permission.CREATE_ISSUES], {
-            type: 'or',
-          }),
-        hasNotifyUser:
-          !user || hasPermission(Permission.MANAGE_ISSUES) ? false : true,
-      },
-      {
-        id: 'issue-resolved',
-        name: intl.formatMessage(messages.issueresolved),
-        description: intl.formatMessage(
-          user
-            ? hasPermission(Permission.MANAGE_ISSUES)
-              ? messages.adminissueresolvedDescription
-              : messages.userissueresolvedDescription
-            : messages.issueresolvedDescription
-        ),
-        value: Notification.ISSUE_RESOLVED,
-        hidden:
-          user &&
-          !hasPermission([Permission.MANAGE_ISSUES, Permission.CREATE_ISSUES], {
-            type: 'or',
-          }),
-        hasNotifyUser:
-          !user || hasPermission(Permission.MANAGE_ISSUES) ? false : true,
-      },
-      {
-        id: 'issue-reopened',
-        name: intl.formatMessage(messages.issuereopened),
-        description: intl.formatMessage(
-          user
-            ? hasPermission(Permission.MANAGE_ISSUES)
-              ? messages.adminissuereopenedDescription
-              : messages.userissuereopenedDescription
-            : messages.issuereopenedDescription
-        ),
-        value: Notification.ISSUE_REOPENED,
-        hidden:
-          user &&
-          !hasPermission([Permission.MANAGE_ISSUES, Permission.CREATE_ISSUES], {
-            type: 'or',
-          }),
-        hasNotifyUser:
-          !user || hasPermission(Permission.MANAGE_ISSUES) ? false : true,
       },
     ];
 

@@ -1,5 +1,4 @@
 import ExternalAPI from '@server/api/externalapi';
-import type { TvShowProvider } from '@server/api/provider';
 import type { CacheStore } from '@server/lib/cache';
 import cacheManager from '@server/lib/cache';
 import { getSettings } from '@server/lib/settings';
@@ -173,7 +172,7 @@ const stripUnreadTvCredits = <T>(data: T): T => {
   return data;
 };
 
-class TheMovieDb extends ExternalAPI implements TvShowProvider {
+class TheMovieDb extends ExternalAPI {
   private scanCache = cacheManager.getCache('tmdbscan').data;
   private locale: string;
   private discoverRegion?: string;

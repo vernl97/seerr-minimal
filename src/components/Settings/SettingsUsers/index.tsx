@@ -37,7 +37,6 @@ const messages = defineMessages('components.Settings.SettingsUsers', {
   newPlexLoginTip:
     'Allow {mediaServerName} users to sign in without first being imported',
   movieRequestLimitLabel: 'Global Movie Request Limit',
-  tvRequestLimitLabel: 'Global Series Request Limit',
   defaultPermissions: 'Default Permissions',
   defaultPermissionsTip: 'Initial permissions assigned to new users',
   disabledMediaServerLoginWarning:
@@ -81,13 +80,9 @@ const SettingsUsers = () => {
 
   const mediaServerFormatValues = {
     mediaServerName:
-      settings.currentSettings.mediaServerType === MediaServerType.JELLYFIN
-        ? 'Jellyfin'
-        : settings.currentSettings.mediaServerType === MediaServerType.EMBY
-          ? 'Emby'
-          : settings.currentSettings.mediaServerType === MediaServerType.PLEX
-            ? 'Plex'
-            : undefined,
+      settings.currentSettings.mediaServerType === MediaServerType.PLEX
+        ? 'Plex'
+        : undefined,
   };
 
   return (
@@ -112,8 +107,6 @@ const SettingsUsers = () => {
             newPlexLogin: data?.newPlexLogin,
             movieQuotaLimit: data?.defaultQuotas.movie.quotaLimit ?? 0,
             movieQuotaDays: data?.defaultQuotas.movie.quotaDays ?? 7,
-            tvQuotaLimit: data?.defaultQuotas.tv.quotaLimit ?? 0,
-            tvQuotaDays: data?.defaultQuotas.tv.quotaDays ?? 7,
             defaultPermissions: data?.defaultPermissions ?? 0,
           }}
           validationSchema={schema}
@@ -128,10 +121,6 @@ const SettingsUsers = () => {
                   movie: {
                     quotaLimit: values.movieQuotaLimit,
                     quotaDays: values.movieQuotaDays,
-                  },
-                  tv: {
-                    quotaLimit: values.tvQuotaLimit,
-                    quotaDays: values.tvQuotaDays,
                   },
                 },
                 defaultPermissions: values.defaultPermissions,
@@ -258,21 +247,6 @@ const SettingsUsers = () => {
                       mediaType="movie"
                       defaultDays={values.movieQuotaDays}
                       defaultLimit={values.movieQuotaLimit}
-                    />
-                  </div>
-                </div>
-                <div className="form-row">
-                  <label htmlFor="applicationTitle" className="text-label">
-                    {intl.formatMessage(messages.tvRequestLimitLabel)}
-                  </label>
-                  <div className="form-input-area">
-                    <QuotaSelector
-                      onChange={setFieldValue}
-                      dayFieldName="tvQuotaDays"
-                      limitFieldName="tvQuotaLimit"
-                      mediaType="tv"
-                      defaultDays={values.tvQuotaDays}
-                      defaultLimit={values.tvQuotaLimit}
                     />
                   </div>
                 </div>

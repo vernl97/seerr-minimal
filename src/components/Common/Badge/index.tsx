@@ -31,25 +31,21 @@ const Badge = (
 
   switch (badgeType) {
     case 'danger':
-      badgeStyle.push('bg-red-600/80 border-red-500 border !text-red-100');
+      badgeStyle.push('bg-purple-400 !text-gray-900');
       if (href) {
-        badgeStyle.push('hover:bg-red-500');
+        badgeStyle.push('hover:bg-purple-300');
       }
       break;
     case 'warning':
-      badgeStyle.push(
-        'bg-yellow-500/80 border-yellow-500 border !text-yellow-100'
-      );
+      badgeStyle.push('bg-gray-700 !text-gray-100');
       if (href) {
-        badgeStyle.push('hover:bg-yellow-500');
+        badgeStyle.push('hover:bg-gray-600');
       }
       break;
     case 'success':
-      badgeStyle.push(
-        'bg-green-500/80 border border-green-500 !text-green-100'
-      );
+      badgeStyle.push('bg-indigo-400 !text-gray-900');
       if (href) {
-        badgeStyle.push('hover:bg-green-500');
+        badgeStyle.push('hover:bg-indigo-300');
       }
       break;
     case 'dark':
@@ -64,12 +60,17 @@ const Badge = (
         badgeStyle.push('hover:bg-gray-600');
       }
       break;
-    default:
-      badgeStyle.push(
-        'bg-indigo-500/80 border border-indigo-500 !text-indigo-100'
-      );
+    // Ginger like the server starter's "starting" state
+    case 'primary':
+      badgeStyle.push('bg-orange-400 !text-gray-900');
       if (href) {
-        badgeStyle.push('hover:bg-indigo-500');
+        badgeStyle.push('hover:bg-orange-500');
+      }
+      break;
+    default:
+      badgeStyle.push('bg-gray-700 !text-gray-200');
+      if (href) {
+        badgeStyle.push('hover:bg-gray-600');
       }
   }
 

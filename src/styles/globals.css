@@ -3,16 +3,126 @@
 @tailwind utilities;
 
 @layer base {
+  /* Theme palette from the server starter site, as RGB channels so Tailwind
+     opacity modifiers keep working. Light is paper and charcoal ink; dark follows
+     the system setting unless the header toggle sets data-theme */
+  :root {
+    color-scheme: light;
+    --c-gray-50: 31 26 32;
+    --c-gray-100: 47 40 48;
+    --c-gray-200: 63 55 64;
+    --c-gray-300: 85 75 86;
+    --c-gray-400: 127 118 132;
+    --c-gray-500: 150 141 154;
+    --c-gray-600: 179 171 181;
+    --c-gray-700: 226 220 220;
+    --c-gray-800: 234 229 227;
+    --c-gray-900: 243 240 237;
+    --c-gray-950: 250 248 245;
+    --c-indigo-50: 30 44 56;
+    --c-indigo-100: 42 61 77;
+    --c-indigo-200: 61 85 104;
+    --c-indigo-300: 74 104 128;
+    --c-indigo-400: 90 125 153;
+    --c-indigo-500: 111 144 170;
+    --c-indigo-600: 90 125 153;
+    --c-indigo-700: 161 188 207;
+    --c-indigo-800: 188 207 221;
+    --c-indigo-900: 219 229 238;
+    --c-purple-300: 168 66 90;
+    --c-purple-400: 192 80 106;
+    --c-purple-500: 196 112 110;
+    --c-purple-600: 224 148 140;
+    --c-purple-700: 239 182 174;
+    --c-orange-400: 201 117 46;
+    --c-orange-500: 169 95 34;
+    --c-orange-600: 140 78 28;
+    --c-white: 63 55 64;
+    --c-key: 38 32 39;
+  }
+
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --c-gray-50: 250 246 239;
+    --c-gray-100: 247 238 224;
+    --c-gray-200: 239 228 211;
+    --c-gray-300: 224 214 199;
+    --c-gray-400: 166 157 171;
+    --c-gray-500: 127 118 132;
+    --c-gray-600: 94 86 98;
+    --c-gray-700: 58 52 60;
+    --c-gray-800: 39 35 42;
+    --c-gray-900: 29 26 31;
+    --c-gray-950: 20 18 21;
+    --c-indigo-50: 238 243 247;
+    --c-indigo-100: 219 229 238;
+    --c-indigo-200: 188 207 221;
+    --c-indigo-300: 161 188 207;
+    --c-indigo-400: 143 169 189;
+    --c-indigo-500: 111 144 170;
+    --c-indigo-600: 90 125 153;
+    --c-indigo-700: 74 104 128;
+    --c-indigo-800: 61 85 104;
+    --c-indigo-900: 49 68 84;
+    --c-purple-300: 239 182 174;
+    --c-purple-400: 224 148 140;
+    --c-purple-500: 196 112 110;
+    --c-purple-600: 168 90 92;
+    --c-purple-700: 140 74 76;
+    --c-orange-400: 232 151 74;
+    --c-orange-500: 201 117 46;
+    --c-orange-600: 169 95 34;
+    --c-white: 250 246 239;
+    --c-key: 168 153 138;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      color-scheme: dark;
+      --c-gray-50: 250 246 239;
+      --c-gray-100: 247 238 224;
+      --c-gray-200: 239 228 211;
+      --c-gray-300: 224 214 199;
+      --c-gray-400: 166 157 171;
+      --c-gray-500: 127 118 132;
+      --c-gray-600: 94 86 98;
+      --c-gray-700: 58 52 60;
+      --c-gray-800: 39 35 42;
+      --c-gray-900: 29 26 31;
+      --c-gray-950: 20 18 21;
+      --c-indigo-50: 238 243 247;
+      --c-indigo-100: 219 229 238;
+      --c-indigo-200: 188 207 221;
+      --c-indigo-300: 161 188 207;
+      --c-indigo-400: 143 169 189;
+      --c-indigo-500: 111 144 170;
+      --c-indigo-600: 90 125 153;
+      --c-indigo-700: 74 104 128;
+      --c-indigo-800: 61 85 104;
+      --c-indigo-900: 49 68 84;
+      --c-purple-300: 239 182 174;
+      --c-purple-400: 224 148 140;
+      --c-purple-500: 196 112 110;
+      --c-purple-600: 168 90 92;
+      --c-purple-700: 140 74 76;
+      --c-orange-400: 232 151 74;
+      --c-orange-500: 201 117 46;
+      --c-orange-600: 169 95 34;
+      --c-white: 250 246 239;
+      --c-key: 168 153 138;
+    }
+  }
+
   html {
     min-height: calc(100% + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) env(safe-area-inset-right)
       calc(4rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
     scrollbar-width: thin;
-    scrollbar-color: #4b5563 #1f2937;
+    scrollbar-color: rgb(var(--c-gray-600)) rgb(var(--c-gray-800));
   }
 
   html:hover {
-    scrollbar-color: #6b7280 #1f2937;
+    scrollbar-color: rgb(var(--c-gray-500)) rgb(var(--c-gray-800));
   }
 
   /* WebKit scrollbar styles */
@@ -21,15 +131,15 @@
   }
 
   html::-webkit-scrollbar-track {
-    background: #1f2937;
+    background: rgb(var(--c-gray-800));
   }
 
   html::-webkit-scrollbar-thumb {
-    background-color: #4b5563;
+    background-color: rgb(var(--c-gray-600));
   }
 
   html:hover::-webkit-scrollbar-thumb {
-    background-color: #6b7280;
+    background-color: rgb(var(--c-gray-500));
   }
 
   @media (min-width: 640px) {
@@ -39,7 +149,8 @@
   }
 
   body {
-    @apply bg-gray-900;
+    @apply bg-gray-900 text-gray-200;
+    -webkit-font-smoothing: antialiased;
     -webkit-overflow-scrolling: touch;
   }
 
@@ -62,7 +173,7 @@
     @apply border-r border-gray-700;
     padding-top: env(safe-area-inset-top);
     padding-left: env(safe-area-inset-left);
-    background: linear-gradient(180deg, rgba(31, 41, 55, 1) 0%, #131928 100%);
+    background: rgb(var(--c-gray-900));
   }
 
   .slideover {
@@ -554,7 +665,8 @@
   }
 
   .text-overseerr {
-    @apply bg-gradient-to-br from-indigo-400 to-purple-400 bg-clip-text text-transparent;
+    @apply font-serif font-medium text-gray-200;
+    font-variation-settings: 'SOFT' 50;
   }
 
   @media all and (display-mode: browser) {

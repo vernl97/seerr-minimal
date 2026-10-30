@@ -2,7 +2,6 @@
 import CachedImage from '@app/components/Common/CachedImage';
 import { SmallLoadingSpinner } from '@app/components/Common/LoadingSpinner';
 import SlideCheckbox from '@app/components/Common/SlideCheckbox';
-import useToasts from '@app/hooks/useToasts';
 import type { User } from '@app/hooks/useUser';
 import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
@@ -22,9 +21,7 @@ import type {
   ServiceCommonServerWithDetails,
 } from '@server/interfaces/api/serviceInterfaces';
 import type { UserResultsResponse } from '@server/interfaces/api/userInterfaces';
-import type { OverrideRulesResult } from '@server/lib/overrideRules';
 import { hasPermission } from '@server/lib/permissions';
-import axios from 'axios';
 import { isEqual } from 'lodash';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -41,11 +38,9 @@ const messages = defineMessages('components.RequestModal.AdvancedRequester', {
   destinationserver: 'Destination Server',
   qualityprofile: 'Quality Profile',
   rootfolder: 'Root Folder',
-  animenote: '* This series is an anime.',
   default: '{name} (Default)',
   folder: '{path} ({space})',
   requestas: 'Request As',
-  languageprofile: 'Language Profile',
   tags: 'Tags',
   selecttags: 'Select tags',
   notagoptions: 'No tags.',
@@ -59,39 +54,29 @@ export type RequestOverrides = {
   profile?: number;
   folder?: string;
   tags?: number[];
-  language?: number;
   user?: User;
   ignoreQuota?: boolean;
 };
 
 interface AdvancedRequesterProps {
-  type: 'movie' | 'tv';
-  tmdbId?: number;
   is4k: boolean;
-  isAnime?: boolean;
   defaultOverrides?: RequestOverrides;
   requestUser?: User;
-  requestId?: number;
-  quota?: { movie: { limit?: number }; tv: { limit?: number } };
+  quota?: { movie: { limit?: number } };
   onChange: (overrides: RequestOverrides) => void;
 }
 
 const AdvancedRequester = ({
-  type,
-  tmdbId,
   is4k = false,
-  isAnime = false,
   defaultOverrides,
   requestUser,
-  requestId,
   quota,
   onChange,
 }: AdvancedRequesterProps) => {
   const intl = useIntl();
-  const { addToast } = useToasts();
   const { user: currentUser, hasPermission: currentHasPermission } = useUser();
   const { data, error } = useSWR<ServiceCommonServer[]>(
-    `/api/v1/service/${type === 'movie' ? 'radarr' : 'sonarr'}`,
+    '/api/v1/service/radarr',
     {
       refreshInterval: 0,
       refreshWhenHidden: false,
@@ -111,10 +96,6 @@ const AdvancedRequester = ({
     defaultOverrides?.folder ?? ''
   );
 
-  const [selectedLanguage, setSelectedLanguage] = useState<number>(
-    defaultOverrides?.language ?? -1
-  );
-
   const [selectedTags, setSelectedTags] = useState<number[]>(
     defaultOverrides?.tags ?? []
   );
@@ -124,14 +105,12 @@ const AdvancedRequester = ({
   );
   const isIgnoreQuotaVisible =
     currentHasPermission([Permission.MANAGE_REQUESTS]) &&
-    ((type === 'movie' ? quota?.movie.limit : quota?.tv.limit) ?? 0) > 0;
+    (quota?.movie.limit ?? 0) > 0;
 
   const { data: serverData, isValidating } =
     useSWR<ServiceCommonServerWithDetails>(
       selectedServer !== null
-        ? `/api/v1/service/${
-            type === 'movie' ? 'radarr' : 'sonarr'
-          }/${selectedServer}`
+        ? `/api/v1/service/radarr/${selectedServer}`
         : null,
       {
         refreshInterval: 0,
@@ -156,18 +135,8 @@ const AdvancedRequester = ({
       userData?.results.filter((user) =>
         hasPermission(
           is4k
-            ? [
-                Permission.REQUEST_4K,
-                type === 'movie'
-                  ? Permission.REQUEST_4K_MOVIE
-                  : Permission.REQUEST_4K_TV,
-              ]
-            : [
-                Permission.REQUEST,
-                type === 'movie'
-                  ? Permission.REQUEST_MOVIE
-                  : Permission.REQUEST_TV,
-              ],
+            ? [Permission.REQUEST_4K, Permission.REQUEST_4K_MOVIE]
+            : [Permission.REQUEST, Permission.REQUEST_MOVIE],
           user.permissions,
           { type: 'or' }
         )
@@ -209,29 +178,12 @@ const AdvancedRequester = ({
   useEffect(() => {
     if (serverData) {
       const defaultProfile = serverData.profiles.find(
-        (profile) =>
-          profile.id ===
-          (isAnime && serverData.server.activeAnimeProfileId
-            ? serverData.server.activeAnimeProfileId
-            : serverData.server.activeProfileId)
+        (profile) => profile.id === serverData.server.activeProfileId
       );
       const defaultFolder = serverData.rootFolders.find(
-        (folder) =>
-          folder.path ===
-          (isAnime && serverData.server.activeAnimeDirectory
-            ? serverData.server.activeAnimeDirectory
-            : serverData.server.activeDirectory)
+        (folder) => folder.path === serverData.server.activeDirectory
       );
-      const defaultLanguage = serverData.languageProfiles?.find(
-        (language) =>
-          language.id ===
-          (isAnime && serverData.server.activeAnimeLanguageProfileId
-            ? serverData.server.activeAnimeLanguageProfileId
-            : serverData.server.activeLanguageProfileId)
-      );
-      const defaultTags = isAnime
-        ? serverData.server.activeAnimeTags
-        : serverData.server.activeTags;
+      const defaultTags = serverData.server.activeTags;
 
       const applyOverrides =
         defaultOverrides &&
@@ -252,14 +204,6 @@ const AdvancedRequester = ({
         (!applyOverrides || !defaultOverrides.folder)
       ) {
         setSelectedFolder(defaultFolder.path ?? '');
-      }
-
-      if (
-        defaultLanguage &&
-        defaultLanguage.id !== selectedLanguage &&
-        (!applyOverrides || defaultOverrides.language === null)
-      ) {
-        setSelectedLanguage(defaultLanguage.id);
       }
 
       if (
@@ -285,10 +229,6 @@ const AdvancedRequester = ({
       setSelectedFolder(defaultOverrides.folder);
     }
 
-    if (defaultOverrides && defaultOverrides.language != null) {
-      setSelectedLanguage(defaultOverrides.language);
-    }
-
     if (defaultOverrides && defaultOverrides.tags != null) {
       setSelectedTags(defaultOverrides.tags);
     }
@@ -300,7 +240,6 @@ const AdvancedRequester = ({
     defaultOverrides?.server,
     defaultOverrides?.folder,
     defaultOverrides?.profile,
-    defaultOverrides?.language,
     defaultOverrides?.tags,
     defaultOverrides?.ignoreQuota,
   ]);
@@ -322,7 +261,6 @@ const AdvancedRequester = ({
         profile: selectedProfile !== -1 ? selectedProfile : undefined,
         server: selectedServer ?? undefined,
         user: selectedUser ?? undefined,
-        language: selectedLanguage !== -1 ? selectedLanguage : undefined,
         tags: selectedTags,
         ignoreQuota: isIgnoreQuotaVisible && ignoreQuota ? true : undefined,
       });
@@ -332,72 +270,9 @@ const AdvancedRequester = ({
     selectedServer,
     selectedProfile,
     selectedUser,
-    selectedLanguage,
     selectedTags,
     ignoreQuota,
     isIgnoreQuotaVisible,
-  ]);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (tmdbId && serverData?.server.id === selectedServer) {
-        try {
-          const { data: override } = await axios.post<OverrideRulesResult>(
-            '/api/v1/overrideRule/advancedRequest',
-            {
-              mediaType: type,
-              is4k,
-              requestUser:
-                selectedUser?.id ?? requestUser?.id ?? currentUser?.id,
-              tmdbId,
-              tags: selectedTags.length > 0 ? selectedTags : undefined,
-              serviceId: selectedServer ?? undefined,
-              requestId: requestId ?? undefined,
-            }
-          );
-          if (cancelled) {
-            return;
-          }
-          if (!defaultOverrides?.folder && override.rootFolder) {
-            setSelectedFolder(override.rootFolder);
-          }
-          if (!defaultOverrides?.profile && override.profileId) {
-            setSelectedProfile(override.profileId);
-          }
-          if (
-            !defaultOverrides?.tags &&
-            override.tags &&
-            !isEqual(override.tags, selectedTags)
-          ) {
-            setSelectedTags(override.tags);
-          }
-        } catch {
-          if (cancelled) {
-            return;
-          }
-          addToast(intl.formatMessage(globalMessages.error), {
-            appearance: 'error',
-            autoDismiss: true,
-          });
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    tmdbId,
-    type,
-    is4k,
-    serverData?.server.id,
-    selectedServer,
-    selectedUserId,
-    requestUser?.id,
-    currentUser?.id,
-    defaultOverrides?.folder,
-    defaultOverrides?.profile,
-    defaultOverrides?.tags,
   ]);
 
   if (!data && !error) {
@@ -415,7 +290,6 @@ const AdvancedRequester = ({
         (!serverData ||
           (serverData.profiles.length < 2 &&
             serverData.rootFolders.length < 2 &&
-            (serverData.languageProfiles ?? []).length < 2 &&
             !serverData.tags?.length)))) &&
     (!selectedUser || (filteredUserData ?? []).length < 2)
   ) {
@@ -495,17 +369,11 @@ const AdvancedRequester = ({
                           key={`profile-list${profile.id}`}
                           value={profile.id}
                         >
-                          {isAnime &&
-                          serverData.server.activeAnimeProfileId === profile.id
+                          {serverData.server.activeProfileId === profile.id
                             ? intl.formatMessage(messages.default, {
                                 name: profile.name,
                               })
-                            : !isAnime &&
-                                serverData.server.activeProfileId === profile.id
-                              ? intl.formatMessage(messages.default, {
-                                  name: profile.name,
-                                })
-                              : profile.name}
+                            : profile.name}
                         </option>
                       ))}
                 </select>
@@ -539,82 +407,22 @@ const AdvancedRequester = ({
                         key={`folder-list${folder.id}`}
                         value={folder.path}
                       >
-                        {isAnime &&
-                        serverData.server.activeAnimeDirectory === folder.path
+                        {serverData.server.activeDirectory === folder.path
                           ? intl.formatMessage(messages.default, {
                               name: intl.formatMessage(messages.folder, {
                                 path: folder.path,
                                 space: formatBytes(folder.freeSpace ?? 0),
                               }),
                             })
-                          : !isAnime &&
-                              serverData.server.activeDirectory === folder.path
-                            ? intl.formatMessage(messages.default, {
-                                name: intl.formatMessage(messages.folder, {
-                                  path: folder.path,
-                                  space: formatBytes(folder.freeSpace ?? 0),
-                                }),
-                              })
-                            : intl.formatMessage(messages.folder, {
-                                path: folder.path,
-                                space: formatBytes(folder.freeSpace ?? 0),
-                              })}
+                          : intl.formatMessage(messages.folder, {
+                              path: folder.path,
+                              space: formatBytes(folder.freeSpace ?? 0),
+                            })}
                       </option>
                     ))}
                 </select>
               </div>
             )}
-            {type === 'tv' &&
-              (isValidating ||
-                !serverData ||
-                (serverData.languageProfiles ?? []).length > 1) && (
-                <div className="mb-3 w-full flex-shrink-0 flex-grow last:pr-0 md:w-1/4 md:pr-4">
-                  <label htmlFor="language">
-                    {intl.formatMessage(messages.languageprofile)}
-                  </label>
-                  <select
-                    id="language"
-                    name="language"
-                    value={selectedLanguage}
-                    onChange={(e) =>
-                      setSelectedLanguage(parseInt(e.target.value))
-                    }
-                    onBlur={(e) =>
-                      setSelectedLanguage(parseInt(e.target.value))
-                    }
-                    className="border-gray-700 bg-gray-800"
-                    disabled={isValidating || !serverData}
-                  >
-                    {(isValidating || !serverData) && (
-                      <option value="">
-                        {intl.formatMessage(globalMessages.loading)}
-                      </option>
-                    )}
-                    {!isValidating &&
-                      serverData &&
-                      serverData.languageProfiles?.map((language) => (
-                        <option
-                          key={`folder-list${language.id}`}
-                          value={language.id}
-                        >
-                          {isAnime &&
-                          serverData.server.activeAnimeLanguageProfileId ===
-                            language.id
-                            ? intl.formatMessage(messages.default, {
-                                name: language.name,
-                              })
-                            : !isAnime &&
-                                serverData.server.activeLanguageProfileId ===
-                                  language.id
-                              ? intl.formatMessage(messages.default, {
-                                  name: language.name,
-                                })
-                              : language.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              )}
           </div>
         )}
         {selectedServer !== null &&
@@ -793,11 +601,6 @@ const AdvancedRequester = ({
               )}
             </Listbox>
           )}
-        {isAnime && (
-          <div className="mt-4 italic">
-            {intl.formatMessage(messages.animenote)}
-          </div>
-        )}
       </div>
     </>
   );

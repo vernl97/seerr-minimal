@@ -34,19 +34,19 @@ const StatusBadgeMini = ({
   switch (status) {
     case MediaStatus.PROCESSING:
       badgeStyle.push(
-        'bg-indigo-500/80 border-indigo-400 ring-indigo-400 text-indigo-100'
+        'bg-orange-400 border-orange-400 ring-orange-400 text-gray-900'
       );
       indicatorIcon = <ClockIcon />;
       break;
     case MediaStatus.AVAILABLE:
       badgeStyle.push(
-        'bg-green-500/80 border-green-400 ring-green-400 text-green-100'
+        'bg-indigo-400 border-indigo-400 ring-indigo-400 text-gray-900'
       );
       indicatorIcon = <CheckCircleIcon />;
       break;
     case MediaStatus.PENDING:
       badgeStyle.push(
-        'bg-yellow-500/80 border-yellow-400 ring-yellow-400 text-yellow-100'
+        'bg-gray-700 border-gray-500 ring-gray-500 text-gray-100'
       );
       indicatorIcon = <BellIcon />;
       break;
@@ -56,12 +56,14 @@ const StatusBadgeMini = ({
       break;
     case MediaStatus.PARTIALLY_AVAILABLE:
       badgeStyle.push(
-        'bg-green-500/80 border-green-400 ring-green-400 text-green-100'
+        'bg-indigo-400 border-indigo-400 ring-indigo-400 text-gray-900'
       );
       indicatorIcon = <MinusSmallIcon />;
       break;
     case MediaStatus.DELETED:
-      badgeStyle.push('bg-red-500/80 border-red-400 ring-red-400 text-red-100');
+      badgeStyle.push(
+        'bg-purple-400 border-purple-400 ring-purple-400 text-gray-900'
+      );
       indicatorIcon = <TrashIcon />;
       break;
   }

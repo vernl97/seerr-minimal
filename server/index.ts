@@ -1,7 +1,5 @@
 import csurf from '@dr.pogodin/csurf';
-import PlexAPI from '@server/api/plexapi';
 import dataSource, { getRepository } from '@server/datasource';
-import DiscoverSlider from '@server/entity/DiscoverSlider';
 import { Session } from '@server/entity/Session';
 import { User } from '@server/entity/User';
 import { initI18n } from '@server/i18n';
@@ -17,12 +15,10 @@ import SlackAgent from '@server/lib/notifications/agents/slack';
 import TelegramAgent from '@server/lib/notifications/agents/telegram';
 import WebhookAgent from '@server/lib/notifications/agents/webhook';
 import WebPushAgent from '@server/lib/notifications/agents/webpush';
-import checkOverseerrMerge from '@server/lib/overseerrMerge';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import clearCookies from '@server/middleware/clearcookies';
 import routes from '@server/routes';
-import avatarproxy from '@server/routes/avatarproxy';
 import imageproxy from '@server/routes/imageproxy';
 import { appDataPermissions } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
@@ -30,7 +26,6 @@ import createCustomProxyAgent, {
   setForceIpv4First,
 } from '@server/utils/customProxyAgent';
 import { isPgsql } from '@server/utils/dbType';
-import { initDemoData } from '@server/utils/demoMode';
 import { initializeDnsCache } from '@server/utils/dnsCache';
 import restartFlag from '@server/utils/restartFlag';
 import '@server/utils/userAgent';
@@ -64,9 +59,6 @@ if (!appDataPermissions()) {
 app
   .prepare()
   .then(async () => {
-    // Run Overseerr to Seerr migration
-    await checkOverseerrMerge();
-
     const dbConnection = dataSource.isInitialized
       ? dataSource
       : await dataSource.initialize();
@@ -106,37 +98,6 @@ app
       );
     }
 
-    // Migrate library types
-    if (
-      settings.plex.libraries.length > 1 &&
-      !settings.plex.libraries[0].type
-    ) {
-      const userRepository = getRepository(User);
-      const admin = await userRepository.findOne({
-        select: { id: true, plexToken: true },
-        where: { id: 1 },
-      });
-
-      if (admin) {
-        logger.info('Migrating Plex libraries to include media type', {
-          label: 'Settings',
-        });
-
-        const plexapi = new PlexAPI({ plexToken: admin.plexToken });
-
-        try {
-          await plexapi.syncLibraries();
-        } catch {
-          // Leave the existing libraries untouched so the migration retries on
-          // the next startup instead of discarding the user's configuration
-          logger.warn(
-            'Failed to migrate Plex libraries; will retry on next startup',
-            { label: 'Settings' }
-          );
-        }
-      }
-    }
-
     // Register Notification Agents
     notificationManager.registerAgents([
       new DiscordAgent(),
@@ -157,15 +118,12 @@ app
       startJobs();
     } else {
       logger.info(
-        `Skipping starting the scheduled jobs as we have no Plex/Jellyfin/Emby servers setup yet`,
+        'Skipping starting the scheduled jobs until the admin account is created',
         {
           label: 'Server',
         }
       );
     }
-
-    // Bootstrap Discovery Sliders
-    await DiscoverSlider.bootstrapSliders();
 
     const server = express();
     if (settings.network.trustProxy) {
@@ -255,17 +213,10 @@ app
       next();
     });
 
-    // Init demo mode and catch some API routes
-    if (process.env.UNSAFE_DO_NOT_USE_DEMO === 'true') {
-      logger.info('Demo mode enabled, seeding database with demo data');
-      await initDemoData(server);
-    }
-
     server.use('/api/v1', routes);
 
     // Do not set cookies so CDNs can cache them
     server.use('/imageproxy', clearCookies, imageproxy);
-    server.use('/avatarproxy', clearCookies, avatarproxy);
 
     server.get('*path', (req, res) => handle(req, res));
     server.use(
