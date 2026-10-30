@@ -1,68 +1,65 @@
-<p align="center">
-<img src="./public/logo_full.svg" alt="Seerr" style="margin: 20px 0;">
-</p>
-<p align="center">
-<img src="https://github.com/seerr-team/seerr/actions/workflows/release.yml/badge.svg" alt="Seerr Release" />
-<img src="https://github.com/seerr-team/seerr/actions/workflows/ci.yml/badge.svg" alt="Seerr CI">
-</p>
-<p align="center">
-<a href="https://discord.gg/seerr"><img src="https://img.shields.io/discord/783137440809746482" alt="Discord"></a>
-<a href="https://hub.docker.com/r/seerr/seerr"><img src="https://img.shields.io/docker/pulls/seerr/seerr" alt="Docker pulls"></a>
-<a href="https://translate.seerr.dev/engage/seerr/"><img src="https://translate.seerr.dev/widget/seerr/svg-badge.svg" alt="Translation status" /></a>
-<a href="https://github.com/seerr-team/seerr/blob/develop/LICENSE"><img alt="GitHub" src="https://img.shields.io/github/license/seerr-team/seerr"></a>
+# Seerr Minimal
 
-**Seerr Minimal** is a stripped-down fork of [Seerr](https://github.com/seerr-team/seerr) for requesting **movies** only.
+A stripped-down fork of [Seerr](https://github.com/seerr-team/seerr) for requesting **movies**, and nothing else.
 
-- Search for a movie, open it, request it, and follow your requests.
+- Search for a movie, open it, request it, and follow your requests on the home page.
 - Sign in with Plex (users can be imported from your Plex server) or with a local email/password account.
-- Requests go to [Radarr](https://radarr.video/); movie availability is read from Radarr.
-- Admins approve or decline requests, manage users and quotas, and configure notification agents.
-- Supports **SQLite** and **PostgreSQL**.
+- Requests go to [Radarr](https://radarr.video/); whether a movie is available is read from Radarr.
+- Admins approve or decline requests, manage users and quotas, and configure notification agents (Discord, email, Gotify, ntfy, Pushbullet, Pushover, Slack, Telegram, webhook, web push).
+- Light and dark theme, following your system setting, with a toggle in the header.
+- Supports **SQLite** (default) and **PostgreSQL**.
 
-Not included: TV shows, discover/trending pages, Jellyfin/Emby, Sonarr, Tautulli, issues, watchlists and blocklists.
+Not included: TV shows, discover/trending/genre pages, Jellyfin/Emby, Sonarr, Tautulli, issues, watchlists, blocklists and override rules.
 
-## Getting Started
+## Running with Docker
 
-Check out our documentation for instructions on how to install and run Seerr:
+There is no published image; build it from this repository.
 
-https://docs.seerr.dev/getting-started/
+```yaml
+services:
+  seerr-minimal:
+    build:
+      context: ./seerr-minimal
+      args:
+        COMMIT_TAG: ${SEERR_MINIMAL_TAG:-local}
+    container_name: seerr-minimal
+    environment:
+      TZ: Europe/Vienna
+    volumes:
+      - ./seerr-minimal-config:/app/config
+    ports:
+      - 5055:5055
+    restart: unless-stopped
+```
 
-## Preview
+The container runs as uid 1000, so the config folder must be writable by that user. Pass a new `COMMIT_TAG` on every rebuild (for example `SEERR_MINIMAL_TAG=$(date +%Y%m%d%H%M) docker compose up -d --build`): open browser tabs compare it with the server's and offer to reload once after an update.
 
-<img src="./public/preview.jpg" alt="Seerr application preview" />
+Then open `http://<host>:5055` and complete the three setup steps:
 
-## Migrating from Overseerr/Jellyseerr to Seerr
+1. **Sign in** with the Plex account that owns your server; it becomes the admin.
+2. **Configure Plex**: pick your server (used for sign-in and to check that imported users have access).
+3. **Configure Radarr**: add at least one Radarr server and mark it as default (add a second one marked 4K if you want 4K requests).
 
-Read our [release announcement](https://docs.seerr.dev/blog/seerr-release) to learn what Seerr means for Jellyseerr and Overseerr users.
+Radarr is scanned hourly to pick up downloaded movies; the schedule can be changed under Settings → Jobs & Cache. The "Version Check" option under Settings → General compares against upstream Seerr and can be turned off.
 
-Please follow our [migration guide](https://docs.seerr.dev/migration-guide) for detailed instructions on migrating from Overseerr or Jellyseerr.
+### PostgreSQL
 
-## Support
+Set `DB_TYPE=postgres` plus `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS` and `DB_NAME` (see `compose.postgres.yaml`). Migrations run on startup.
 
-- Check out the [Seerr Documentation](https://docs.seerr.dev) before asking for help. Your question might already be in the docs!
-- You can get support on [Discord](https://discord.gg/seerr).
-- You can ask questions in the Help category of our [GitHub Discussions](/../../discussions).
-- Bug reports and feature requests can be submitted via [GitHub Issues](/../../issues).
+## Development
 
-## API Documentation
+Requires Node 22 and pnpm 10.
 
-You can access the API documentation from your local Seerr install at http://localhost:5055/api-docs
+```bash
+pnpm install
+```
 
-## Community
+```bash
+pnpm dev
+```
 
-You can ask questions, share ideas, and more in [GitHub Discussions](/../../discussions).
+The app runs at http://localhost:5055 and the API docs at http://localhost:5055/api-docs. `pnpm typecheck`, `pnpm lint` and `pnpm test` cover the checks; see [CLAUDE.md](./CLAUDE.md) for commands and architecture notes.
 
-If you would like to chat with other members of our growing community, [join the Seerr Discord server](https://discord.gg/seerr)!
+## Credits
 
-Our [Code of Conduct](./CODE_OF_CONDUCT.md) applies to all Seerr community channels.
-
-## Contributing
-
-You can help improve Seerr too! Check out our [Contribution Guide](./CONTRIBUTING.md) to get started.
-
-## Contributors ✨
-
-[![Contributors](https://opencollective.com/seerr/contributors.svg?width=890)](https://opencollective.com/seerr/#backers)
-
-[![Become a Backer](https://opencollective.com/seerr/backers.svg)](https://opencollective.com/seerr/#backers)
-[![Become a Sponsor](https://opencollective.com/seerr/sponsors.svg)](https://opencollective.com/seerr/#sponsors)
+Based on [Seerr](https://github.com/seerr-team/seerr) (the successor to Overseerr and Jellyseerr) by the Seerr team and contributors, released under the [MIT License](./LICENSE). This fork is not affiliated with or supported by the Seerr project.

@@ -48,9 +48,22 @@ Postgres for local dev: `compose.postgres.yaml`. Commits follow Conventional Com
 
 **Integrations**: `server/api/` holds TMDB, Radarr (`servarr/`), plex.tv (`plextv.ts`, sign-in and user import) and a minimal Plex server client (`plexapi.ts`, used only to resolve the server's machine ID); `server/lib/scanners/radarr` updates availability; `server/lib/notifications/agents/` has one class per agent.
 
-**Frontend (`src/`)**: pages in `src/pages/` wrap components in `src/components/`. Home (`components/Home`) lists the user's requests; search uses `/api/v1/search` (movies only) through `useDiscover` + `ListView`. Data fetching is SWR against `/api/v1`; styling Tailwind; forms Formik + Yup. Imports use `@app/*` (→ `src/`) and `@server/*` (→ `server/`); ESLint forbids relative imports except within the same folder and enforces `import type`.
+**Frontend (`src/`)**: pages in `src/pages/` wrap components in `src/components/`. `components/Layout` is a top header (title, `NavLinks`, `SearchInput`, `ThemeToggle`, `UserDropdown`) plus `MobileMenu` at the bottom on phones; there is no sidebar. Home (`components/Home`) has the hero search with request counters, an admin "Waiting for approval" list (`RequestCard fluid`) and a poster grid (`Home/RequestPoster`, whose `requestState()` drives both the labels and the counters). Search uses `/api/v1/search` (movies only) through `useDiscover` + `ListView`. Data fetching is SWR against `/api/v1`; forms Formik + Yup. Imports use `@app/*` (→ `src/`) and `@server/*` (→ `server/`); ESLint forbids relative imports except within the same folder and enforces `import type`.
+
+**Styling and theme**: the look copies the owner's "server starter" site: Fraunces (headings, `font-serif`) and Figtree (body), loaded from Google Fonts in `src/pages/_document.tsx`; cream key-style primary buttons (`shadow-key`); status colours blue = available (`indigo-400`), ginger = on the way (`orange-400`), pink = declined/failed (`purple-400`), grey = pending. Tailwind's `white`, `gray`, `indigo`, `purple` and `orange` are **CSS variables** (`--c-*` RGB channels at the top of `src/styles/globals.css`) with a light palette on `:root` and a dark one for `prefers-color-scheme: dark` or `data-theme="dark"`. The gray scale is inverted in light mode (`gray-900` is always the page, `gray-200` always the main text), so keep using the existing classes rather than hex values, and draw overlays with `rgb(var(--c-gray-900) / <alpha>)` so they follow the theme. `ThemeToggle` stores an explicit choice in `localStorage.theme`; an inline script in `_document.tsx` applies it before first paint.
 
 **i18n**: strings are declared with `defineMessages(prefix, {...})` (`src/utils/defineMessages.ts`). After changing strings run `pnpm i18n:extract`. Only edit `en.json`; other locale files still carry stale upstream keys, which is harmless.
+
+## Deployment
+
+Runs on the owner's home server `lahserv` (SSH alias; Docker Compose stack in `~/docker/mediastack/docker-compose.yaml`, service `seerr-minimal` on the `ingress_net` network behind Nginx Proxy Manager, next to the untouched upstream `overseerr` container). Source lives in `~/docker/mediastack/seerr-minimal-src`, config/DB in `~/docker/mediastack/seerr-minimal` (covered by the nightly volume backup). The `mediastack` folder itself is root-owned, so new folders there need the owner to run sudo. From the container, Radarr is `radarr:7878` and Plex (host network) is `10.0.0.8:32400`. Redeploy:
+
+```bash
+rsync -az --delete --exclude node_modules --exclude .next --exclude dist --exclude 'config/*' --exclude .git --exclude cache --exclude gen-docs ./ lahserv:~/docker/mediastack/seerr-minimal-src/
+ssh lahserv 'cd ~/docker/mediastack && SEERR_MINIMAL_TAG=$(date +%Y%m%d%H%M) docker compose up -d --build seerr-minimal'
+```
+
+The client compares its build-time `commitTag` with `/api/v1/status` and shows a "Seerr Updated" modal on mismatch; the Dockerfile defaults `COMMIT_TAG` to `local` in both stages so they always agree, and the compose `SEERR_MINIMAL_TAG` arg gives each deploy a new tag.
 
 ## Tests
 
