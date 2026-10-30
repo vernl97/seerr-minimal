@@ -24,6 +24,7 @@ const messages = {
   viewall: 'View all',
   norequests: 'Nothing requested yet.',
   norequestshint: 'Search for a movie above to make your first request.',
+  openplex: 'Open Plex',
 };
 
 const stats: { state: RequestState; color: string }[] = [
@@ -102,6 +103,14 @@ const Home = () => {
                 {messages.search}
               </button>
             </form>
+            <a
+              href="https://plex.lahloh.at"
+              target="_blank"
+              rel="noreferrer"
+              className="mt-4 inline-block text-sm font-medium text-gray-400 hover:text-gray-100"
+            >
+              {messages.openplex} →
+            </a>
           </div>
           {!!requests?.results.length && (
             <dl className="grid grid-cols-3 gap-3">
