@@ -7,7 +7,7 @@ A stripped-down fork of [Seerr](https://github.com/seerr-team/seerr) for request
 - Requests go to [Radarr](https://radarr.video/); whether a movie is available is read from Radarr.
 - Requests are sent to Radarr immediately. Admins manage users and configure Radarr.
 - Light and dark theme, following your system setting, with a toggle in the header.
-- Supports **SQLite** (default) and **PostgreSQL**.
+- Stores everything in **SQLite**.
 
 Not included: TV shows, discover/trending/genre pages, Jellyfin/Emby, Sonarr, Tautulli, issues, watchlists, blocklists and override rules.
 
@@ -41,10 +41,6 @@ Then open `http://<host>:5055` and complete the three setup steps:
 3. **Configure Radarr**: add your Radarr server; every request is sent there.
 
 Radarr is scanned hourly to pick up downloaded movies. Behind a reverse proxy, turn on "Enable Proxy Support" under Settings → General so client IPs are logged correctly.
-
-### PostgreSQL
-
-Set `DB_TYPE=postgres` plus `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS` and `DB_NAME` (see `compose.postgres.yaml`). Migrations run on startup.
 
 ## Development
 

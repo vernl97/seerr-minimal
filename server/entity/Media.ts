@@ -6,7 +6,6 @@ import type { DownloadingItem } from '@server/lib/downloadtracker';
 import downloadTracker from '@server/lib/downloadtracker';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
-import { DbAwareColumn, resolveDbType } from '@server/utils/DbColumnHelper';
 import {
   AfterLoad,
   Column,
@@ -92,21 +91,20 @@ class Media {
   })
   public requests: MediaRequest[];
 
-  @DbAwareColumn({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   public createdAt: Date;
 
   @UpdateDateColumn({
-    type: resolveDbType('datetime'),
+    type: 'datetime',
     default: () => 'CURRENT_TIMESTAMP',
   })
   public updatedAt: Date;
 
   /**
    * The `mediaAddedAt` column stores the date and time when the media was added to the library.
-   * It needs to be database-aware because SQLite supports `datetime` while PostgreSQL supports `timestamp with timezone (timestampz)`.
    * This column is nullable because it can be null when the media is not yet synced to the library.
    */
-  @DbAwareColumn({
+  @Column({
     type: 'datetime',
     default: () => 'CURRENT_TIMESTAMP',
     nullable: true,

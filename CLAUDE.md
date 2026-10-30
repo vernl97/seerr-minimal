@@ -24,12 +24,11 @@ pnpm test                                        # all server/**/*.test.ts and s
 pnpm test server/routes/request.test.ts          # single file
 pnpm test server/routes/request.test.ts -m "name pattern"
 
-pnpm migration:generate server/migration/sqlite/<Name>
-DB_TYPE=postgres pnpm migration:generate server/migration/postgres/<Name>
+pnpm migration:generate server/migration/<Name>
 WITH_MIGRATIONS=true pnpm db:seed-test      # seeds config/ with test users admin@seerr.dev / demo@seerr.dev (password test1234)
 ```
 
-Postgres for local dev: `compose.postgres.yaml`. Commits follow Conventional Commits.
+Commits follow Conventional Commits (nothing enforces it; run `pnpm format` and `pnpm lint` before committing).
 
 ## Architecture
 
@@ -39,9 +38,9 @@ Postgres for local dev: `compose.postgres.yaml`. Commits follow Conventional Com
 - `server/routes/index.ts` wires sub-routers and applies `checkUser` + `isAuthenticated(Permission.X)` (`server/middleware/auth.ts`, bitflags in `server/lib/permissions.ts`; TV/issue/blocklist/4K bits still exist in the enum because they are stored in the DB, but the UI no longer exposes them).
 - Request bodies still carry `mediaType`; `MediaRequest.request()` rejects anything but `movie`.
 
-**Database (`server/datasource.ts`)**: TypeORM with SQLite (default) or Postgres (`DB_TYPE=postgres`). Entities: `Media`, `MediaRequest`, `Session`, `User`. Dev SQLite uses `synchronize: true`; production and Postgres use migrations, so **every schema change needs a migration in both `server/migration/sqlite/` and `server/migration/postgres/`**. `migration:generate` does not drop tables of deleted entities; add those drops by hand (see `*-MinimalMoviesOnly.ts` and `*-MinimalTrim.ts`). Request side effects (sending to Radarr, status propagation) live in `server/subscriber/`.
+**Database (`server/datasource.ts`)**: TypeORM with SQLite only (`config/db/db.sqlite3`). Entities: `Media`, `MediaRequest`, `Session`, `User`. Dev uses `synchronize: true`; production runs migrations on boot, so **every schema change needs a migration in `server/migration/`**. History starts at `*-Baseline.ts`, which creates the schema on a fresh install and adopts databases built by the old upstream migrations unchanged. `migration:generate` does not drop tables of deleted entities; add those drops by hand. Request side effects (sending to Radarr, status propagation) live in `server/subscriber/`.
 
-**Settings (`server/lib/settings/`)**: JSON at `$CONFIG_DIRECTORY/settings.json` (default `config/settings.json`) via the `getSettings()` singleton. `trustProxy` and `csrfProtection` live in `main` and need a restart (`server/utils/restartFlag.ts`). Shape changes to existing settings need a numbered migration in `server/lib/settings/migrations/`; every migration runs on every boot, so each must be idempotent and tolerate shapes produced by later ones (e.g. 0009/0010 skip a non-array `radarr`).
+**Settings (`server/lib/settings/`)**: JSON at `$CONFIG_DIRECTORY/settings.json` (default `config/settings.json`) via the `getSettings()` singleton. `trustProxy` and `csrfProtection` live in `main` and need a restart (`server/utils/restartFlag.ts`). Shape changes to existing settings need a numbered migration in `server/lib/settings/migrations/`; every migration runs on every boot, so each must be idempotent and tolerate shapes produced by later ones; the folder may be empty.
 
 **Integrations**: `server/api/` holds TMDB, Radarr (`servarr/`), plex.tv (`plextv.ts`, sign-in and user import) and a minimal Plex server client (`plexapi.ts`, used only to resolve the server's machine ID); `server/lib/scanners/radarr` updates availability.
 

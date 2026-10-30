@@ -4,7 +4,6 @@ import type {
   PermissionCheckOptions,
 } from '@server/lib/permissions';
 import { hasPermission } from '@server/lib/permissions';
-import { DbAwareColumn, resolveDbType } from '@server/utils/DbColumnHelper';
 import bcrypt from 'bcrypt';
 import {
   AfterLoad,
@@ -77,11 +76,11 @@ export class User {
   @OneToMany(() => MediaRequest, (request) => request.requestedBy)
   public requests: MediaRequest[];
 
-  @DbAwareColumn({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   public createdAt: Date;
 
   @UpdateDateColumn({
-    type: resolveDbType('datetime'),
+    type: 'datetime',
     default: () => 'CURRENT_TIMESTAMP',
   })
   public updatedAt: Date;

@@ -8,7 +8,6 @@ import { getRepository } from '@server/datasource';
 import type { MediaRequestBody } from '@server/interfaces/api/requestInterfaces';
 import { Permission } from '@server/lib/permissions';
 import logger from '@server/logger';
-import { DbAwareColumn, resolveDbType } from '@server/utils/DbColumnHelper';
 import requestLock, {
   mediaKey,
   mediaLock,
@@ -177,11 +176,11 @@ export class MediaRequest {
   @Index()
   public modifiedBy?: User;
 
-  @DbAwareColumn({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
+  @Column({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' })
   public createdAt: Date;
 
   @UpdateDateColumn({
-    type: resolveDbType('datetime'),
+    type: 'datetime',
     default: () => 'CURRENT_TIMESTAMP',
   })
   public updatedAt: Date;
