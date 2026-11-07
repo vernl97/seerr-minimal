@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { before, describe, it } from 'node:test';
+import { before, describe, it, mock } from 'node:test';
 
 import { getSettings } from '@server/lib/settings';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
 import { setupTestDb } from '@server/test/db';
+import bcrypt from 'bcrypt';
 import type { Express } from 'express';
 import express from 'express';
 import session from 'express-session';
@@ -124,6 +125,96 @@ describe('POST /auth/local, throttling across IPs', () => {
       last = res.status;
     }
     assert.strictEqual(last, 429);
+  });
+});
+
+describe('POST /auth/local, throttling per IP', () => {
+  // Each test signs in from its own address so the counters don't mix; the
+  // admin account, since the test above leaves demo blocked per email
+  function proxiedApp() {
+    const app = express();
+    app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+    app.use(express.json());
+    app.use(session({ secret: 't', resave: false, saveUninitialized: false }));
+    app.use('/auth', authRoutes);
+    return app;
+  }
+
+  const attempt = (
+    app: Express,
+    ip: string,
+    email: string,
+    password = 'wrong'
+  ) =>
+    request(app)
+      .post('/auth/local')
+      .set('X-Forwarded-For', ip)
+      .send({ email, password });
+
+  it('caps failures across different emails before checking passwords', async () => {
+    const app = proxiedApp();
+    const ip = '198.51.100.1';
+
+    for (let i = 0; i < 30; i++) {
+      const res = await attempt(app, ip, `nobody${i}@example.com`);
+      assert.strictEqual(res.status, 403);
+    }
+
+    const compare = mock.method(bcrypt, 'compare');
+    try {
+      const blocked = await attempt(app, ip, 'admin@seerr.dev', 'test1234');
+      assert.strictEqual(blocked.status, 429);
+      // Blocked before any password work
+      assert.strictEqual(compare.mock.callCount(), 0);
+    } finally {
+      compare.mock.restore();
+    }
+
+    // Another address is unaffected
+    const other = await attempt(
+      app,
+      '198.51.100.2',
+      'admin@seerr.dev',
+      'test1234'
+    );
+    assert.strictEqual(other.status, 200);
+  });
+
+  it('counts parallel attempts', async () => {
+    const app = proxiedApp();
+    const ip = '198.51.100.3';
+
+    const statuses = (
+      await Promise.all(
+        Array.from({ length: 40 }, (_, i) =>
+          attempt(app, ip, `parallel${i}@example.com`)
+        )
+      )
+    ).map((res) => res.status);
+
+    assert.strictEqual(statuses.filter((s) => s === 403).length, 30);
+    assert.strictEqual(statuses.filter((s) => s === 429).length, 10);
+  });
+
+  it('does not let a successful sign-in wipe earlier failures', async () => {
+    const app = proxiedApp();
+    const ip = '198.51.100.4';
+
+    for (let i = 0; i < 29; i++) {
+      await attempt(app, ip, `spray${i}@example.com`);
+    }
+    const ok = await attempt(app, ip, 'admin@seerr.dev', 'test1234');
+    assert.strictEqual(ok.status, 200);
+
+    // Still 29 failures on record: one more is allowed, then it's blocked
+    assert.strictEqual(
+      (await attempt(app, ip, 'last@example.com')).status,
+      403
+    );
+    assert.strictEqual(
+      (await attempt(app, ip, 'admin@seerr.dev', 'test1234')).status,
+      429
+    );
   });
 });
 

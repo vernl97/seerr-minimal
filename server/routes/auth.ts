@@ -24,6 +24,17 @@ const failedLogins = new LRUCache<string, number>({
   ttl: 1000 * 60 * 15,
 });
 
+// Every attempt from an IP, whatever the email, reserves one of these before
+// the password check and gives it back only on success. This bounds the
+// bcrypt work and password spraying one IP can cause, also when it sends its
+// attempts in parallel. Kept apart from the email counters so a flood of
+// made-up emails can't evict them.
+const MAX_FAILED_LOGINS_PER_IP = 30;
+const ipAttempts = new LRUCache<string, number>({
+  max: 10000,
+  ttl: 1000 * 60 * 15,
+});
+
 // Compared against when the email is unknown, so the response takes as long
 // as a real password check and doesn't reveal which emails have accounts
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', 12);
@@ -243,8 +254,11 @@ authRoutes.post(
       });
     }
     const emailKey = body.email.toLowerCase();
-    const throttleKey = `${req.ip}|${emailKey}`;
+    const ipKey = req.ip ?? 'unknown';
+    const throttleKey = `${ipKey}|${emailKey}`;
+    const ipCount = ipAttempts.get(ipKey) ?? 0;
     if (
+      ipCount >= MAX_FAILED_LOGINS_PER_IP ||
       (failedLogins.get(throttleKey) ?? 0) >= MAX_FAILED_LOGINS ||
       (failedLogins.get(emailKey) ?? 0) >= MAX_FAILED_LOGINS_PER_EMAIL
     ) {
@@ -258,6 +272,9 @@ authRoutes.post(
         message: 'Too many failed attempts. Try again later.',
       });
     }
+
+    // Reserved before any await, so parallel attempts all count
+    ipAttempts.set(ipKey, ipCount + 1);
 
     try {
       const user = await userRepository
@@ -286,6 +303,14 @@ authRoutes.post(
 
       failedLogins.delete(throttleKey);
       failedLogins.delete(emailKey);
+      // Only this attempt's reservation: signing in to an account of one's
+      // own must not wipe the failures racked up against other accounts
+      const remaining = (ipAttempts.get(ipKey) ?? 1) - 1;
+      if (remaining > 0) {
+        ipAttempts.set(ipKey, remaining);
+      } else {
+        ipAttempts.delete(ipKey);
+      }
       await logIn(req, user.id);
 
       return res.status(200).json(user?.filter() ?? {});
