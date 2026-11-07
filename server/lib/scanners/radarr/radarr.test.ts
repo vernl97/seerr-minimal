@@ -123,16 +123,14 @@ describe('Radarr Scanner', () => {
           status: MediaStatus.PROCESSING,
         })
       );
-
-      const settings = getSettings();
-      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
           status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
-        })
+        }),
+        { listeners: false }
       );
 
       configureRadarr({ syncEnabled: true });
@@ -426,16 +424,14 @@ describe('Radarr Scanner', () => {
           status: MediaStatus.PROCESSING,
         })
       );
-
-      const settings = getSettings();
-      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
           status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
-        })
+        }),
+        { listeners: false }
       );
 
       configureRadarr({ syncEnabled: true });
@@ -470,16 +466,14 @@ describe('Radarr Scanner', () => {
           status: MediaStatus.PROCESSING,
         })
       );
-
-      const settings = getSettings();
-      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
           status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
-        })
+        }),
+        { listeners: false }
       );
 
       configureRadarr({ syncEnabled: true });
@@ -511,16 +505,14 @@ describe('Radarr Scanner', () => {
           status: MediaStatus.PROCESSING,
         })
       );
-
-      const settings = getSettings();
-      settings.radarr = undefined;
       const request = await requestRepository.save(
         new MediaRequest({
           type: MediaType.MOVIE,
           status: MediaRequestStatus.PROCESSING,
           media,
           requestedBy,
-        })
+        }),
+        { listeners: false }
       );
 
       configureRadarr({ syncEnabled: true });
@@ -554,6 +546,124 @@ describe('Radarr Scanner', () => {
           ).removeOrphanedRequests(media),
         /without the 'requests' relation loaded/
       );
+    });
+
+    // Seeds without subscribers, so no Radarr call or status cascade runs
+    async function seedMovieRequests(
+      tmdbId: number,
+      mediaStatus: MediaStatus,
+      requestStatuses: MediaRequestStatus[]
+    ) {
+      const requestedBy = await getRepository(User).findOneOrFail({
+        where: { id: 1 },
+      });
+      const media = await getRepository(Media).save(
+        new Media({ tmdbId, mediaType: MediaType.MOVIE, status: mediaStatus })
+      );
+      const requests = [];
+      for (const status of requestStatuses) {
+        requests.push(
+          await getRepository(MediaRequest).save(
+            new MediaRequest({
+              type: MediaType.MOVIE,
+              status,
+              media,
+              requestedBy,
+            }),
+            { listeners: false }
+          )
+        );
+      }
+      return { media, requests };
+    }
+
+    it('keeps a movie with a failed request PROCESSING when it is missing from Radarr', async () => {
+      const {
+        requests: [failed],
+      } = await seedMovieRequests(8001, MediaStatus.PROCESSING, [
+        MediaRequestStatus.FAILED,
+      ]);
+
+      configureRadarr({ syncEnabled: true });
+      getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 1, id: 99 })];
+
+      await runWithMockTimers(() => radarrScanner.run());
+
+      const media = await getRepository(Media).findOneOrFail({
+        where: { tmdbId: 8001 },
+      });
+      const request = await getRepository(MediaRequest).findOneOrFail({
+        where: { id: failed.id },
+      });
+      assert.strictEqual(media.status, MediaStatus.PROCESSING);
+      assert.strictEqual(request.status, MediaRequestStatus.FAILED);
+    });
+
+    it('keeps a movie with a failed request PROCESSING when its Radarr entry is unmonitored with no file', async () => {
+      await seedMovieRequests(8002, MediaStatus.PROCESSING, [
+        MediaRequestStatus.FAILED,
+      ]);
+
+      configureRadarr({ syncEnabled: true });
+      getMoviesImpl = async () => [
+        fakeRadarrMovie({ tmdbId: 8002, monitored: false, hasFile: false }),
+      ];
+
+      await runWithMockTimers(() => radarrScanner.run());
+
+      const media = await getRepository(Media).findOneOrFail({
+        where: { tmdbId: 8002 },
+      });
+      assert.strictEqual(media.status, MediaStatus.PROCESSING);
+    });
+
+    it('returns a re-requested movie to DELETED when the re-request is orphaned', async () => {
+      const {
+        requests: [completed, reRequest],
+      } = await seedMovieRequests(8003, MediaStatus.PROCESSING, [
+        MediaRequestStatus.COMPLETED,
+        MediaRequestStatus.PROCESSING,
+      ]);
+
+      configureRadarr({ syncEnabled: true });
+      getMoviesImpl = async () => [fakeRadarrMovie({ tmdbId: 1, id: 99 })];
+
+      await runWithMockTimers(() => radarrScanner.run());
+
+      const media = await getRepository(Media).findOneOrFail({
+        where: { tmdbId: 8003 },
+      });
+      assert.strictEqual(media.status, MediaStatus.DELETED);
+      assert.strictEqual(
+        await getRepository(MediaRequest).count({
+          where: { id: reRequest.id },
+        }),
+        0
+      );
+      assert.ok(
+        await getRepository(MediaRequest).findOne({
+          where: { id: completed.id },
+        })
+      );
+    });
+
+    it('returns a re-requested movie to DELETED when its Radarr entry is unmonitored with no file', async () => {
+      await seedMovieRequests(8004, MediaStatus.PROCESSING, [
+        MediaRequestStatus.COMPLETED,
+        MediaRequestStatus.PROCESSING,
+      ]);
+
+      configureRadarr({ syncEnabled: true });
+      getMoviesImpl = async () => [
+        fakeRadarrMovie({ tmdbId: 8004, monitored: false, hasFile: false }),
+      ];
+
+      await runWithMockTimers(() => radarrScanner.run());
+
+      const media = await getRepository(Media).findOneOrFail({
+        where: { tmdbId: 8004 },
+      });
+      assert.strictEqual(media.status, MediaStatus.DELETED);
     });
   });
 });

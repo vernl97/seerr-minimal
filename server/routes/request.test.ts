@@ -121,7 +121,9 @@ async function seedRequest(status = MediaRequestStatus.PROCESSING) {
       media,
       requestedBy,
       updatedAt: new Date('2025-03-01T00:00:00.000Z'),
-    })
+    }),
+    // Without subscribers, which would fail it at once with no Radarr server
+    { listeners: false }
   );
 
   return requestRepo.findOneOrFail({
@@ -205,9 +207,15 @@ describe('DELETE /request/:requestId', () => {
 });
 
 describe('POST /request/:requestId/retry', () => {
-  it('re-queues a failed request and records the acting user', async () => {
+  it('re-queues a failed request and records the acting user', async (t) => {
     const repo = getRepository(MediaRequest);
     const failed = await seedRequest(MediaRequestStatus.FAILED);
+    // With no Radarr server the retried request would fail again at once
+    t.mock.method(
+      MediaRequestSubscriber.prototype,
+      'sendToRadarr',
+      async () => undefined
+    );
     const admin = await loginAs('admin@seerr.dev', 'test1234');
 
     const res = await admin.post(`/request/${failed.id}/retry`);
@@ -399,7 +407,8 @@ describe('GET /request filters', () => {
       new Media({ mediaType: MediaType.MOVIE, tmdbId, status: mediaStatus })
     );
     return getRepository(MediaRequest).save(
-      new MediaRequest({ type: MediaType.MOVIE, status, media, requestedBy })
+      new MediaRequest({ type: MediaType.MOVIE, status, media, requestedBy }),
+      { listeners: false }
     );
   }
 

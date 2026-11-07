@@ -8,7 +8,6 @@ import Media from '@server/entity/Media';
 import MediaRequest from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import BaseScanner from '@server/lib/scanners/baseScanner';
-import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
@@ -53,18 +52,16 @@ async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
     })
   );
 
-  // sendToRadarr runs on insert and only bails when no server is configured,
-  // so leftover settings from another test would reach TMDB and fail the request.
-  const settings = getSettings();
-  settings.radarr = undefined;
-
+  // Without subscribers: sendToRadarr would fail the request (no server) or
+  // reach TMDB (leftover settings from another test).
   return requestRepository.save(
     new MediaRequest({
       type: MediaType.MOVIE,
       status: MediaRequestStatus.PROCESSING,
       media,
       requestedBy,
-    })
+    }),
+    { listeners: false }
   );
 }
 

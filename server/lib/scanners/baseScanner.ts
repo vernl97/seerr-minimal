@@ -219,6 +219,18 @@ class BaseScanner<T> {
     }
   }
 
+  /**
+   * A failed request is the admin's to retry or delete. Resetting its movie
+   * to UNKNOWN would offer users a request button the server then refuses
+   * (the failed request still blocks duplicates), so the movie stays put.
+   * Callers must load the requests relation on the media.
+   */
+  protected hasFailedRequest(media: Media): boolean {
+    return (media.requests ?? []).some(
+      (request) => request.status === MediaRequestStatus.FAILED
+    );
+  }
+
   private recordStatusReset(mediaId: number): void {
     if (!this.removeRequestsOnStatusReset) {
       return;
@@ -239,7 +251,7 @@ class BaseScanner<T> {
         relations: { requests: true },
       });
 
-      if (!media || !isAbandoned(media)) {
+      if (!media || !isAbandoned(media) || this.hasFailedRequest(media)) {
         continue;
       }
 

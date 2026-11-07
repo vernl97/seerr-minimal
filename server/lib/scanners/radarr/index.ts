@@ -127,7 +127,10 @@ class RadarrScanner
       });
 
       for (const media of processingMovies) {
-        if (!this.scannedTmdbIds.has(media.tmdbId)) {
+        if (
+          !this.scannedTmdbIds.has(media.tmdbId) &&
+          !this.hasFailedRequest(media)
+        ) {
           if (await this.existsInRadarr(media.tmdbId)) {
             continue;
           }

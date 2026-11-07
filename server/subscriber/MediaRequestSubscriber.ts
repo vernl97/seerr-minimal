@@ -36,15 +36,19 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         const settings = getSettings();
         const radarrSettings = settings.radarr;
 
+        // Fail rather than wait: nothing would ever send it later, and a
+        // failed request can be retried once Radarr is set up.
         if (!radarrSettings) {
-          logger.info(
-            'No Radarr server configured, skipping request processing',
+          logger.warn(
+            'No Radarr server configured, marking request as FAILED',
             {
               label: 'Media Request',
               requestId: entity.id,
               mediaId: entity.media.id,
             }
           );
+          entity.status = MediaRequestStatus.FAILED;
+          await manager.getRepository(MediaRequest).save(entity);
           return;
         }
 
@@ -114,12 +118,12 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           })
           .catch(async () => {
             try {
-              const requestRepository = getRepository(MediaRequest);
-
-              if (entity.status !== MediaRequestStatus.FAILED) {
-                entity.status = MediaRequestStatus.FAILED;
-                await requestRepository.save(entity);
-              }
+              // `entity` is stale by now: only a request still in flight may
+              // fail, never one completed or deleted in the meantime.
+              await getRepository(MediaRequest).update(
+                { id: entity.id, status: MediaRequestStatus.PROCESSING },
+                { status: MediaRequestStatus.FAILED }
+              );
             } catch (saveError) {
               logger.error('Failed to mark request as FAILED', {
                 label: 'Media Request',
