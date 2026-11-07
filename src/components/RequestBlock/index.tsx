@@ -15,7 +15,6 @@ import type { MediaRequest } from '@server/entity/MediaRequest';
 import axios from 'axios';
 import Link from 'next/link';
 import { useState } from 'react';
-import { mutate } from 'swr';
 
 const messages = {
   requestdate: 'Request Date',
@@ -38,7 +37,6 @@ const RequestBlock = ({ request, onUpdate }: RequestBlockProps) => {
 
     if (onUpdate) {
       onUpdate();
-      mutate('/api/v1/request/count');
     }
 
     setIsUpdating(false);

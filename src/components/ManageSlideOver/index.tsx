@@ -9,12 +9,7 @@ import { Permission, useUser } from '@app/hooks/useUser';
 import globalMessages from '@app/i18n/globalMessages';
 import { formatMessage } from '@app/utils/formatMessage';
 import { ServerIcon } from '@heroicons/react/24/outline';
-import {
-  CheckCircleIcon,
-  DocumentMinusIcon,
-  TrashIcon,
-} from '@heroicons/react/24/solid';
-import { MediaStatus } from '@server/constants/media';
+import { DocumentMinusIcon, TrashIcon } from '@heroicons/react/24/solid';
 import type { DownloadingItem } from '@server/lib/downloadtracker';
 import type { MovieDetails } from '@server/models/Movie';
 import axios from 'axios';
@@ -46,7 +41,6 @@ const messages = {
   clearmediadataerror: 'Something went wrong while clearing the media data.',
   removemediaerror: 'Something went wrong while removing the media.',
   downloadstatus: 'Downloads',
-  markavailable: 'Mark as Available',
 };
 
 interface ManageSlideOverProps {
@@ -101,13 +95,6 @@ const ManageSlideOver = ({
 
   // serviceUrl is only set while Radarr is configured.
   const canRemoveFile = hasPermission(Permission.ADMIN);
-
-  const markAvailable = async () => {
-    if (data.mediaInfo) {
-      await axios.post(`/api/v1/media/${data.mediaInfo?.id}/available`);
-      revalidate();
-    }
-  };
 
   const requests = data.mediaInfo?.requests ?? [];
 
@@ -215,16 +202,6 @@ const ManageSlideOver = ({
               {messages.manageModalAdvanced}
             </h3>
             <div className="space-y-2">
-              {data.mediaInfo.status !== MediaStatus.AVAILABLE && (
-                <Button
-                  onClick={() => markAvailable()}
-                  className="w-full"
-                  buttonType="success"
-                >
-                  <CheckCircleIcon />
-                  <span>{messages.markavailable}</span>
-                </Button>
-              )}
               <div>
                 <ConfirmButton
                   onClick={() => deleteMedia()}

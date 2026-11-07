@@ -11,28 +11,6 @@ import { EntityNotFoundError } from 'typeorm';
 
 const mediaRoutes = Router();
 
-mediaRoutes.post<{ id: string }, Media>(
-  '/:id/available',
-  isAuthenticated(Permission.MANAGE_REQUESTS),
-  async (req, res, next) => {
-    const mediaRepository = getRepository(Media);
-
-    const media = await mediaRepository.findOne({
-      where: { id: Number(req.params.id) },
-    });
-
-    if (!media) {
-      return next({ status: 404, message: 'Media does not exist.' });
-    }
-
-    media.status = MediaStatus.AVAILABLE;
-
-    await mediaRepository.save(media);
-
-    return res.status(200).json(media);
-  }
-);
-
 mediaRoutes.delete(
   '/:id',
   isAuthenticated(Permission.MANAGE_REQUESTS),

@@ -1,9 +1,5 @@
 import RadarrAPI from '@server/api/servarr/radarr';
-import {
-  MediaRequestStatus,
-  MediaStatus,
-  MediaType,
-} from '@server/constants/media';
+import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
 import {
   DuplicateMediaRequestError,
@@ -196,62 +192,6 @@ requestRoutes.post<never, MediaRequest, MediaRequestBody>(
     }
   }
 );
-
-requestRoutes.get('/count', async (_req, res, next) => {
-  const requestRepository = getRepository(MediaRequest);
-
-  try {
-    const query = requestRepository
-      .createQueryBuilder('request')
-      .innerJoinAndSelect('request.media', 'media');
-
-    const totalCount = await query.getCount();
-
-    const movieCount = await query
-      .where('request.type = :requestType', {
-        requestType: MediaType.MOVIE,
-      })
-      .getCount();
-
-    const processingCount = await query
-      .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.PROCESSING,
-      })
-      .andWhere('media.status != :availableStatus', {
-        availableStatus: MediaStatus.AVAILABLE,
-      })
-      .getCount();
-
-    const availableCount = await query
-      .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.PROCESSING,
-      })
-      .andWhere('media.status = :availableStatus', {
-        availableStatus: MediaStatus.AVAILABLE,
-      })
-      .getCount();
-
-    const completedCount = await query
-      .where('request.status = :requestStatus', {
-        requestStatus: MediaRequestStatus.COMPLETED,
-      })
-      .getCount();
-
-    return res.status(200).json({
-      total: totalCount,
-      movie: movieCount,
-      processing: processingCount,
-      available: availableCount,
-      completed: completedCount,
-    });
-  } catch (e) {
-    logger.error('Something went wrong retrieving request counts', {
-      label: 'API',
-      errorMessage: e.message,
-    });
-    next({ status: 500, message: 'Unable to retrieve request counts.' });
-  }
-});
 
 requestRoutes.delete('/:requestId', async (req, res, next) => {
   const requestRepository = getRepository(MediaRequest);

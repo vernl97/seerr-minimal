@@ -73,6 +73,11 @@ export class MediaRequest {
       relations: ['requests'],
     });
 
+    // Nothing to fetch: Radarr already has the file.
+    if (media?.status === MediaStatus.AVAILABLE) {
+      throw new DuplicateMediaRequestError('This movie is already available.');
+    }
+
     if (!media) {
       media = new Media({
         tmdbId: tmdbMedia.id,

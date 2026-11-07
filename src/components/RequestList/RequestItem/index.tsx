@@ -18,7 +18,7 @@ import axios from 'axios';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useInView } from 'react-intersection-observer';
-import useSWR, { mutate } from 'swr';
+import useSWR from 'swr';
 
 const messages = {
   failedretry: 'Something went wrong while retrying the request.',
@@ -48,7 +48,6 @@ const RequestItemError = ({
   const deleteRequest = async () => {
     await axios.delete(`/api/v1/media/${requestData?.media.id}`);
     revalidateList();
-    mutate('/api/v1/request/count');
   };
 
   const requestDownloadStatus = requestData?.media?.downloadStatus ?? [];
@@ -203,7 +202,6 @@ const RequestItem = ({ request, revalidateList }: RequestItemProps) => {
     await axios.delete(`/api/v1/request/${request.id}`);
 
     revalidateList();
-    mutate('/api/v1/request/count');
   };
 
   const deleteMediaFile = async () => {

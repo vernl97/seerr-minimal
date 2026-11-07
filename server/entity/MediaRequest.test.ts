@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 
 import ExternalAPI from '@server/api/externalapi';
-import { MediaType } from '@server/constants/media';
+import { MediaStatus, MediaType } from '@server/constants/media';
 import { getRepository } from '@server/datasource';
+import Media from '@server/entity/Media';
 import {
   DuplicateMediaRequestError,
   MediaRequest,
@@ -111,5 +112,25 @@ describe('MediaRequest.request', () => {
     assert.strictEqual(rejected.length, 1);
     assert.ok(rejected[0].reason instanceof DuplicateMediaRequestError);
     assert.strictEqual(await requestRepository.count(), 1);
+  });
+  it('rejects a request for a movie that is already available', async () => {
+    const requester = await seedRequester();
+    await getRepository(Media).save(
+      new Media({
+        mediaType: MediaType.MOVIE,
+        tmdbId: 77777,
+        status: MediaStatus.AVAILABLE,
+      })
+    );
+
+    await assert.rejects(
+      () =>
+        MediaRequest.request(
+          { mediaId: 77777, mediaType: MediaType.MOVIE },
+          requester
+        ),
+      DuplicateMediaRequestError
+    );
+    assert.strictEqual(await getRepository(MediaRequest).count(), 0);
   });
 });
