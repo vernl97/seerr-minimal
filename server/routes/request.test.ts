@@ -439,3 +439,23 @@ describe('GET /request filters', () => {
     assert.deepStrictEqual(await ids('problem'), [failed.id, lost.id]);
   });
 });
+
+describe('GET /request user fields', () => {
+  it("hides other users' emails from regular users", async () => {
+    const request = await seedRequest(MediaRequestStatus.FAILED);
+    const admin = await getRepository(User).findOneOrFail({
+      where: { email: 'admin@seerr.dev' },
+    });
+    request.modifiedBy = admin;
+    await getRepository(MediaRequest).save(request);
+
+    const agent = await loginAs('demo@seerr.dev', 'test1234');
+    const res = await agent.get('/request');
+
+    assert.strictEqual(res.status, 200);
+    const [result] = res.body.results;
+    assert.strictEqual(result.modifiedBy.id, admin.id);
+    assert.ok(!('email' in result.modifiedBy));
+    assert.ok(!('email' in result.requestedBy));
+  });
+});

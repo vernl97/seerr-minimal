@@ -14,74 +14,84 @@ import userSettingsRoutes from './usersettings';
 
 const router = Router();
 
-router.get('/', async (req, res, next) => {
-  try {
-    const includeIds = [
-      ...new Set(
-        req.query.includeIds ? req.query.includeIds.toString().split(',') : []
-      ),
-    ];
-    const pageSize = req.query.take
-      ? Number(req.query.take)
-      : Math.max(10, includeIds.length);
-    const skip = req.query.skip ? Number(req.query.skip) : 0;
-    const q = req.query.q ? req.query.q.toString().toLowerCase() : '';
-    const sortParam = req.query.sort ? req.query.sort.toString() : undefined;
-    const sortDirectionQuery = req.query.sortDirection
-      ? req.query.sortDirection.toString().toLowerCase()
-      : undefined;
-
-    let sortDirection: 'ASC' | 'DESC';
-    if (sortDirectionQuery === 'asc') {
-      sortDirection = 'ASC';
-    } else if (sortDirectionQuery === 'desc') {
-      sortDirection = 'DESC';
-    } else {
-      switch (sortParam) {
-        case 'displayname':
-          sortDirection = 'ASC';
-          break;
-        case 'requests':
-        case 'updated':
-          sortDirection = 'DESC';
-          break;
-        case 'created':
-        case 'usertype':
-        case 'role':
-        case undefined:
-        default:
-          sortDirection = 'ASC';
-          break;
-      }
-    }
-
-    let query = getRepository(User).createQueryBuilder('user');
-
-    if (q) {
-      // Emails are only visible to user managers, so only they may search them.
-      query = query.where(
-        req.user?.hasPermission(Permission.MANAGE_USERS)
-          ? 'LOWER(user.username) LIKE :q OR LOWER(user.email) LIKE :q OR LOWER(user.plexUsername) LIKE :q'
-          : 'LOWER(user.username) LIKE :q OR LOWER(user.plexUsername) LIKE :q',
-        { q: `%${q}%` }
+router.get(
+  '/',
+  isAuthenticated(Permission.MANAGE_USERS),
+  async (req, res, next) => {
+    try {
+      const includeIds = [
+        ...new Set(
+          req.query.includeIds
+            ? req.query.includeIds
+                .toString()
+                .split(',')
+                .map(Number)
+                .filter(Number.isInteger)
+            : []
+        ),
+      ].slice(0, 100);
+      const pageSize = Math.min(
+        Math.max(Number(req.query.take) || Math.max(10, includeIds.length), 1),
+        100
       );
-    }
+      const skip = Math.max(Number(req.query.skip) || 0, 0);
+      const q = req.query.q ? req.query.q.toString().toLowerCase() : '';
+      const sortParam = req.query.sort ? req.query.sort.toString() : undefined;
+      const sortDirectionQuery = req.query.sortDirection
+        ? req.query.sortDirection.toString().toLowerCase()
+        : undefined;
 
-    if (includeIds.length > 0) {
-      query.andWhereInIds(includeIds);
-    }
+      let sortDirection: 'ASC' | 'DESC';
+      if (sortDirectionQuery === 'asc') {
+        sortDirection = 'ASC';
+      } else if (sortDirectionQuery === 'desc') {
+        sortDirection = 'DESC';
+      } else {
+        switch (sortParam) {
+          case 'displayname':
+            sortDirection = 'ASC';
+            break;
+          case 'requests':
+          case 'updated':
+            sortDirection = 'DESC';
+            break;
+          case 'created':
+          case 'usertype':
+          case 'role':
+          case undefined:
+          default:
+            sortDirection = 'ASC';
+            break;
+        }
+      }
 
-    switch (sortParam) {
-      case 'created':
-        query = query.orderBy('user.createdAt', sortDirection);
-        break;
-      case 'updated':
-        query = query.orderBy('user.updatedAt', sortDirection);
-        break;
-      case 'displayname':
-        query = query
-          .addSelect(
-            `CASE WHEN (user.username IS NULL OR user.username = '') THEN (
+      let query = getRepository(User).createQueryBuilder('user');
+
+      if (q) {
+        // Emails are only visible to user managers, so only they may search them.
+        query = query.where(
+          req.user?.hasPermission(Permission.MANAGE_USERS)
+            ? 'LOWER(user.username) LIKE :q OR LOWER(user.email) LIKE :q OR LOWER(user.plexUsername) LIKE :q'
+            : 'LOWER(user.username) LIKE :q OR LOWER(user.plexUsername) LIKE :q',
+          { q: `%${q}%` }
+        );
+      }
+
+      if (includeIds.length > 0) {
+        query.andWhereInIds(includeIds);
+      }
+
+      switch (sortParam) {
+        case 'created':
+          query = query.orderBy('user.createdAt', sortDirection);
+          break;
+        case 'updated':
+          query = query.orderBy('user.updatedAt', sortDirection);
+          break;
+        case 'displayname':
+          query = query
+            .addSelect(
+              `CASE WHEN (user.username IS NULL OR user.username = '') THEN (
                 CASE WHEN (user.plexUsername IS NULL OR user.plexUsername = '') THEN
                   "user"."email"
                 ELSE
@@ -90,62 +100,63 @@ router.get('/', async (req, res, next) => {
               ELSE
                 LOWER(user.username)
               END`,
-            'displayname_sort_key'
-          )
-          .orderBy('displayname_sort_key', sortDirection);
-        break;
-      case 'requests':
-        query = query
-          .addSelect((subQuery) => {
-            return subQuery
-              .select('COUNT(request.id)', 'request_count')
-              .from(MediaRequest, 'request')
-              .where('request.requestedBy.id = user.id');
-          }, 'request_count')
-          .orderBy('request_count', sortDirection);
-        break;
-      case 'usertype':
-        query = query.orderBy('user.userType', sortDirection);
-        break;
-      case 'role':
-        query = query
-          .addSelect(
-            `CASE
+              'displayname_sort_key'
+            )
+            .orderBy('displayname_sort_key', sortDirection);
+          break;
+        case 'requests':
+          query = query
+            .addSelect((subQuery) => {
+              return subQuery
+                .select('COUNT(request.id)', 'request_count')
+                .from(MediaRequest, 'request')
+                .where('request.requestedBy.id = user.id');
+            }, 'request_count')
+            .orderBy('request_count', sortDirection);
+          break;
+        case 'usertype':
+          query = query.orderBy('user.userType', sortDirection);
+          break;
+        case 'role':
+          query = query
+            .addSelect(
+              `CASE
               WHEN user.id = 1 THEN 0
               WHEN (user.permissions & ${Permission.ADMIN}) != 0 THEN 1
               ELSE 2
             END`,
-            'role_sort_key'
-          )
-          .orderBy('role_sort_key', sortDirection);
-        break;
-      default:
-        query = query.orderBy('user.id', sortDirection);
-        break;
+              'role_sort_key'
+            )
+            .orderBy('role_sort_key', sortDirection);
+          break;
+        default:
+          query = query.orderBy('user.id', sortDirection);
+          break;
+      }
+
+      const [users, userCount] = await query
+        .take(pageSize)
+        .skip(skip)
+        .distinct(true)
+        .getManyAndCount();
+
+      return res.status(200).json({
+        pageInfo: {
+          pages: Math.ceil(userCount / pageSize),
+          pageSize,
+          results: userCount,
+          page: Math.ceil(skip / pageSize) + 1,
+        },
+        results: User.filterMany(
+          users,
+          req.user?.hasPermission(Permission.MANAGE_USERS)
+        ),
+      } as UserResultsResponse);
+    } catch (e) {
+      next({ status: 500, message: e.message });
     }
-
-    const [users, userCount] = await query
-      .take(pageSize)
-      .skip(skip)
-      .distinct(true)
-      .getManyAndCount();
-
-    return res.status(200).json({
-      pageInfo: {
-        pages: Math.ceil(userCount / pageSize),
-        pageSize,
-        results: userCount,
-        page: Math.ceil(skip / pageSize) + 1,
-      },
-      results: User.filterMany(
-        users,
-        req.user?.hasPermission(Permission.MANAGE_USERS)
-      ),
-    } as UserResultsResponse);
-  } catch (e) {
-    next({ status: 500, message: e.message });
   }
-});
+);
 
 router.post(
   '/',

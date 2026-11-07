@@ -5,6 +5,7 @@ import { User } from '@server/entity/User';
 import { startJobs } from '@server/job/schedule';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
+import { requireXhr } from '@server/middleware/requireXhr';
 import routes from '@server/routes';
 import { appDataPermissions } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
@@ -62,7 +63,9 @@ app
 
     const server = express();
     if (settings.main.trustProxy) {
-      server.enable('trust proxy');
+      // Only trust private-network hops (the reverse proxy), so clients can't
+      // pick their own req.ip with a forged X-Forwarded-For
+      server.set('trust proxy', 'loopback, linklocal, uniquelocal');
     }
     server.use((_req, res, next) => {
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -76,7 +79,6 @@ app
     });
     server.use(cookieParser());
     server.use(express.json());
-    server.use(express.urlencoded({ extended: true }));
     if (settings.main.csrfProtection) {
       server.use(
         csurf({
@@ -120,7 +122,7 @@ app
         }).connect(sessionRespository) as Store,
       })
     );
-    server.use('/api/v1', routes);
+    server.use('/api/v1', requireXhr, routes);
     server.use('/api/v1', (_req, _res, next) =>
       next({ status: 404, message: 'Not found.' })
     );
@@ -131,15 +133,23 @@ app
     server.use(
       (
         err: { status: number; message: string; errors: string[] },
-        _req: Request,
+        req: Request,
         res: Response,
         next: NextFunction
       ) => {
         if (res.headersSent) {
           return next(err);
         }
-        // format error
-        res.status(err.status || 500).json({
+        const status = err.status || 500;
+        // Don't leak internal error text (e.g. database errors) to clients
+        if (status >= 500) {
+          logger.error(err.message ?? String(err), {
+            label: 'API',
+            path: req.originalUrl,
+          });
+          return res.status(status).json({ message: 'Something went wrong.' });
+        }
+        res.status(status).json({
           message: err.message,
           errors: err.errors,
         });

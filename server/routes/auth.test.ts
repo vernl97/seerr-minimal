@@ -105,6 +105,28 @@ describe('POST /auth/local', () => {
   });
 });
 
+describe('POST /auth/local, throttling across IPs', () => {
+  it('caps failures per email even when the IP changes', async () => {
+    const app = express();
+    app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+    app.use(express.json());
+    app.use(session({ secret: 't', resave: false, saveUninitialized: false }));
+    app.use('/auth', authRoutes);
+
+    const email = 'demo@seerr.dev';
+    let last = 0;
+    for (let i = 0; i < 51; i++) {
+      const res = await request(app)
+        .post('/auth/local')
+        // A forged public address must not reset the per-IP counter either
+        .set('X-Forwarded-For', `203.0.113.${i}`)
+        .send({ email, password: 'wrong' });
+      last = res.status;
+    }
+    assert.strictEqual(last, 429);
+  });
+});
+
 describe('X-API-Key', () => {
   it('is not accepted in place of a session', async () => {
     const res = await request(app).get('/whoami').set('X-API-Key', 'anything');

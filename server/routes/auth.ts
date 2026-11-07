@@ -8,18 +8,25 @@ import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import { validateBody } from '@server/utils/validateBody';
+import bcrypt from 'bcrypt';
 import type { Request } from 'express';
 import { Router } from 'express';
 import { LRUCache } from 'lru-cache';
 
 const authRoutes = Router();
 
-// Failed password sign-ins per IP and email, forgotten 15 minutes after the last one
+// Failed password sign-ins per IP and email, and per email from any IP,
+// forgotten 15 minutes after the last one
 const MAX_FAILED_LOGINS = 10;
+const MAX_FAILED_LOGINS_PER_EMAIL = 50;
 const failedLogins = new LRUCache<string, number>({
   max: 10000,
   ttl: 1000 * 60 * 15,
 });
+
+// Compared against when the email is unknown, so the response takes as long
+// as a real password check and doesn't reveal which emails have accounts
+const DUMMY_HASH = bcrypt.hashSync('dummy-password', 12);
 
 // Starts a fresh session so an id set before sign-in can't be reused
 const logIn = (req: Request, userId: number) =>
@@ -235,8 +242,12 @@ authRoutes.post(
         error: 'You must provide both an email address and a password.',
       });
     }
-    const throttleKey = `${req.ip}|${body.email.toLowerCase()}`;
-    if ((failedLogins.get(throttleKey) ?? 0) >= MAX_FAILED_LOGINS) {
+    const emailKey = body.email.toLowerCase();
+    const throttleKey = `${req.ip}|${emailKey}`;
+    if (
+      (failedLogins.get(throttleKey) ?? 0) >= MAX_FAILED_LOGINS ||
+      (failedLogins.get(emailKey) ?? 0) >= MAX_FAILED_LOGINS_PER_EMAIL
+    ) {
       logger.warn('Too many failed sign-in attempts', {
         label: 'API',
         ip: req.ip,
@@ -255,6 +266,9 @@ authRoutes.post(
         .where('user.email = :email', { email: body.email.toLowerCase() })
         .getOne();
 
+      if (!user) {
+        await bcrypt.compare(body.password, DUMMY_HASH);
+      }
       if (!user || !(await user.passwordMatch(body.password))) {
         logger.warn('Failed sign-in attempt using invalid Seerr password', {
           label: 'API',
@@ -263,6 +277,7 @@ authRoutes.post(
           userId: user?.id,
         });
         failedLogins.set(throttleKey, (failedLogins.get(throttleKey) ?? 0) + 1);
+        failedLogins.set(emailKey, (failedLogins.get(emailKey) ?? 0) + 1);
         return next({
           status: 403,
           message: 'Access denied.',
@@ -270,6 +285,7 @@ authRoutes.post(
       }
 
       failedLogins.delete(throttleKey);
+      failedLogins.delete(emailKey);
       await logIn(req, user.id);
 
       return res.status(200).json(user?.filter() ?? {});

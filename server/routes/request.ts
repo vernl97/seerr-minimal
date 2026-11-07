@@ -10,6 +10,7 @@ import {
   MediaRequest,
   RequestPermissionError,
 } from '@server/entity/MediaRequest';
+import type { User } from '@server/entity/User';
 import type {
   MediaRequestBody,
   RequestResultsResponse,
@@ -137,13 +138,17 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
             .catch(() => true)
         : false;
 
-      // add canRemove prop if user has permission
-      const mappedRequests = req.user?.hasPermission(Permission.MANAGE_REQUESTS)
-        ? requests.map((r) => ({
-            ...r,
-            canRemove: !!radarrSettings && r.media.externalServiceId != null,
-          }))
-        : requests;
+      const canManage = !!req.user?.hasPermission(Permission.MANAGE_REQUESTS);
+      const showEmails = !!req.user?.hasPermission(Permission.MANAGE_USERS);
+      const mappedRequests = requests.map((r) => ({
+        ...r,
+        // Emails and Plex ids of other users are only for user managers
+        requestedBy: r.requestedBy?.filter(showEmails) as User,
+        modifiedBy: r.modifiedBy?.filter(showEmails) as User | undefined,
+        ...(canManage && {
+          canRemove: !!radarrSettings && r.media.externalServiceId != null,
+        }),
+      }));
 
       return res.status(200).json({
         pageInfo: {

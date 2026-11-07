@@ -16,6 +16,15 @@ import Head from 'next/head';
 import { Toaster } from 'react-hot-toast';
 import { SWRConfig } from 'swr';
 
+// The API rejects state-changing requests without it (server/middleware/requireXhr.ts).
+// Only our own relative URLs get it, so plex.tv's CORS rules aren't affected.
+axios.interceptors.request.use((config) => {
+  if (config.url?.startsWith('/')) {
+    config.headers.set('X-Requested-With', 'XMLHttpRequest');
+  }
+  return config;
+});
+
 // Custom types so we can correctly type our GetInitialProps function
 // with our combined user prop
 // This is specific to _app.tsx. Other pages will not need to do this!

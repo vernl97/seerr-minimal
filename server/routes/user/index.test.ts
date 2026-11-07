@@ -91,3 +91,15 @@ describe('GET /user/:id', () => {
     assert.ok(!('plexToken' in res.body));
   });
 });
+
+describe('GET /user', () => {
+  it('is only available to user managers', async () => {
+    const demo = await loginAs('demo@seerr.dev', 'test1234');
+    assert.strictEqual((await demo.get('/user')).status, 403);
+
+    const admin = await loginAs('admin@seerr.dev', 'test1234');
+    const res = await admin.get('/user?take=100000');
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body.pageInfo.pageSize, 100);
+  });
+});
