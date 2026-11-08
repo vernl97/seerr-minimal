@@ -157,7 +157,9 @@ authRoutes.post(
               );
             }
 
-            user.plexToken = body.authToken;
+            // Only the owner's token is ever used (to list servers and check
+            // access); anyone else's would just be a full Plex login at rest
+            user.plexToken = user.id === 1 ? body.authToken : null;
             user.plexId = account.id;
             user.avatar = account.thumb;
             user.email = account.email;
@@ -195,7 +197,6 @@ authRoutes.post(
               email: account.email,
               plexUsername: account.username,
               plexId: account.id,
-              plexToken: account.authToken,
               permissions: Permission.REQUEST,
               avatar: account.thumb,
               userType: UserType.PLEX,

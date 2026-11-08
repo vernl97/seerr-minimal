@@ -4,6 +4,7 @@ import { before, describe, it, mock } from 'node:test';
 import { getSettings } from '@server/lib/settings';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
 import { setupTestDb } from '@server/test/db';
+import { trustReverseProxy } from '@server/utils/trustProxy';
 import bcrypt from 'bcrypt';
 import type { Express } from 'express';
 import express from 'express';
@@ -109,7 +110,7 @@ describe('POST /auth/local', () => {
 describe('POST /auth/local, throttling across IPs', () => {
   it('caps failures per email even when the IP changes', async () => {
     const app = express();
-    app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+    app.set('trust proxy', trustReverseProxy);
     app.use(express.json());
     app.use(session({ secret: 't', resave: false, saveUninitialized: false }));
     app.use('/auth', authRoutes);
@@ -133,7 +134,7 @@ describe('POST /auth/local, throttling per IP', () => {
   // admin account, since the test above leaves demo blocked per email
   function proxiedApp() {
     const app = express();
-    app.set('trust proxy', 'loopback, linklocal, uniquelocal');
+    app.set('trust proxy', trustReverseProxy);
     app.use(express.json());
     app.use(session({ secret: 't', resave: false, saveUninitialized: false }));
     app.use('/auth', authRoutes);
@@ -213,6 +214,20 @@ describe('POST /auth/local, throttling per IP', () => {
     );
     assert.strictEqual(
       (await attempt(app, ip, 'admin@seerr.dev', 'test1234')).status,
+      429
+    );
+  });
+
+  it('ignores addresses a LAN client puts in front of its own', async () => {
+    const app = proxiedApp();
+    // The proxy appends the real (private) client address; whatever the
+    // client sent before it must not count as a new IP
+    for (let i = 0; i < 30; i++) {
+      await attempt(app, `203.0.113.${i}, 192.168.50.7`, `lan${i}@example.com`);
+    }
+    assert.strictEqual(
+      (await attempt(app, '203.0.113.99, 192.168.50.7', 'x@example.com'))
+        .status,
       429
     );
   });

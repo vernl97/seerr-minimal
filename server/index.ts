@@ -10,6 +10,7 @@ import routes from '@server/routes';
 import { appDataPermissions } from '@server/utils/appDataVolume';
 import { getAppVersion } from '@server/utils/appVersion';
 import restartFlag from '@server/utils/restartFlag';
+import { trustReverseProxy } from '@server/utils/trustProxy';
 import '@server/utils/userAgent';
 import { TypeormStore } from 'connect-typeorm/out';
 import cookieParser from 'cookie-parser';
@@ -63,9 +64,9 @@ app
 
     const server = express();
     if (settings.main.trustProxy) {
-      // Only trust private-network hops (the reverse proxy), so clients can't
-      // pick their own req.ip with a forged X-Forwarded-For
-      server.set('trust proxy', 'loopback, linklocal, uniquelocal');
+      // One private-network hop (the reverse proxy), so clients can't pick
+      // their own req.ip with a forged X-Forwarded-For
+      server.set('trust proxy', trustReverseProxy);
     }
     server.use((_req, res, next) => {
       res.setHeader('X-Content-Type-Options', 'nosniff');

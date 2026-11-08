@@ -1,0 +1,10 @@
+# Secrets and local state must never end up in image layers
+config/*
+.git
+.env*
+node_modules
+.next
+dist
+cache
+*.tsbuildinfo
+**/.DS_Store
