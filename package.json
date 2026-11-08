@@ -62,7 +62,6 @@
     "@tailwindcss/forms": "^0.5.11",
     "@types/bcrypt": "6.0.0",
     "@types/cookie-parser": "1.4.10",
-    "@types/csurf": "1.11.5",
     "@types/eslint-plugin-jsx-a11y": "^6.10.1",
     "@types/express": "5.0.6",
     "@types/express-session": "1.18.2",

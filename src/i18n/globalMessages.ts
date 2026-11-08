@@ -1,8 +1,5 @@
 const globalMessages = {
-  available: 'Available',
-  deleted: 'Deleted',
   processing: 'Processing',
-  unavailable: 'Unavailable',
   requested: 'Requested',
   requesting: 'Requesting…',
   request: 'Request',
@@ -25,7 +22,6 @@ const globalMessages = {
   close: 'Close',
   edit: 'Edit',
   areyousure: 'Are you sure?',
-  back: 'Back',
   next: 'Next',
   previous: 'Previous',
   status: 'Status',
@@ -39,7 +35,6 @@ const globalMessages = {
     'Showing <strong>{from}</strong> to <strong>{to}</strong> of <strong>{total}</strong> results',
   resultsperpage: 'Display {pageSize} results per page',
   noresults: 'No results.',
-  open: 'Open',
 };
 
 export default globalMessages;

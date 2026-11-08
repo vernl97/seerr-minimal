@@ -10,7 +10,7 @@ import logger from '@server/logger';
 import AsyncLock from '@server/utils/asyncLock';
 import { randomUUID } from 'crypto';
 
-// Default scan rates (can be overidden)
+// Default batch size (can be overidden); pause between batches
 const BUNDLE_SIZE = 20;
 const UPDATE_RATE = 4 * 1000;
 
@@ -37,10 +37,8 @@ interface ProcessOptions {
 
 class BaseScanner<T> {
   private bundleSize;
-  private updateRate;
   protected progress = 0;
   protected items: T[] = [];
-  protected totalSize?: number = 0;
   protected scannerName: string;
   protected sessionId: string;
   protected running = false;
@@ -51,27 +49,10 @@ class BaseScanner<T> {
 
   protected constructor(
     scannerName: string,
-    {
-      updateRate,
-      bundleSize,
-    }: {
-      updateRate?: number;
-      bundleSize?: number;
-    } = {}
+    { bundleSize }: { bundleSize?: number } = {}
   ) {
     this.scannerName = scannerName;
     this.bundleSize = bundleSize ?? BUNDLE_SIZE;
-    this.updateRate = updateRate ?? UPDATE_RATE;
-  }
-
-  private async getExisting(tmdbId: number, mediaType: MediaType) {
-    const mediaRepository = getRepository(Media);
-
-    const existing = await mediaRepository.findOne({
-      where: { tmdbId: tmdbId, mediaType },
-    });
-
-    return existing;
   }
 
   protected async processMovie(
@@ -89,7 +70,9 @@ class BaseScanner<T> {
     const mediaRepository = getRepository(Media);
 
     await this.asyncLock.dispatch(tmdbId, async () => {
-      const existing = await this.getExisting(tmdbId, MediaType.MOVIE);
+      const existing = await mediaRepository.findOne({
+        where: { tmdbId, mediaType: MediaType.MOVIE },
+      });
 
       if (existing) {
         let changedExisting = false;
@@ -297,10 +280,6 @@ class BaseScanner<T> {
     }
   }
 
-  public cancel(): void {
-    this.running = false;
-  }
-
   protected async loop(
     processFn: (item: T) => Promise<void>,
     {
@@ -336,7 +315,7 @@ class BaseScanner<T> {
           })
             .then(() => resolve())
             .catch((e) => reject(new Error(e.message)));
-        }, this.updateRate)
+        }, UPDATE_RATE)
       );
     }
   }
@@ -358,14 +337,6 @@ class BaseScanner<T> {
     optional?: Record<string, unknown>
   ): void {
     logger[level](message, { label: this.scannerName, ...optional });
-  }
-
-  get protectedUpdateRate(): number {
-    return this.updateRate;
-  }
-
-  get protectedBundleSize(): number {
-    return this.bundleSize;
   }
 }
 

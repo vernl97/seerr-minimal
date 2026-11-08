@@ -84,7 +84,7 @@ class Settings {
   private data: AllSettings;
   private saveLock: Promise<void> = Promise.resolve();
 
-  constructor(initialSettings?: AllSettings) {
+  constructor() {
     this.data = {
       clientId: randomUUID(),
       sessionSecret: '',
@@ -104,9 +104,6 @@ class Settings {
         initialized: false,
       },
     };
-    if (initialSettings) {
-      this.data = mergeSettings(this.data, initialSettings);
-    }
   }
 
   get main(): MainSettings {
@@ -162,23 +159,10 @@ class Settings {
   }
 
   /**
-   * Settings Load
-   *
-   * This will load settings from file unless an optional argument of the object structure
-   * is passed in.
-   * @param overrideSettings If passed in, will override all existing settings with these
-   * @param raw If true, will load the settings without running migrations or generating missing
-   * values
+   * Loads settings from file, runs the settings migrations and generates any
+   * missing ids.
    */
-  public async load(
-    overrideSettings?: AllSettings,
-    raw = false
-  ): Promise<Settings> {
-    if (overrideSettings) {
-      this.data = overrideSettings;
-      return this;
-    }
-
+  public async load(): Promise<Settings> {
     let data;
     try {
       data = await fs.readFile(SETTINGS_PATH, 'utf-8');
@@ -187,7 +171,7 @@ class Settings {
     }
 
     let change = false;
-    if (data && !raw) {
+    if (data) {
       const parsedJson = JSON.parse(data);
       const migratedData = await runMigrations(parsedJson, SETTINGS_PATH);
       const merged = mergeSettings(this.data, migratedData);
@@ -197,8 +181,6 @@ class Settings {
       }
 
       this.data = merged;
-    } else if (data) {
-      this.data = JSON.parse(data);
     }
 
     // generate ids if they're missing
@@ -234,12 +216,10 @@ class Settings {
 
 let settings: Settings | undefined;
 
-export const getSettings = (initialSettings?: AllSettings): Settings => {
+export const getSettings = (): Settings => {
   if (!settings) {
-    settings = new Settings(initialSettings);
+    settings = new Settings();
   }
 
   return settings;
 };
-
-export default Settings;
