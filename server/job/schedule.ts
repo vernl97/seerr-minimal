@@ -7,6 +7,9 @@ const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+// Boot jobs wait a moment so they don't compete with startup
+const BOOT_DELAY = MINUTE;
+
 const timers: NodeJS.Timeout[] = [];
 
 const every = (
@@ -32,7 +35,7 @@ const every = (
 
 export const startJobs = (): void => {
   // Reruns once the admin account is created after boot
-  timers.forEach((timer) => clearInterval(timer));
+  timers.forEach((timer) => clearTimeout(timer));
   timers.length = 0;
 
   // Radarr is the source of movie availability
@@ -49,6 +52,26 @@ export const startJobs = (): void => {
   );
   every(DAY, 'Download Sync Reset', () =>
     downloadTracker.resetDownloadTracker()
+  );
+
+  // Intervals only fire after a full period, and every deploy restarts the
+  // server, so the daily sync would otherwise never run. Scan first so the
+  // sync sees what Radarr has right now.
+  timers.push(
+    setTimeout(() => {
+      logger.info('Starting boot jobs: Radarr Scan, Media Availability Sync', {
+        label: 'Jobs',
+      });
+      Promise.resolve()
+        .then(() => radarrScanner.run())
+        .then(() => availabilitySync.run())
+        .catch((e) =>
+          logger.error('Boot jobs failed', {
+            label: 'Jobs',
+            errorMessage: e instanceof Error ? e.message : String(e),
+          })
+        );
+    }, BOOT_DELAY)
   );
 
   logger.info('Scheduled jobs loaded', { label: 'Jobs' });
