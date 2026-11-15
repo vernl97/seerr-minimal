@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, it, mock } from 'node:test';
 
-import LetterboxdAPI from '@server/api/letterboxd';
+import LetterboxdAPI, { LetterboxdError } from '@server/api/letterboxd';
 import TheMovieDb from '@server/api/themoviedb';
 import type { TmdbMovieDetails } from '@server/api/themoviedb/interfaces';
 import {
@@ -13,7 +13,7 @@ import { getRepository } from '@server/datasource';
 import Media from '@server/entity/Media';
 import { MediaRequest } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
-import type { LetterboxdListResponse } from '@server/interfaces/api/letterboxdInterfaces';
+import type { LetterboxdImportStatus } from '@server/interfaces/api/letterboxdInterfaces';
 import { Permission } from '@server/lib/permissions';
 import { getSettings } from '@server/lib/settings';
 import { checkUser, isAuthenticated } from '@server/middleware/auth';
@@ -46,7 +46,6 @@ Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
 mock.method(LetterboxdAPI.prototype, 'getList', async () => ({
   title: 'My list',
   url: 'https://letterboxd.com/u/list/my-list/',
-  truncated: false,
   films: [
     { slug: 'x-2022', title: 'X', year: 2022, tmdbId: 1 },
     { slug: 'a-series', title: 'A Series', year: 2020 },
@@ -104,6 +103,25 @@ async function loginAsDemo() {
   }
 }
 
+// Starts an import and polls it like the client does
+async function runImport(
+  agent: Awaited<ReturnType<typeof loginAsDemo>>,
+  url: string
+): Promise<LetterboxdImportStatus> {
+  const started = await agent.post('/letterboxd/list').send({ url });
+  assert.equal(started.status, 202);
+  for (let i = 0; i < 100; i++) {
+    const res = await agent.get(`/letterboxd/list/${started.body.id}`);
+    assert.equal(res.status, 200);
+    const status = res.body as LetterboxdImportStatus;
+    if (status.state !== 'running') {
+      return status;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('import did not finish');
+}
+
 describe('POST /letterboxd/list', () => {
   it('returns the movies with their state and the films it could not match', async () => {
     const owner = await getRepository(User).findOneOrFail({ where: { id: 1 } });
@@ -125,12 +143,13 @@ describe('POST /letterboxd/list', () => {
     );
 
     const agent = await loginAsDemo();
-    const res = await agent
-      .post('/letterboxd/list')
-      .send({ url: 'https://letterboxd.com/u/list/my-list/' });
+    const status = await runImport(
+      agent,
+      'https://letterboxd.com/u/list/my-list/'
+    );
 
-    assert.equal(res.status, 200);
-    const body = res.body as LetterboxdListResponse;
+    assert.equal(status.state, 'done');
+    const body = (status as Extract<typeof status, { state: 'done' }>).result;
     assert.equal(body.title, 'My list');
     assert.deepEqual(body.results, [
       {
@@ -165,6 +184,32 @@ describe('POST /letterboxd/list', () => {
 
     assert.equal(res.status, 400);
     assert.match(res.body.message, /not a link to a Letterboxd list/);
+  });
+
+  it('reports a failed import', async (t) => {
+    t.mock.method(LetterboxdAPI.prototype, 'resolveListUrl', async () => {
+      throw new LetterboxdError('That list does not exist or is private.');
+    });
+    const agent = await loginAsDemo();
+
+    const status = await runImport(agent, 'https://boxd.it/abc');
+
+    assert.deepEqual(status, {
+      state: 'failed',
+      message: 'That list does not exist or is private.',
+    });
+  });
+
+  it("does not show one user's import to another", async () => {
+    const agent = await loginAsDemo();
+    const started = await agent
+      .post('/letterboxd/list')
+      .send({ url: 'https://letterboxd.com/u/list/my-list/' });
+
+    const other = request.agent(app);
+    const res = await other.get(`/letterboxd/list/${started.body.id}`);
+
+    assert.notEqual(res.status, 200);
   });
 
   it('needs request permission', async () => {

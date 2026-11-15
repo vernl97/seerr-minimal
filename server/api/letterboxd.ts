@@ -11,9 +11,6 @@ import axios from 'axios';
 
 const BASE_URL = 'https://letterboxd.com';
 
-// 5 list pages; bigger lists are cut off (and the response says so)
-export const MAX_LIST_FILMS = 500;
-
 // Film pages fetched at once, to stay polite to Letterboxd
 const FILM_CONCURRENCY = 6;
 
@@ -43,9 +40,17 @@ export interface LetterboxdList {
   title: string;
   url: string;
   films: LetterboxdFilm[];
-  // More films than MAX_LIST_FILMS
-  truncated: boolean;
 }
+
+// Reading a list has three steps; done/total count list pages, then films,
+// then (in the route) movie details
+export interface LetterboxdProgress {
+  stage: 'pages' | 'films' | 'details';
+  done: number;
+  total: number;
+}
+
+export type ProgressCallback = (progress: LetterboxdProgress) => void;
 
 export const listUrl = ({ username, slug }: LetterboxdListRef): string =>
   `${BASE_URL}/${username}/list/${slug}/`;
@@ -107,7 +112,12 @@ const attribute = (tag: string, name: string): string | undefined => {
 
 export const parseListPage = (
   html: string
-): { title?: string; films: LetterboxdFilm[]; hasNext: boolean } => {
+): {
+  title?: string;
+  films: LetterboxdFilm[];
+  hasNext: boolean;
+  pageCount: number;
+} => {
   const titleTag = html.match(/<meta[^>]+property="og:title"[^>]*>/)?.[0];
   const films: LetterboxdFilm[] = [];
 
@@ -138,6 +148,13 @@ export const parseListPage = (
     films,
     // The last page shows a disabled <span class="next"> instead of a link
     hasNext: /<a\s[^>]*class="next"/.test(html),
+    // The pagination links the last page; a one-page list has none
+    pageCount: Math.max(
+      1,
+      ...[...html.matchAll(/href="[^"]*\/page\/(\d+)\/"/g)].map((m) =>
+        Number(m[1])
+      )
+    ),
   };
 };
 
@@ -151,7 +168,7 @@ export const parseFilmTmdbId = (html: string): number | undefined => {
 };
 
 // Runs fn over items with at most `limit` in flight, keeping the order
-const mapLimit = async <T, R>(
+export const mapLimit = async <T, R>(
   items: T[],
   limit: number,
   fn: (item: T) => Promise<R>
@@ -220,7 +237,10 @@ class LetterboxdAPI {
     return target;
   }
 
-  public async getList(ref: LetterboxdListRef): Promise<LetterboxdList> {
+  public async getList(
+    ref: LetterboxdListRef,
+    onProgress: ProgressCallback = () => undefined
+  ): Promise<LetterboxdList> {
     const url = listUrl(ref);
     const cached = this.cache.get<LetterboxdList>(`list:${url}`);
     if (cached) {
@@ -230,38 +250,42 @@ class LetterboxdAPI {
     let title: string | undefined;
     const films: LetterboxdFilm[] = [];
     const seen = new Set<string>();
-    let truncated = false;
+    // Unknown (0) until the first page shows the pagination
+    let pageCount = 0;
 
     for (let page = 1; ; page++) {
+      onProgress({ stage: 'pages', done: page - 1, total: pageCount });
       const html = await this.getPage(
         page === 1 ? url : `${url}page/${page}/`,
         page === 1
       );
       const parsed = parseListPage(html);
       title ??= parsed.title;
+      pageCount = Math.max(pageCount, parsed.pageCount, page);
 
+      let added = 0;
       for (const film of parsed.films) {
         if (!seen.has(film.slug)) {
           seen.add(film.slug);
           films.push(film);
+          added += 1;
         }
       }
 
-      if (films.length >= MAX_LIST_FILMS) {
-        truncated = films.length > MAX_LIST_FILMS || parsed.hasNext;
-        films.length = Math.min(films.length, MAX_LIST_FILMS);
-        break;
-      }
-      if (!parsed.hasNext || parsed.films.length === 0) {
+      // A page with nothing new means Letterboxd is repeating itself
+      if (!parsed.hasNext || added === 0) {
         break;
       }
     }
 
+    let matched = 0;
+    onProgress({ stage: 'films', done: 0, total: films.length });
     await mapLimit(films, FILM_CONCURRENCY, async (film) => {
       film.tmdbId = await this.getTmdbId(film);
+      onProgress({ stage: 'films', done: ++matched, total: films.length });
     });
 
-    const list = { title: title ?? ref.slug, url, films, truncated };
+    const list = { title: title ?? ref.slug, url, films };
     this.cache.set(`list:${url}`, list, LIST_TTL);
     return list;
   }

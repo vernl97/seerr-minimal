@@ -12,11 +12,14 @@ import {
 import { CheckIcon } from '@heroicons/react/24/solid';
 import { MediaRequestStatus, MediaStatus } from '@server/constants/media';
 import type {
+  LetterboxdImportStarted,
+  LetterboxdImportStatus,
   LetterboxdListResponse,
   LetterboxdMovie,
+  LetterboxdProgress,
 } from '@server/interfaces/api/letterboxdInterfaces';
 import axios from 'axios';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { mutate } from 'swr';
 
 const messages = {
@@ -26,7 +29,11 @@ const messages = {
   urllabel: 'Letterboxd list link',
   urlplaceholder: 'https://letterboxd.com/user/list/…',
   load: 'Load list',
-  loading: 'Reading the list… long lists take a moment.',
+  stagestart: 'Reading the list…',
+  stagepages: 'Reading the list: page {done} of {total}',
+  stagefilms: 'Finding the movies: {done} of {total}',
+  stagedetails: 'Loading posters: {done} of {total}',
+  step: 'Step {step} of 3',
   loaderror: 'Could not read that list from Letterboxd. Try again later.',
   movies: '{count} movies',
   selected: '{count} selected',
@@ -37,10 +44,10 @@ const messages = {
   request: 'Request {count} movies',
   requestone: 'Request 1 movie',
   requesting: 'Requesting {done} of {total}…',
+  requestingtitle: 'Sending to Radarr: {done} of {total}',
   requested: '<strong>{count}</strong> movies requested',
   requestfailed:
     '{count} requests failed. They stay selected, so you can try again.',
-  truncated: 'This list is long, so only its first {count} movies are shown.',
   unmatched:
     '{count} entries are not movies on TMDB (TV, shorts, …) and are left out:',
   openlist: 'Open on Letterboxd',
@@ -62,6 +69,47 @@ const markRequested = (movie: LetterboxdMovie): LetterboxdMovie => ({
   },
 });
 
+const POLL_INTERVAL_MS = 1000;
+
+const stageOrder: LetterboxdProgress['stage'][] = ['pages', 'films', 'details'];
+
+const stageMessage: Record<LetterboxdProgress['stage'], string> = {
+  pages: messages.stagepages,
+  films: messages.stagefilms,
+  details: messages.stagedetails,
+};
+
+// Rough share of the total time each step takes, for one overall bar
+const stageWeight: Record<LetterboxdProgress['stage'], [number, number]> = {
+  pages: [0, 0.1],
+  films: [0.1, 0.8],
+  details: [0.8, 1],
+};
+
+const overallPercent = ({ stage, done, total }: LetterboxdProgress) => {
+  const [start, end] = stageWeight[stage];
+  return Math.round(
+    (start + (end - start) * (total ? Math.min(done / total, 1) : 0)) * 100
+  );
+};
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const ProgressBar = ({ percent }: { percent: number }) => (
+  <div
+    className="h-2 w-full overflow-hidden rounded-full bg-gray-800"
+    role="progressbar"
+    aria-valuemin={0}
+    aria-valuemax={100}
+    aria-valuenow={percent}
+  >
+    <div
+      className="h-full rounded-full bg-orange-400 transition-all duration-500"
+      style={{ width: `${percent}%` }}
+    />
+  </div>
+);
+
 const LetterboxdImport = () => {
   const { addToast } = useToasts();
   const [url, setUrl] = useState('');
@@ -70,6 +118,15 @@ const LetterboxdImport = () => {
   const [list, setList] = useState<LetterboxdListResponse>();
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [progress, setProgress] = useState<{ done: number; total: number }>();
+  const [loadProgress, setLoadProgress] = useState<LetterboxdProgress>();
+  // Stops polling when the user leaves the page
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const requestable = (list?.results ?? []).filter((movie) =>
     canRequestMedia(movie.mediaInfo)
@@ -82,24 +139,45 @@ const LetterboxdImport = () => {
     }
     setIsLoading(true);
     setLoadError(undefined);
+    setLoadProgress(undefined);
+    setList(undefined);
     try {
-      const { data } = await axios.post<LetterboxdListResponse>(
-        '/api/v1/letterboxd/list',
-        { url: url.trim() }
-      );
-      setList(data);
-      // Nothing starts selected, so a long list can't be sent to Radarr
-      // with a single click
-      setSelected(new Set());
+      const {
+        data: { id },
+      } = await axios.post<LetterboxdImportStarted>('/api/v1/letterboxd/list', {
+        url: url.trim(),
+      });
+
+      // The server reads the list in the background; ask how far it got
+      while (mounted.current) {
+        const { data: status } = await axios.get<LetterboxdImportStatus>(
+          `/api/v1/letterboxd/list/${id}`
+        );
+        if (status.state === 'done') {
+          setList(status.result);
+          // Nothing starts selected, so a long list can't be sent to Radarr
+          // with a single click
+          setSelected(new Set());
+          break;
+        }
+        if (status.state === 'failed') {
+          setLoadError(status.message);
+          break;
+        }
+        setLoadProgress(status.progress);
+        await sleep(POLL_INTERVAL_MS);
+      }
     } catch (error) {
-      setList(undefined);
       setLoadError(
         axios.isAxiosError(error) && error.response?.status === 400
           ? error.response.data.message
           : messages.loaderror
       );
     } finally {
-      setIsLoading(false);
+      if (mounted.current) {
+        setIsLoading(false);
+        setLoadProgress(undefined);
+      }
     }
   };
 
@@ -127,33 +205,40 @@ const LetterboxdImport = () => {
 
     for (const [index, movie] of movies.entries()) {
       setProgress({ done: index, total: movies.length });
+      let ok = false;
       try {
         await axios.post('/api/v1/request', {
           mediaId: movie.tmdbId,
           mediaType: 'movie',
         });
-        succeeded.add(movie.tmdbId);
+        ok = true;
       } catch (error) {
         // 409: someone requested it meanwhile, or Radarr already has it
-        if (axios.isAxiosError(error) && error.response?.status === 409) {
-          succeeded.add(movie.tmdbId);
-        } else {
-          failed += 1;
-        }
+        ok = axios.isAxiosError(error) && error.response?.status === 409;
+      }
+
+      if (ok) {
+        succeeded.add(movie.tmdbId);
+        // Flip the poster to "On the way" right away
+        setList(
+          (current) =>
+            current && {
+              ...current,
+              results: current.results.map((m) =>
+                m.tmdbId === movie.tmdbId ? markRequested(m) : m
+              ),
+            }
+        );
+        setSelected((current) => {
+          const next = new Set(current);
+          next.delete(movie.tmdbId);
+          return next;
+        });
+      } else {
+        failed += 1;
       }
     }
     setProgress(undefined);
-
-    setList({
-      ...list,
-      results: list.results.map((movie) =>
-        succeeded.has(movie.tmdbId) ? markRequested(movie) : movie
-      ),
-    });
-    setSelected(
-      (current) =>
-        new Set([...current].filter((tmdbId) => !succeeded.has(tmdbId)))
-    );
 
     mutate(
       (key) =>
@@ -229,11 +314,36 @@ const LetterboxdImport = () => {
       </section>
 
       {isLoading && (
-        <div className="mt-12 flex flex-col items-center gap-4 text-gray-400">
-          <div className="h-10">
-            <SmallLoadingSpinner />
-          </div>
-          <p>{messages.loading}</p>
+        <div
+          className="mt-12 flex max-w-md flex-col gap-3 text-gray-400"
+          aria-live="polite"
+        >
+          {loadProgress ? (
+            <>
+              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                {formatMessage(messages.step, {
+                  step: stageOrder.indexOf(loadProgress.stage) + 1,
+                })}
+              </div>
+              <p className="text-gray-200">
+                {loadProgress.total === 0
+                  ? messages.stagestart
+                  : formatMessage(stageMessage[loadProgress.stage], {
+                      // A page counts while it loads; films once they're done
+                      done:
+                        loadProgress.stage === 'pages'
+                          ? Math.min(loadProgress.done + 1, loadProgress.total)
+                          : loadProgress.done,
+                      total: loadProgress.total,
+                    })}
+              </p>
+              <ProgressBar percent={overallPercent(loadProgress)} />
+            </>
+          ) : (
+            <div className="h-10 self-start">
+              <SmallLoadingSpinner />
+            </div>
+          )}
         </div>
       )}
 
@@ -283,12 +393,21 @@ const LetterboxdImport = () => {
             )}
           </div>
 
-          {list.truncated && (
-            <p className="mb-4 text-sm text-orange-400">
-              {formatMessage(messages.truncated, {
-                count: list.results.length + list.unmatched.length,
-              })}
-            </p>
+          {progress && (
+            <div
+              className="mb-6 flex max-w-md flex-col gap-2"
+              aria-live="polite"
+            >
+              <p className="text-sm text-gray-200">
+                {formatMessage(messages.requestingtitle, {
+                  done: progress.done,
+                  total: progress.total,
+                })}
+              </p>
+              <ProgressBar
+                percent={Math.round((progress.done / progress.total) * 100)}
+              />
+            </div>
           )}
           {requestable.length === 0 && (
             <p className="mb-4 text-gray-400">{messages.nothingtorequest}</p>

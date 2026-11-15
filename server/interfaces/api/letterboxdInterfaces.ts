@@ -1,4 +1,7 @@
+import type { LetterboxdProgress } from '@server/api/letterboxd';
 import type { MediaRequestStatus, MediaStatus } from '@server/constants/media';
+
+export type { LetterboxdProgress };
 
 export interface LetterboxdMovie {
   tmdbId: number;
@@ -15,9 +18,18 @@ export interface LetterboxdMovie {
 export interface LetterboxdListResponse {
   title: string;
   url: string;
-  // The list has more films than the import reads
-  truncated: boolean;
   results: LetterboxdMovie[];
   // Films without a TMDB movie (TV, shorts, …), which can't be requested
   unmatched: { slug: string; title: string; year?: number }[];
 }
+
+// POST /letterboxd/list starts reading a list in the background; the client
+// polls GET /letterboxd/list/:id until it is done or failed
+export interface LetterboxdImportStarted {
+  id: string;
+}
+
+export type LetterboxdImportStatus =
+  | { state: 'running'; progress: LetterboxdProgress }
+  | { state: 'done'; result: LetterboxdListResponse }
+  | { state: 'failed'; message: string };

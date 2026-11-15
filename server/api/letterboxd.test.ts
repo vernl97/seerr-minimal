@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import type { LetterboxdProgress } from '@server/api/letterboxd';
 import LetterboxdAPI, {
-  MAX_LIST_FILMS,
   parseFilmTmdbId,
   parseListPage,
   parseListUrl,
@@ -14,10 +14,18 @@ import type { TmdbSearchMovieResponse } from '@server/api/themoviedb/interfaces'
 const poster = (slug: string, name: string) =>
   `<li class="posteritem numbered-list-item" data-owner-rating="7"> <div class="react-component" data-component-class="LazyPoster" data-request-poster-metadata="true" data-image-width="125" data-item-name="${name}" data-item-slug="${slug}" data-item-link="/film/${slug}/" data-item-full-display-name="${name}" data-postered-identifier='{&quot;lid&quot;:&quot;sxVa&quot;}' data-target-link="/film/${slug}/" data-details-endpoint="/film/${slug}/json/" > <div class="poster film-poster"><img src="x.png" alt="x"/></div></div></li>`;
 
-const listPage = (films: [string, string][], hasNext: boolean) => `
+const listPage = (
+  films: [string, string][],
+  hasNext: boolean,
+  lastPage = hasNext ? 2 : 1
+) => `
 <html><head><meta property="og:title" content="Horror &amp; Friends"></head>
 <body><ul class="poster-list">${films.map(([s, n]) => poster(s, n)).join('\n')}</ul>
 <div class="pagination">${
+  lastPage > 1
+    ? `<ul><li class="paginate-page"><a href="/u/list/l/page/${lastPage}/">${lastPage}</a></li></ul>`
+    : ''
+}${
   hasNext
     ? '<div class="paginate-nextprev"><a class="next" href="/u/list/l/page/2/">Next</a></div>'
     : '<div class="paginate-nextprev paginate-disabled"><span class="next">Next</span></div>'
@@ -77,6 +85,7 @@ describe('parseListPage', () => {
 
     assert.equal(page.title, 'Horror & Friends');
     assert.equal(page.hasNext, true);
+    assert.equal(page.pageCount, 2);
     assert.deepEqual(page.films, [
       { slug: 'x-2022', title: 'X', year: 2022 },
       { slug: 'the-thing', title: 'The Thing', year: 1982 },
@@ -85,7 +94,9 @@ describe('parseListPage', () => {
   });
 
   it('sees the last page', () => {
-    assert.equal(parseListPage(listPage([], false)).hasNext, false);
+    const page = parseListPage(listPage([], false));
+    assert.equal(page.hasNext, false);
+    assert.equal(page.pageCount, 1);
   });
 });
 
@@ -144,7 +155,6 @@ describe('LetterboxdAPI.getList', () => {
     const list = await api.getList({ username: 'u', slug: 'two-pages' });
 
     assert.equal(list.title, 'Horror & Friends');
-    assert.equal(list.truncated, false);
     assert.deepEqual(
       list.films.map((f) => [f.slug, f.tmdbId]),
       [
@@ -163,26 +173,59 @@ describe('LetterboxdAPI.getList', () => {
     );
   });
 
-  it('stops after the film limit', async () => {
+  it('reads every page of a long list and reports progress', async () => {
     const base = 'https://letterboxd.com/u/list/huge/';
+    const pageCount = 8;
     const pages: Record<string, string> = {};
-    for (let page = 1; page <= 7; page++) {
+    for (let page = 1; page <= pageCount; page++) {
       const films: [string, string][] = Array.from({ length: 100 }, (_, i) => [
         `film-${page}-${i}`,
         `Film ${page} ${i} (2000)`,
       ]);
-      pages[page === 1 ? base : `${base}page/${page}/`] = listPage(films, true);
+      pages[page === 1 ? base : `${base}page/${page}/`] = listPage(
+        films,
+        page < pageCount,
+        pageCount
+      );
       for (const [slug] of films) {
-        pages[`/film/${slug}/`] = filmPage(page * 1000 + films.length);
+        pages[`/film/${slug}/`] = filmPage(page * 1000 + 1);
       }
     }
-    const { api, requested } = fakeLetterboxd(pages);
+    const { api } = fakeLetterboxd(pages);
+    const progress: LetterboxdProgress[] = [];
 
-    const list = await api.getList({ username: 'u', slug: 'huge' });
+    const list = await api.getList({ username: 'u', slug: 'huge' }, (p) =>
+      progress.push(p)
+    );
 
-    assert.equal(list.films.length, MAX_LIST_FILMS);
-    assert.equal(list.truncated, true);
-    assert.ok(!requested.includes(`${base}page/6/`));
+    assert.equal(list.films.length, 800);
+    assert.deepEqual(progress[0], { stage: 'pages', done: 0, total: 0 });
+    assert.deepEqual(progress[1], { stage: 'pages', done: 1, total: 8 });
+    assert.deepEqual(progress.filter((p) => p.stage === 'pages').at(-1), {
+      stage: 'pages',
+      done: 7,
+      total: 8,
+    });
+    assert.deepEqual(progress.at(-1), {
+      stage: 'films',
+      done: 800,
+      total: 800,
+    });
+  });
+
+  it('stops when a page adds nothing new', async () => {
+    const base = 'https://letterboxd.com/u/list/loop/';
+    const same = listPage([['x-2022', 'X (2022)']], true);
+    const { api, requested } = fakeLetterboxd({
+      [base]: same,
+      [`${base}page/2/`]: same,
+      '/film/x-2022/': filmPage(760104),
+    });
+
+    const list = await api.getList({ username: 'u', slug: 'loop' });
+
+    assert.equal(list.films.length, 1);
+    assert.ok(!requested.includes(`${base}page/3/`));
   });
 
   it('falls back to a TMDB search when a film page fails', async () => {
