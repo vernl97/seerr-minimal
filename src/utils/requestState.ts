@@ -69,3 +69,28 @@ export const mediaState = (
       return undefined;
   }
 };
+
+// A movie can be requested unless Radarr has it or a request is still open.
+// Failed requests don't block, the user simply tries again.
+export const canRequestMedia = (
+  media?: {
+    status: MediaStatus;
+    requests?: { status: MediaRequestStatus }[];
+  } | null
+): boolean =>
+  !media ||
+  (media.status !== MediaStatus.AVAILABLE &&
+    !(media.requests ?? []).some(
+      (request) =>
+        request.status !== MediaRequestStatus.COMPLETED &&
+        request.status !== MediaRequestStatus.FAILED
+    ));
+
+// Percentage of the first download, while the movie is on its way
+export const downloadProgress = (
+  state: RequestState | undefined,
+  download?: { size: number; sizeLeft: number }
+): number | undefined =>
+  state === 'onTheWay' && download?.size
+    ? Math.round(((download.size - download.sizeLeft) / download.size) * 100)
+    : undefined;

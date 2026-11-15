@@ -11,6 +11,7 @@ import {
 } from '@server/entity/MediaRequest';
 import { User } from '@server/entity/User';
 import { Permission } from '@server/lib/permissions';
+import { MediaRequestSubscriber } from '@server/subscriber/MediaRequestSubscriber';
 import { setupTestDb } from '@server/test/db';
 
 // get is a prototype method unlike getMovie, and replaces the cache lookup too
@@ -32,6 +33,14 @@ const externalApiGetMock = mock.method(
     };
   }
 ).mock;
+
+// With no Radarr server a new request would fail at once, and failed requests
+// no longer block a new one; keep them in flight
+mock.method(
+  MediaRequestSubscriber.prototype,
+  'sendToRadarr',
+  async () => undefined
+);
 
 setupTestDb();
 

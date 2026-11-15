@@ -19,6 +19,9 @@ import useSWR from 'swr';
 
 const messages = {
   requests: 'Requests',
+  nothingyet: 'Nothing requested yet.',
+  nothinginfilter: 'Nothing is {state} right now.',
+  showall: 'Show all requests',
   unableToConnect:
     'Unable to connect to {services}. Some information may be unavailable.',
 };
@@ -80,13 +83,17 @@ const RequestList = () => {
   const hasPrevPage = pageIndex > 0;
 
   const setFilter = (filter: Filter) =>
-    router.push({
-      pathname: router.pathname,
-      query: {
-        ...(router.query.userId ? { userId: router.query.userId } : {}),
-        ...(filter !== 'all' ? { filter } : {}),
+    router.replace(
+      {
+        pathname: router.pathname,
+        query: {
+          ...(router.query.userId ? { userId: router.query.userId } : {}),
+          ...(filter !== 'all' ? { filter } : {}),
+        },
       },
-    });
+      undefined,
+      { shallow: true }
+    );
 
   return (
     <>
@@ -141,10 +148,30 @@ const RequestList = () => {
       )}
 
       {data.results.length === 0 ? (
-        <div className="flex w-full flex-col items-center justify-center py-24">
-          <span className="text-2xl text-gray-400">
-            {globalMessages.noresults}
+        <div className="flex w-full flex-col items-center justify-center gap-3 py-24 text-center">
+          <span className="font-serif text-2xl text-gray-200">
+            {currentFilter === 'all'
+              ? messages.nothingyet
+              : formatMessage(messages.nothinginfilter, {
+                  state:
+                    requestStateMessages[
+                      currentFilter === 'ready'
+                        ? 'available'
+                        : currentFilter === 'ontheway'
+                          ? 'onTheWay'
+                          : 'problem'
+                    ].toLowerCase(),
+                })}
           </span>
+          {currentFilter !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setFilter('all')}
+              className="text-sm font-medium text-gray-400 hover:text-gray-100"
+            >
+              {messages.showall}
+            </button>
+          )}
         </div>
       ) : canManage ? (
         data.results.map((request) => (

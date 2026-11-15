@@ -27,10 +27,10 @@ const messages = {
   openplex: 'Open Plex',
 };
 
-const stats: { state: RequestState; color: string }[] = [
-  { state: 'available', color: 'text-indigo-400' },
-  { state: 'onTheWay', color: 'text-orange-400' },
-  { state: 'problem', color: 'text-purple-400' },
+const stats: { state: RequestState; color: string; filter: string }[] = [
+  { state: 'available', color: 'text-indigo-400', filter: 'ready' },
+  { state: 'onTheWay', color: 'text-orange-400', filter: 'ontheway' },
+  { state: 'problem', color: 'text-purple-400', filter: 'problem' },
 ];
 
 const sectionHeading =
@@ -115,9 +115,10 @@ const Home = () => {
           {!!requests?.results.length && (
             <dl className="grid grid-cols-3 gap-3">
               {stats.map((stat) => (
-                <div
+                <Link
                   key={stat.state}
-                  className="rounded-xl border border-gray-700/70 bg-gray-900/70 px-4 py-3 backdrop-blur"
+                  href={`/requests?filter=${stat.filter}`}
+                  className="rounded-xl border border-gray-700/70 bg-gray-900/70 px-4 py-3 backdrop-blur transition duration-150 hover:border-gray-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                 >
                   <dt className="text-sm text-gray-400">
                     {requestStateMessages[stat.state]}
@@ -127,7 +128,7 @@ const Home = () => {
                   >
                     {stateCounts[stat.state]}
                   </dd>
-                </div>
+                </Link>
               ))}
             </dl>
           )}

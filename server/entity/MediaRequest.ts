@@ -101,23 +101,36 @@ export class MediaRequest {
       })
       .getMany();
 
-    if (existing && existing.length > 0) {
-      // If there is an existing movie request that isn't completed, don't allow a new one.
-      if (
-        existing.some(
-          (request) => request.status !== MediaRequestStatus.COMPLETED
-        )
-      ) {
-        logger.warn('Duplicate request for media blocked', {
-          tmdbId: tmdbMedia.id,
-          mediaType: requestBody.mediaType,
-          label: 'Media Request',
-        });
+    // A request that is still open blocks a new one. Failed ones don't: the
+    // user retries, and the failed attempts are dropped so the lists show the
+    // movie once.
+    if (
+      existing.some(
+        (request) =>
+          request.status !== MediaRequestStatus.COMPLETED &&
+          request.status !== MediaRequestStatus.FAILED
+      )
+    ) {
+      logger.warn('Duplicate request for media blocked', {
+        tmdbId: tmdbMedia.id,
+        mediaType: requestBody.mediaType,
+        label: 'Media Request',
+      });
 
-        throw new DuplicateMediaRequestError(
-          'Request for this media already exists.'
-        );
-      }
+      throw new DuplicateMediaRequestError(
+        'Request for this media already exists.'
+      );
+    }
+
+    const failed = existing.filter(
+      (request) => request.status === MediaRequestStatus.FAILED
+    );
+    if (failed.length > 0) {
+      await requestRepository.remove(failed);
+      media.requests = (media.requests ?? []).filter(
+        (request) => request.status !== MediaRequestStatus.FAILED
+      );
+      media.status = MediaStatus.PROCESSING;
     }
 
     await mediaRepository.save(media);

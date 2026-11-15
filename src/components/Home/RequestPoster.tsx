@@ -1,9 +1,6 @@
 import CachedImage from '@app/components/Common/CachedImage';
-import {
-  requestState,
-  requestStateClass,
-  requestStateMessages,
-} from '@app/utils/requestState';
+import StatePill from '@app/components/Common/StatePill';
+import { downloadProgress, requestState } from '@app/utils/requestState';
 import type { MediaRequest } from '@server/entity/MediaRequest';
 import type { NonFunctionProperties } from '@server/interfaces/api/common';
 import type { MovieDetails } from '@server/models/Movie';
@@ -23,10 +20,7 @@ const RequestPoster = ({ request }: RequestPosterProps) => {
 
   const state = requestState(request);
   const download = request.media.downloadStatus?.[0];
-  const progress =
-    state === 'onTheWay' && download?.size
-      ? Math.round(((download.size - download.sizeLeft) / download.size) * 100)
-      : undefined;
+  const progress = downloadProgress(state, download);
 
   return (
     <div ref={ref}>
@@ -50,20 +44,7 @@ const RequestPoster = ({ request }: RequestPosterProps) => {
           ) : (
             <div className="h-full w-full animate-pulse bg-gray-800" />
           )}
-          <span
-            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-xs font-semibold ${requestStateClass[state]}`}
-          >
-            {requestStateMessages[state]}
-            {progress !== undefined && ` · ${progress}%`}
-          </span>
-          {progress !== undefined && (
-            <div className="absolute inset-x-0 bottom-0 h-1 bg-gray-900/60">
-              <div
-                className="h-full bg-orange-400 transition-all duration-300"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          )}
+          <StatePill state={state} progress={progress} />
         </div>
         <div className="mt-2 truncate text-sm font-semibold text-gray-200">
           {movie?.title ?? ' '}

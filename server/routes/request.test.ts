@@ -272,6 +272,34 @@ describe('POST /request/:requestId/retry', () => {
   });
 });
 
+describe('POST /request after a failed request', () => {
+  it('replaces the failed request with a new one', async (t) => {
+    const repo = getRepository(MediaRequest);
+    await seedRequest(MediaRequestStatus.FAILED);
+    t.mock.method(
+      MediaRequestSubscriber.prototype,
+      'sendToRadarr',
+      async () => undefined
+    );
+    const demo = await loginAs('demo@seerr.dev', 'test1234');
+
+    const res = await demo
+      .post('/request')
+      .send({ mediaType: 'movie', mediaId: 12345 });
+
+    assert.strictEqual(res.status, 201);
+    const all = await repo.find({ where: { media: { tmdbId: 12345 } } });
+    assert.strictEqual(
+      all.filter((r) => r.status === MediaRequestStatus.FAILED).length,
+      0
+    );
+    assert.strictEqual(
+      all.filter((r) => r.status === MediaRequestStatus.PROCESSING).length,
+      1
+    );
+  });
+});
+
 describe('DELETE /request/:requestId, deleted media status restoration', () => {
   async function seedDeletedMediaScenario() {
     const userRepo = getRepository(User);

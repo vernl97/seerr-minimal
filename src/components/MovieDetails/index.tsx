@@ -18,7 +18,6 @@ import { useEffect, useState } from 'react';
 import useSWR from 'swr';
 
 const messages = {
-  overview: 'Overview',
   runtime: '{minutes} min',
   overviewunavailable: 'Overview unavailable.',
   managemovie: 'Manage',
@@ -207,7 +206,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
               .join(' · ')}
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3 [&>*]:!ml-0">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <RequestButton
               media={data.mediaInfo}
               tmdbId={data.id}
@@ -239,10 +238,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
               {data.tagline}
             </p>
           )}
-          <h2 className="mt-6 text-sm font-semibold uppercase tracking-wider text-gray-500">
-            {messages.overview}
-          </h2>
-          <p className="mt-2 max-w-prose text-lg leading-relaxed text-gray-300">
+          <p className="mt-8 max-w-prose text-lg leading-relaxed text-gray-300">
             {data.overview || messages.overviewunavailable}
           </p>
 
