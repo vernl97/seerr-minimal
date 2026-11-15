@@ -24,8 +24,6 @@ import { mutate } from 'swr';
 
 const messages = {
   title: 'Import a Letterboxd list',
-  intro:
-    'Paste the link to a public Letterboxd list. You pick which of its movies to request before anything is sent to Radarr.',
   urllabel: 'Letterboxd list link',
   urlplaceholder: 'https://letterboxd.com/user/list/…',
   load: 'Load list',
@@ -278,7 +276,6 @@ const LetterboxdImport = () => {
         <h1 className="font-serif text-3xl font-medium text-gray-200 sm:text-4xl">
           {messages.title}
         </h1>
-        <p className="mt-3 text-gray-400">{messages.intro}</p>
         <form
           onSubmit={loadList}
           className="mt-6 flex flex-col gap-3 sm:flex-row"
