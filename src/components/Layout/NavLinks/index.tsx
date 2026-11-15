@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 export const menuMessages = {
   dashboard: 'Home',
   requests: 'Requests',
+  import: 'Import',
   users: 'Users',
   settings: 'Settings',
 };
@@ -20,6 +21,12 @@ interface NavLink {
 const navLinks: NavLink[] = [
   { href: '/', messagesKey: 'dashboard', activeRegExp: /^\/$/ },
   { href: '/requests', messagesKey: 'requests', activeRegExp: /^\/requests/ },
+  {
+    href: '/import',
+    messagesKey: 'import',
+    activeRegExp: /^\/import/,
+    requiredPermission: Permission.REQUEST,
+  },
   {
     href: '/users',
     messagesKey: 'users',

@@ -12,6 +12,7 @@ import { getAppVersion, getCommitTag } from '@server/utils/appVersion';
 import restartFlag from '@server/utils/restartFlag';
 import { Router } from 'express';
 import authRoutes from './auth';
+import letterboxdRoutes from './letterboxd';
 import mediaRoutes from './media';
 import movieRoutes from './movie';
 import requestRoutes from './request';
@@ -49,6 +50,13 @@ router.use('/search', isAuthenticated(), searchRoutes);
 router.use('/request', isAuthenticated(), requestRoutes);
 router.use('/movie', isAuthenticated(), movieRoutes);
 router.use('/media', isAuthenticated(), mediaRoutes);
+router.use(
+  '/letterboxd',
+  isAuthenticated([Permission.REQUEST, Permission.REQUEST_MOVIE], {
+    type: 'or',
+  }),
+  letterboxdRoutes
+);
 router.use('/auth', authRoutes);
 
 router.get('/', (_req, res) => {

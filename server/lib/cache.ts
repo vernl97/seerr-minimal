@@ -1,6 +1,6 @@
 import { LRUCache } from 'lru-cache';
 
-export type AvailableCacheIds = 'tmdb' | 'radarr' | 'plextv';
+export type AvailableCacheIds = 'tmdb' | 'radarr' | 'plextv' | 'letterboxd';
 
 const DEFAULT_TTL = 300;
 
@@ -13,6 +13,9 @@ const RADARR_MAX_KEYS = 64;
 
 // plex.tv lookups, shared between users as the token is not part of the key.
 const PLEX_TV_MAX_KEYS = 5000;
+
+// Letterboxd film slug -> TMDB id (never changes), plus recently parsed lists.
+const LETTERBOXD_MAX_KEYS = 20000;
 
 export interface CacheStore {
   get<T>(key: string): T | undefined;
@@ -75,6 +78,11 @@ const caches: Record<AvailableCacheIds, CacheStore> = {
   tmdb: new LruCacheStore({ stdTtl: 21600, max: TMDB_MAX_KEYS }),
   radarr: new LruCacheStore({ stdTtl: DEFAULT_TTL, max: RADARR_MAX_KEYS }),
   plextv: new LruCacheStore({ stdTtl: 86400 * 7, max: PLEX_TV_MAX_KEYS }),
+  // Below ~24.8 days, the most a Node timer (ttlAutopurge) can wait
+  letterboxd: new LruCacheStore({
+    stdTtl: 86400 * 14,
+    max: LETTERBOXD_MAX_KEYS,
+  }),
 };
 
 const cacheManager = {

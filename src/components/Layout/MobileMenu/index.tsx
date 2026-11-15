@@ -1,12 +1,14 @@
 import { menuMessages } from '@app/components/Layout/NavLinks';
 import { Permission, useUser } from '@app/hooks/useUser';
 import {
+  ArrowDownTrayIcon,
   ClockIcon,
   CogIcon,
   HomeIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
 import {
+  ArrowDownTrayIcon as FilledArrowDownTrayIcon,
   ClockIcon as FilledClockIcon,
   CogIcon as FilledCogIcon,
   HomeIcon as FilledHomeIcon,
@@ -40,6 +42,14 @@ const menuLinks: MenuLink[] = [
     svgIcon: <ClockIcon className="h-6 w-6" />,
     svgIconSelected: <FilledClockIcon className="h-6 w-6" />,
     activeRegExp: /^\/requests/,
+  },
+  {
+    href: '/import',
+    content: menuMessages.import,
+    svgIcon: <ArrowDownTrayIcon className="h-6 w-6" />,
+    svgIconSelected: <FilledArrowDownTrayIcon className="h-6 w-6" />,
+    activeRegExp: /^\/import/,
+    requiredPermission: Permission.REQUEST,
   },
   {
     href: '/users',
