@@ -330,16 +330,26 @@ class LetterboxdAPI {
       });
     }
 
-    const search = await new TheMovieDb().searchMovies({
-      query: film.title,
-      year: film.year,
-    });
-    const match = search.results.find(
-      (result) =>
-        result.title.toLowerCase() === film.title.toLowerCase() ||
-        result.original_title.toLowerCase() === film.title.toLowerCase()
-    );
-    return match?.id;
+    // A failed search leaves only this film unmatched, not the whole list
+    try {
+      const search = await new TheMovieDb().searchMovies({
+        query: film.title,
+        year: film.year,
+      });
+      const match = search.results.find(
+        (result) =>
+          result.title.toLowerCase() === film.title.toLowerCase() ||
+          result.original_title.toLowerCase() === film.title.toLowerCase()
+      );
+      return match?.id;
+    } catch (e) {
+      logger.debug('TMDB search for a Letterboxd film failed', {
+        label: 'Letterboxd',
+        slug: film.slug,
+        errorMessage: e.message,
+      });
+      return undefined;
+    }
   }
 }
 

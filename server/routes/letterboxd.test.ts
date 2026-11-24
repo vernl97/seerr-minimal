@@ -200,6 +200,51 @@ describe('POST /letterboxd/list', () => {
     });
   });
 
+  it('joins a running import of the same list, whatever the link form', async (t) => {
+    let finish: () => void = () => undefined;
+    const getList = t.mock.method(
+      LetterboxdAPI.prototype,
+      'getList',
+      () =>
+        new Promise((resolve) => {
+          finish = () =>
+            resolve({
+              title: 'My list',
+              url: 'https://letterboxd.com/u/list/my-list/',
+              films: [],
+            });
+        })
+    );
+    const agent = await loginAsDemo();
+
+    const first = await agent
+      .post('/letterboxd/list')
+      .send({ url: 'https://letterboxd.com/u/list/my-list/' });
+    const second = await agent
+      .post('/letterboxd/list')
+      .send({ url: 'www.letterboxd.com/U/list/my-list/detail/' });
+    const other = await agent
+      .post('/letterboxd/list')
+      .send({ url: 'https://letterboxd.com/u/list/another/' });
+
+    assert.equal(first.status, 202);
+    assert.equal(second.status, 202);
+    assert.equal(second.body.id, first.body.id);
+    assert.equal(other.status, 409);
+
+    // Let the run finish so later tests can start their own
+    await new Promise((resolve) => setImmediate(resolve));
+    finish();
+    for (let i = 0; i < 100; i++) {
+      const res = await agent.get(`/letterboxd/list/${first.body.id}`);
+      if (res.body.state !== 'running') {
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    assert.equal(getList.mock.callCount(), 1);
+  });
+
   it("does not show one user's import to another", async () => {
     const agent = await loginAsDemo();
     const started = await agent

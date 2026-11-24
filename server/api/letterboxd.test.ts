@@ -261,4 +261,43 @@ describe('LetterboxdAPI.getList', () => {
         .searchMovies;
     }
   });
+
+  it('leaves a film unmatched when the TMDB search fails too', async () => {
+    const base = 'https://letterboxd.com/u/list/both-fail/';
+    const { api } = fakeLetterboxd({
+      [base]: listPage(
+        [
+          ['the-thing', 'The Thing (1982)'],
+          ['x-2022', 'X (2022)'],
+        ],
+        false
+      ),
+      '/film/the-thing/': 503,
+      '/film/x-2022/': filmPage(760104),
+    });
+    Object.defineProperty(TheMovieDb.prototype, 'searchMovies', {
+      get() {
+        return async () => {
+          throw new Error('[TMDB] search failed');
+        };
+      },
+      set() {},
+      configurable: true,
+    });
+
+    try {
+      const list = await api.getList({ username: 'u', slug: 'both-fail' });
+
+      assert.deepEqual(
+        list.films.map((f) => [f.slug, f.tmdbId]),
+        [
+          ['the-thing', undefined],
+          ['x-2022', 760104],
+        ]
+      );
+    } finally {
+      delete (TheMovieDb.prototype as unknown as Record<string, unknown>)
+        .searchMovies;
+    }
+  });
 });

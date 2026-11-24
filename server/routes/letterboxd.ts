@@ -34,6 +34,8 @@ const JOB_TTL_MS = 10 * 60 * 1000;
 
 interface ImportJob {
   userId: number;
+  // Which list this is, so different links to one list join a single run
+  listKey: string;
   input: string;
   status: LetterboxdImportStatus;
   finishedAt?: number;
@@ -41,6 +43,13 @@ interface ImportJob {
 
 // In memory: an import only lives as long as someone is waiting for it
 const jobs = new Map<string, ImportJob>();
+
+// The same for every form of a letterboxd.com list link. A boxd.it link is
+// only known once resolved, so it is keyed on itself.
+const listKeyFor = (input: string, ref: ReturnType<typeof parseListUrl>) =>
+  ref && ref !== 'short'
+    ? `${ref.username.toLowerCase()}/${ref.slug.toLowerCase()}`
+    : `short:${input}`;
 
 const pruneJobs = () => {
   const now = Date.now();
@@ -165,8 +174,9 @@ letterboxdRoutes.post<never, LetterboxdImportStarted, { url: string }>(
   (req, res, next) => {
     const userId = req.user?.id as number;
     const input = req.body.url.trim();
+    const ref = parseListUrl(input);
 
-    if (parseListUrl(input) === null) {
+    if (ref === null) {
       return next({
         status: 400,
         message: 'That is not a link to a Letterboxd list.',
@@ -174,21 +184,27 @@ letterboxdRoutes.post<never, LetterboxdImportStarted, { url: string }>(
     }
 
     pruneJobs();
+    const listKey = listKeyFor(input, ref);
 
-    // Loading the same list again while it is still running joins that run
+    // Loading the same list again while it is still running joins that run;
+    // one user reads one list at a time
     for (const [id, job] of jobs) {
-      if (
-        job.userId === userId &&
-        job.input === input &&
-        job.status.state === 'running'
-      ) {
+      if (job.userId !== userId || job.status.state !== 'running') {
+        continue;
+      }
+      if (job.listKey === listKey) {
         return res.status(202).json({ id });
       }
+      return next({
+        status: 409,
+        message: 'Another list is still loading. Try again once it is done.',
+      });
     }
 
     const id = randomUUID();
     const job: ImportJob = {
       userId,
+      listKey,
       input,
       status: {
         state: 'running',
@@ -205,6 +221,7 @@ letterboxdRoutes.post<never, LetterboxdImportStarted, { url: string }>(
 letterboxdRoutes.get<{ id: string }, LetterboxdImportStatus>(
   '/list/:id',
   (req, res, next) => {
+    pruneJobs();
     const job = jobs.get(req.params.id);
     if (!job || job.userId !== req.user?.id) {
       return next({ status: 404, message: 'Import not found.' });

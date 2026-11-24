@@ -33,7 +33,9 @@ const messages = {
   stagedetails: 'Loading posters: {done} of {total}',
   step: 'Step {step} of 3',
   loaderror: 'Could not read that list from Letterboxd. Try again later.',
+  interrupted: 'The import was interrupted. Load the list again.',
   movies: '{count} movies',
+  moviesone: '1 movie',
   selected: '{count} selected',
   selectall: 'Select all',
   selectnone: 'Select none',
@@ -44,20 +46,28 @@ const messages = {
   requesting: 'Requesting {done} of {total}…',
   requestingtitle: 'Sending to Radarr: {done} of {total}',
   requested: '<strong>{count}</strong> movies requested',
+  requestedone: '<strong>1</strong> movie requested',
   requestfailed:
     '{count} requests failed. They stay selected, so you can try again.',
+  requestfailedone:
+    '1 request failed. It stays selected, so you can try again.',
   unmatched:
     '{count} entries are not movies on TMDB (TV, shorts, …) and are left out:',
+  unmatchedone:
+    '1 entry is not a movie on TMDB (TV, short, …) and is left out:',
   openlist: 'Open on Letterboxd',
 };
 
-// What the server would now say about a movie we just requested, so the grid
-// shows it as on the way without loading the list again
-const markRequested = (movie: LetterboxdMovie): LetterboxdMovie => ({
+// What the server would now say about a movie we just requested (or found
+// already available), so the grid shows it without loading the list again
+const markRequested = (
+  movie: LetterboxdMovie,
+  available: boolean
+): LetterboxdMovie => ({
   ...movie,
   mediaInfo: {
     status:
-      movie.mediaInfo?.status === MediaStatus.AVAILABLE
+      available || movie.mediaInfo?.status === MediaStatus.AVAILABLE
         ? MediaStatus.AVAILABLE
         : MediaStatus.PROCESSING,
     requests: [
@@ -68,6 +78,8 @@ const markRequested = (movie: LetterboxdMovie): LetterboxdMovie => ({
 });
 
 const POLL_INTERVAL_MS = 1000;
+// Failed polls in a row before giving up, so one network blip doesn't end it
+const POLL_ATTEMPTS = 3;
 
 const stageOrder: LetterboxdProgress['stage'][] = ['pages', 'films', 'details'];
 
@@ -147,10 +159,26 @@ const LetterboxdImport = () => {
       });
 
       // The server reads the list in the background; ask how far it got
+      let failedPolls = 0;
       while (mounted.current) {
-        const { data: status } = await axios.get<LetterboxdImportStatus>(
-          `/api/v1/letterboxd/list/${id}`
-        );
+        let status: LetterboxdImportStatus;
+        try {
+          ({ data: status } = await axios.get<LetterboxdImportStatus>(
+            `/api/v1/letterboxd/list/${id}`
+          ));
+          failedPolls = 0;
+        } catch (error) {
+          // 404: the server restarted and the import is gone
+          if (axios.isAxiosError(error) && error.response?.status === 404) {
+            setLoadError(messages.interrupted);
+            break;
+          }
+          if (++failedPolls >= POLL_ATTEMPTS) {
+            throw error;
+          }
+          await sleep(POLL_INTERVAL_MS);
+          continue;
+        }
         if (status.state === 'done') {
           setList(status.result);
           // Nothing starts selected, so a long list can't be sent to Radarr
@@ -167,7 +195,8 @@ const LetterboxdImport = () => {
       }
     } catch (error) {
       setLoadError(
-        axios.isAxiosError(error) && error.response?.status === 400
+        axios.isAxiosError(error) &&
+          (error.response?.status === 400 || error.response?.status === 409)
           ? error.response.data.message
           : messages.loaderror
       );
@@ -202,8 +231,13 @@ const LetterboxdImport = () => {
     let failed = 0;
 
     for (const [index, movie] of movies.entries()) {
+      // Leaving the page stops sending the rest
+      if (!mounted.current) {
+        return;
+      }
       setProgress({ done: index, total: movies.length });
       let ok = false;
+      let available = false;
       try {
         await axios.post('/api/v1/request', {
           mediaId: movie.tmdbId,
@@ -212,18 +246,23 @@ const LetterboxdImport = () => {
         ok = true;
       } catch (error) {
         // 409: someone requested it meanwhile, or Radarr already has it
-        ok = axios.isAxiosError(error) && error.response?.status === 409;
+        if (axios.isAxiosError(error) && error.response?.status === 409) {
+          ok = true;
+          available = /already available/i.test(
+            error.response.data?.message ?? ''
+          );
+        }
       }
 
       if (ok) {
         succeeded.add(movie.tmdbId);
-        // Flip the poster to "On the way" right away
+        // Flip the poster to "On the way" (or "Available") right away
         setList(
           (current) =>
             current && {
               ...current,
               results: current.results.map((m) =>
-                m.tmdbId === movie.tmdbId ? markRequested(m) : m
+                m.tmdbId === movie.tmdbId ? markRequested(m, available) : m
               ),
             }
         );
@@ -250,19 +289,28 @@ const LetterboxdImport = () => {
     if (succeeded.size > 0) {
       addToast(
         <span>
-          {formatMessage(messages.requested, {
-            count: succeeded.size,
-            strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
-          })}
+          {formatMessage(
+            succeeded.size === 1 ? messages.requestedone : messages.requested,
+            {
+              count: succeeded.size,
+              strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
+            }
+          )}
         </span>,
         { appearance: 'success', autoDismiss: true }
       );
     }
     if (failed > 0) {
-      addToast(formatMessage(messages.requestfailed, { count: failed }), {
-        appearance: 'error',
-        autoDismiss: true,
-      });
+      addToast(
+        formatMessage(
+          failed === 1 ? messages.requestfailedone : messages.requestfailed,
+          { count: failed }
+        ),
+        {
+          appearance: 'error',
+          autoDismiss: true,
+        }
+      );
     }
   };
 
@@ -352,9 +400,14 @@ const LetterboxdImport = () => {
                 {list.title}
               </h2>
               <p className="mt-1 text-sm text-gray-400">
-                {formatMessage(messages.movies, {
-                  count: list.results.length,
-                })}
+                {formatMessage(
+                  list.results.length === 1
+                    ? messages.moviesone
+                    : messages.movies,
+                  {
+                    count: list.results.length,
+                  }
+                )}
                 {' · '}
                 {formatMessage(messages.selected, { count: selected.size })}
                 {' · '}
@@ -426,9 +479,12 @@ const LetterboxdImport = () => {
           {list.unmatched.length > 0 && (
             <div className="mt-10 text-sm text-gray-400">
               <p>
-                {formatMessage(messages.unmatched, {
-                  count: list.unmatched.length,
-                })}
+                {formatMessage(
+                  list.unmatched.length === 1
+                    ? messages.unmatchedone
+                    : messages.unmatched,
+                  { count: list.unmatched.length }
+                )}
               </p>
               <p className="mt-1 text-gray-500">
                 {list.unmatched
