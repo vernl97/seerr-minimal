@@ -11,6 +11,7 @@ import logger from '@server/logger';
 import requestLock, {
   mediaKey,
   mediaLock,
+  requestKey,
   userKey,
 } from '@server/utils/requestLock';
 import {
@@ -39,6 +40,45 @@ export class MediaRequest {
         () => MediaRequest.createRequest(requestBody, user)
       )
     );
+  }
+
+  /**
+   * Re-queues a FAILED request; saving it as PROCESSING makes the subscriber
+   * send it to Radarr again. Returns null if the request is not FAILED and
+   * throws if it does not exist.
+   */
+  public static async retry(
+    requestId: number,
+    modifiedBy?: User
+  ): Promise<MediaRequest | null> {
+    const requestRepository = getRepository(MediaRequest);
+
+    return requestLock.dispatch(requestKey(requestId), async () => {
+      const { media } = await requestRepository.findOneOrFail({
+        where: { id: requestId },
+      });
+
+      return mediaLock.dispatch(
+        mediaKey(media.mediaType, media.tmdbId),
+        async () => {
+          // Re-read under the media lock so a concurrent change is seen
+          const request = await requestRepository.findOneOrFail({
+            where: { id: requestId },
+            relations: { requestedBy: true, modifiedBy: true },
+          });
+
+          if (request.status !== MediaRequestStatus.FAILED) {
+            return null;
+          }
+
+          request.status = MediaRequestStatus.PROCESSING;
+          if (modifiedBy) {
+            request.modifiedBy = modifiedBy;
+          }
+          return requestRepository.save(request);
+        }
+      );
+    });
   }
 
   private static async createRequest(
@@ -118,7 +158,7 @@ export class MediaRequest {
       });
 
       throw new DuplicateMediaRequestError(
-        'Request for this media already exists.'
+        'This movie has already been requested.'
       );
     }
 

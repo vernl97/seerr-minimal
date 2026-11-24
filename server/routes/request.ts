@@ -230,30 +230,20 @@ requestRoutes.post<{
   '/:requestId/retry',
   isAuthenticated(Permission.MANAGE_REQUESTS),
   async (req, res, next) => {
-    const requestRepository = getRepository(MediaRequest);
     const requestId = Number(req.params.requestId);
 
     try {
-      return await requestLock.dispatch(requestKey(requestId), async () => {
-        const request = await requestRepository.findOneOrFail({
-          where: { id: requestId },
-          relations: { requestedBy: true, modifiedBy: true },
+      // Saving it as PROCESSING sends it to Radarr again
+      const request = await MediaRequest.retry(requestId, req.user);
+
+      if (!request) {
+        return next({
+          status: 409,
+          message: 'Only failed requests can be retried.',
         });
+      }
 
-        if (request.status !== MediaRequestStatus.FAILED) {
-          return next({
-            status: 409,
-            message: 'Only failed requests can be retried.',
-          });
-        }
-
-        // this also triggers updating the parent media's status & sending to *arr
-        request.status = MediaRequestStatus.PROCESSING;
-        request.modifiedBy = req.user;
-        await requestRepository.save(request);
-
-        return res.status(200).json(request);
-      });
+      return res.status(200).json(request);
     } catch (e) {
       logger.error('Error processing request retry', {
         label: 'Media Request',

@@ -1,5 +1,6 @@
 import availabilitySync from '@server/lib/availabilitySync';
 import downloadTracker from '@server/lib/downloadtracker';
+import retryFailedRequests from '@server/lib/retryFailedRequests';
 import { radarrScanner } from '@server/lib/scanners/radarr';
 import logger from '@server/logger';
 
@@ -41,6 +42,9 @@ export const startJobs = (): void => {
   // Radarr is the source of movie availability
   every(HOUR, 'Radarr Scan', () => radarrScanner.run());
 
+  // Resends requests that failed, e.g. while Radarr was down
+  every(HOUR, 'Retry Failed Requests', () => retryFailedRequests());
+
   // Checks if available movies still have a file in Radarr
   every(DAY, 'Media Availability Sync', () => availabilitySync.run());
 
@@ -56,14 +60,19 @@ export const startJobs = (): void => {
 
   // Intervals only fire after a full period, and every deploy restarts the
   // server, so the daily sync would otherwise never run. Scan first so the
-  // sync sees what Radarr has right now.
+  // sync sees what Radarr has right now; retry before the sync so it sees the
+  // retried requests too.
   timers.push(
     setTimeout(() => {
-      logger.info('Starting boot jobs: Radarr Scan, Media Availability Sync', {
-        label: 'Jobs',
-      });
+      logger.info(
+        'Starting boot jobs: Radarr Scan, Retry Failed Requests, Media Availability Sync',
+        {
+          label: 'Jobs',
+        }
+      );
       Promise.resolve()
         .then(() => radarrScanner.run())
+        .then(() => retryFailedRequests())
         .then(() => availabilitySync.run())
         .catch((e) =>
           logger.error('Boot jobs failed', {
