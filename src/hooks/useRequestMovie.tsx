@@ -7,6 +7,7 @@ import { mutate } from 'swr';
 
 const messages = {
   requestSuccess: '<strong>{title}</strong> requested',
+  requestSuccessUntitled: 'Movie requested',
   requesterror: 'Something went wrong while submitting the request.',
 };
 
@@ -36,16 +37,27 @@ const useRequestMovie = () => {
         mutate(`/api/v1/movie/${tmdbId}`);
         addToast(
           <span>
-            {formatMessage(messages.requestSuccess, {
-              title,
-              strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
-            })}
+            {title
+              ? formatMessage(messages.requestSuccess, {
+                  title,
+                  strong: (msg: React.ReactNode) => <strong>{msg}</strong>,
+                })
+              : messages.requestSuccessUntitled}
           </span>,
           { appearance: 'success', autoDismiss: true }
         );
         return true;
-      } catch {
-        addToast(messages.requesterror, {
+      } catch (error) {
+        // The server explains refusals (already available, already
+        // requested, not allowed); anything else gets the generic message
+        const status = axios.isAxiosError(error)
+          ? error.response?.status
+          : undefined;
+        const reason =
+          axios.isAxiosError(error) && (status === 403 || status === 409)
+            ? (error.response?.data?.message as string | undefined)
+            : undefined;
+        addToast(reason ?? messages.requesterror, {
           appearance: 'error',
           autoDismiss: true,
         });
