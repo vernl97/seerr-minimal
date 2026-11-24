@@ -26,8 +26,6 @@ export interface RunnableScanner<T> {
 }
 
 interface ProcessOptions {
-  mediaAddedAt?: Date;
-  imdbId?: string;
   externalServiceId?: number;
   externalServiceSlug?: string;
   title?: string;
@@ -42,8 +40,6 @@ class BaseScanner<T> {
   protected scannerName: string;
   protected sessionId: string;
   protected running = false;
-  // Only the *arr scanners know whether a title is still being pursued.
-  protected removeRequestsOnStatusReset = false;
   private statusResetCandidates = new Set<number>();
   readonly asyncLock = new AsyncLock();
 
@@ -58,8 +54,6 @@ class BaseScanner<T> {
   protected async processMovie(
     tmdbId: number,
     {
-      mediaAddedAt,
-      imdbId,
       externalServiceId,
       externalServiceSlug,
       processing = false,
@@ -77,64 +71,43 @@ class BaseScanner<T> {
       if (existing) {
         let changedExisting = false;
         const previousStatus = existing.status;
-        const abandonedEntry = !processing && !hasFile;
-        // One server cannot speak for the others; settled after the whole run.
+        // Reset after the run, together with its requests (see resolveStatusResets).
         const deferredReset =
-          this.removeRequestsOnStatusReset &&
-          abandonedEntry &&
-          previousStatus === MediaStatus.PROCESSING;
+          !processing && !hasFile && previousStatus === MediaStatus.PROCESSING;
 
         if (deferredReset) {
-          this.recordStatusReset(existing.id);
+          this.statusResetCandidates.add(existing.id);
         }
 
         if (previousStatus !== MediaStatus.AVAILABLE && !deferredReset) {
           existing.status =
             !processing && hasFile
               ? MediaStatus.AVAILABLE
-              : abandonedEntry && previousStatus === MediaStatus.PROCESSING
-                ? MediaStatus.UNKNOWN
-                : processing
-                  ? previousStatus === MediaStatus.DELETED
-                    ? MediaStatus.DELETED
-                    : MediaStatus.PROCESSING
-                  : previousStatus;
+              : processing
+                ? previousStatus === MediaStatus.DELETED
+                  ? MediaStatus.DELETED
+                  : MediaStatus.PROCESSING
+                : previousStatus;
 
           if (existing.status !== previousStatus) {
-            if (mediaAddedAt) {
-              existing.mediaAddedAt = mediaAddedAt;
-            }
             changedExisting = true;
           }
         }
 
-        if (!changedExisting && !existing.mediaAddedAt && mediaAddedAt) {
-          existing.mediaAddedAt = mediaAddedAt;
+        if (
+          externalServiceId !== undefined &&
+          existing.externalServiceId !== externalServiceId
+        ) {
+          existing.externalServiceId = externalServiceId;
           changedExisting = true;
         }
 
-        if (imdbId && !existing.imdbId) {
-          existing.imdbId = imdbId;
+        if (
+          externalServiceSlug !== undefined &&
+          existing.externalServiceSlug !== externalServiceSlug
+        ) {
+          existing.externalServiceSlug = externalServiceSlug;
           changedExisting = true;
-        }
-
-        // Letting an abandoned entry claim these would make them scan-order dependent.
-        if (!deferredReset) {
-          if (
-            externalServiceId !== undefined &&
-            existing.externalServiceId !== externalServiceId
-          ) {
-            existing.externalServiceId = externalServiceId;
-            changedExisting = true;
-          }
-
-          if (
-            externalServiceSlug !== undefined &&
-            existing.externalServiceSlug !== externalServiceSlug
-          ) {
-            existing.externalServiceSlug = externalServiceSlug;
-            changedExisting = true;
-          }
         }
 
         if (changedExisting) {
@@ -153,7 +126,6 @@ class BaseScanner<T> {
 
         const newMedia = new Media();
         newMedia.tmdbId = tmdbId;
-        newMedia.imdbId = imdbId;
 
         newMedia.status = processing
           ? MediaStatus.PROCESSING
@@ -161,10 +133,6 @@ class BaseScanner<T> {
         newMedia.mediaType = MediaType.MOVIE;
         newMedia.externalServiceId = externalServiceId;
         newMedia.externalServiceSlug = externalServiceSlug;
-
-        if (mediaAddedAt) {
-          newMedia.mediaAddedAt = mediaAddedAt;
-        }
 
         await mediaRepository.save(newMedia);
         this.log(`Saved new media: ${title}`);
@@ -179,7 +147,7 @@ class BaseScanner<T> {
    */
   protected async removeOrphanedRequests(
     media: Media,
-    reason = 'not found in any Radarr server'
+    reason = 'not found in Radarr'
   ): Promise<void> {
     if (media.requests === undefined) {
       throw new Error(
@@ -202,27 +170,7 @@ class BaseScanner<T> {
     }
   }
 
-  /**
-   * A failed request is the admin's to retry or delete. Resetting its movie
-   * to UNKNOWN would offer users a request button the server then refuses
-   * (the failed request still blocks duplicates), so the movie stays put.
-   * Callers must load the requests relation on the media.
-   */
-  protected hasFailedRequest(media: Media): boolean {
-    return (media.requests ?? []).some(
-      (request) => request.status === MediaRequestStatus.FAILED
-    );
-  }
-
-  private recordStatusReset(mediaId: number): void {
-    if (!this.removeRequestsOnStatusReset) {
-      return;
-    }
-
-    this.statusResetCandidates.add(mediaId);
-  }
-
-  // Runs once the caller can answer for every server, not just the current one.
+  // Runs after the whole scan, so the caller can confirm the movie is still abandoned.
   protected async resolveStatusResets(
     isAbandoned: (media: Media) => boolean
   ): Promise<void> {
@@ -234,7 +182,7 @@ class BaseScanner<T> {
         relations: { requests: true },
       });
 
-      if (!media || !isAbandoned(media) || this.hasFailedRequest(media)) {
+      if (!media || !isAbandoned(media)) {
         continue;
       }
 

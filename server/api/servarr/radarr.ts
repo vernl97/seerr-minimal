@@ -6,7 +6,6 @@ export interface RadarrMovieOptions {
   title: string;
   qualityProfileId: number;
   minimumAvailability: string;
-  profileId: number;
   year: number;
   rootFolderPath: string;
   tmdbId: number;
@@ -28,7 +27,6 @@ export interface RadarrMovie {
   qualityProfileId: number;
   added: string;
   hasFile: boolean;
-  tags: number[];
   movieFile?: {
     id: number;
     movieId: number;
@@ -156,7 +154,6 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
           ...movie,
           title: options.title,
           qualityProfileId: options.qualityProfileId,
-          profileId: options.profileId,
           titleSlug: options.tmdbId.toString(),
           minimumAvailability: options.minimumAvailability,
           tmdbId: options.tmdbId,
@@ -229,7 +226,6 @@ class RadarrAPI extends ServarrBase<{ movieId: number }> {
       const response = await this.axios.post<RadarrMovie>(`/movie`, {
         title: options.title,
         qualityProfileId: options.qualityProfileId,
-        profileId: options.profileId,
         titleSlug: options.tmdbId.toString(),
         minimumAvailability: options.minimumAvailability,
         tmdbId: options.tmdbId,

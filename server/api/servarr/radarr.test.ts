@@ -128,7 +128,6 @@ describe('RadarrAPI addMovie', () => {
       title: 'Test Movie',
       qualityProfileId: 1,
       minimumAvailability: 'Released',
-      profileId: 1,
       year: 2026,
       rootFolderPath: '/movies',
       tmdbId: 7,
@@ -158,7 +157,6 @@ describe('RadarrAPI addMovie', () => {
       title: 'Test Movie',
       qualityProfileId: 1,
       minimumAvailability: 'Released',
-      profileId: 1,
       year: 2026,
       rootFolderPath: '/movies',
       tmdbId: 7,
@@ -188,7 +186,6 @@ describe('RadarrAPI addMovie', () => {
       title: 'Test Movie',
       qualityProfileId: 1,
       minimumAvailability: 'Released',
-      profileId: 1,
       year: 2026,
       rootFolderPath: '/movies',
       tmdbId: 7,
@@ -200,7 +197,6 @@ describe('RadarrAPI addMovie', () => {
       title: 'Test Movie',
       monitored: false,
       hasFile: false,
-      tags: [],
     }));
     const put = mock.method(getAxios(radarr), 'put', async () => ({
       data: { id: 7, title: 'Test Movie', monitored: true, isAvailable: false },
@@ -223,7 +219,6 @@ describe('RadarrAPI addMovie', () => {
       title: 'Test Movie',
       qualityProfileId: 1,
       minimumAvailability: 'Released',
-      profileId: 1,
       year: 2026,
       rootFolderPath: '/movies',
       tmdbId: 7,
@@ -235,7 +230,6 @@ describe('RadarrAPI addMovie', () => {
       title: 'Test Movie',
       monitored: false,
       hasFile: false,
-      tags: [],
     }));
     const put = mock.method(getAxios(radarr), 'put', async () => ({
       data: { id: 7, title: 'Test Movie', monitored: true, isAvailable: true },

@@ -7,7 +7,6 @@ export enum MediaRequestStatus {
 
 export enum MediaType {
   MOVIE = 'movie',
-  TV = 'tv',
 }
 
 export enum MediaStatus {

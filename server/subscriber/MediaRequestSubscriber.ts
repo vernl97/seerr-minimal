@@ -86,7 +86,6 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
         const movie = await tmdb.getMovie({ movieId: entity.media.tmdbId });
 
         const radarrMovieOptions: RadarrMovieOptions = {
-          profileId: radarrSettings.activeProfileId,
           qualityProfileId: radarrSettings.activeProfileId,
           rootFolderPath: radarrSettings.activeDirectory,
           minimumAvailability: radarrSettings.minimumAvailability,
@@ -97,10 +96,14 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           searchNow: !radarrSettings.preventSearch,
         };
 
+        // Set once Radarr answers; `media` above predates the add
+        let radarrMovieId: number | undefined;
+
         // Run entity asynchronously so we don't wait for it on the UI side
         radarr
           .addMovie(radarrMovieOptions)
           .then(async (radarrMovie) => {
+            radarrMovieId = radarrMovie.id;
             // Needs its own repository as this runs detached from the request transaction
             const mediaRepository = getRepository(Media);
             // We grab media again here to make sure we have the latest version of it
@@ -148,7 +151,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           .finally(() => {
             radarr.clearCache({
               tmdbId: movie.id,
-              externalId: media.externalServiceId,
+              externalId: radarrMovieId,
             });
           });
         logger.info('Sent request to Radarr', {

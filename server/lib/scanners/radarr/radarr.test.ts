@@ -73,7 +73,6 @@ function fakeRadarrMovie(overrides: Partial<RadarrMovie> = {}): RadarrMovie {
     profileId: 1,
     qualityProfileId: 1,
     added: '2024-01-01T00:00:00Z',
-    tags: [],
     ...overrides,
   };
 }
@@ -577,7 +576,7 @@ describe('Radarr Scanner', () => {
       return { media, requests };
     }
 
-    it('keeps a movie with a failed request PROCESSING when it is missing from Radarr', async () => {
+    it('resets a movie with only a failed request to UNKNOWN when it is missing from Radarr', async () => {
       const {
         requests: [failed],
       } = await seedMovieRequests(8001, MediaStatus.PROCESSING, [
@@ -595,12 +594,14 @@ describe('Radarr Scanner', () => {
       const request = await getRepository(MediaRequest).findOneOrFail({
         where: { id: failed.id },
       });
-      assert.strictEqual(media.status, MediaStatus.PROCESSING);
+      assert.strictEqual(media.status, MediaStatus.UNKNOWN);
       assert.strictEqual(request.status, MediaRequestStatus.FAILED);
     });
 
-    it('keeps a movie with a failed request PROCESSING when its Radarr entry is unmonitored with no file', async () => {
-      await seedMovieRequests(8002, MediaStatus.PROCESSING, [
+    it('resets a movie with only a failed request to UNKNOWN when its Radarr entry is unmonitored with no file', async () => {
+      const {
+        requests: [failed],
+      } = await seedMovieRequests(8002, MediaStatus.PROCESSING, [
         MediaRequestStatus.FAILED,
       ]);
 
@@ -614,7 +615,11 @@ describe('Radarr Scanner', () => {
       const media = await getRepository(Media).findOneOrFail({
         where: { tmdbId: 8002 },
       });
-      assert.strictEqual(media.status, MediaStatus.PROCESSING);
+      const request = await getRepository(MediaRequest).findOneOrFail({
+        where: { id: failed.id },
+      });
+      assert.strictEqual(media.status, MediaStatus.UNKNOWN);
+      assert.strictEqual(request.status, MediaRequestStatus.FAILED);
     });
 
     it('returns a re-requested movie to DELETED when the re-request is orphaned', async () => {

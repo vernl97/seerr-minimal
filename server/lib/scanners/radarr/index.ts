@@ -14,7 +14,6 @@ class RadarrScanner
   extends BaseScanner<RadarrMovie>
   implements RunnableScanner<StatusBase>
 {
-  protected removeRequestsOnStatusReset = true;
   private radarrApi: RadarrAPI;
   private scannedTmdbIds: Set<number> = new Set();
   // Distinct from the scanned set, which also includes unmonitored titles.
@@ -127,10 +126,7 @@ class RadarrScanner
       });
 
       for (const media of processingMovies) {
-        if (
-          !this.scannedTmdbIds.has(media.tmdbId) &&
-          !this.hasFailedRequest(media)
-        ) {
+        if (!this.scannedTmdbIds.has(media.tmdbId)) {
           if (await this.existsInRadarr(media.tmdbId)) {
             continue;
           }

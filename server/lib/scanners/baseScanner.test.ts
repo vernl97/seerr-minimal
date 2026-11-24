@@ -15,12 +15,8 @@ import { describe, it } from 'node:test';
 setupTestDb();
 
 class HarnessScanner extends BaseScanner<unknown> {
-  public constructor(removeRequestsOnStatusReset?: boolean) {
+  public constructor() {
     super('Harness Scan');
-
-    if (removeRequestsOnStatusReset !== undefined) {
-      this.removeRequestsOnStatusReset = removeRequestsOnStatusReset;
-    }
   }
 
   public scanAbandonedMovie(tmdbId: number): Promise<void> {
@@ -37,7 +33,10 @@ class HarnessScanner extends BaseScanner<unknown> {
   }
 }
 
-async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
+async function seedInFlightMovie(
+  tmdbId: number,
+  status = MediaRequestStatus.PROCESSING
+): Promise<MediaRequest> {
   const mediaRepository = getRepository(Media);
   const requestRepository = getRepository(MediaRequest);
   const userRepository = getRepository(User);
@@ -57,7 +56,7 @@ async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
   return requestRepository.save(
     new MediaRequest({
       type: MediaType.MOVIE,
-      status: MediaRequestStatus.PROCESSING,
+      status,
       media,
       requestedBy,
     }),
@@ -66,30 +65,12 @@ async function seedInFlightMovie(tmdbId: number): Promise<MediaRequest> {
 }
 
 describe('BaseScanner', () => {
-  describe('removeRequestsOnStatusReset gate', () => {
-    it('resets a movie in the loop for a scanner that has not opted in', async () => {
-      const mediaRepository = getRepository(Media);
-      const requestRepository = getRepository(MediaRequest);
-      const request = await seedInFlightMovie(7003);
-
-      await new HarnessScanner().scanAbandonedMovie(7003);
-
-      const media = await mediaRepository.findOneOrFail({
-        where: { tmdbId: 7003 },
-      });
-      const updated = await requestRepository.findOneOrFail({
-        where: { id: request.id },
-      });
-
-      assert.strictEqual(media.status, MediaStatus.UNKNOWN);
-      assert.strictEqual(updated.status, MediaRequestStatus.PROCESSING);
-    });
-
-    it('defers a movie reset to the resolve pass for a scanner that has opted in', async () => {
+  describe('status reset of an abandoned movie', () => {
+    it('defers the reset to the resolve pass and removes the in-flight request', async () => {
       const mediaRepository = getRepository(Media);
       const requestRepository = getRepository(MediaRequest);
       const request = await seedInFlightMovie(7004);
-      const scanner = new HarnessScanner(true);
+      const scanner = new HarnessScanner();
 
       await scanner.scanAbandonedMovie(7004);
 
@@ -109,6 +90,26 @@ describe('BaseScanner', () => {
 
       assert.strictEqual(afterResolve.status, MediaStatus.UNKNOWN);
       assert.strictEqual(updated, null);
+    });
+
+    it('resets a movie whose only request failed, keeping the failed request', async () => {
+      const mediaRepository = getRepository(Media);
+      const requestRepository = getRepository(MediaRequest);
+      const request = await seedInFlightMovie(7005, MediaRequestStatus.FAILED);
+      const scanner = new HarnessScanner();
+
+      await scanner.scanAbandonedMovie(7005);
+      await scanner.resolve();
+
+      const media = await mediaRepository.findOneOrFail({
+        where: { tmdbId: 7005 },
+      });
+      const failed = await requestRepository.findOneOrFail({
+        where: { id: request.id },
+      });
+
+      assert.strictEqual(media.status, MediaStatus.UNKNOWN);
+      assert.strictEqual(failed.status, MediaRequestStatus.FAILED);
     });
   });
 });
