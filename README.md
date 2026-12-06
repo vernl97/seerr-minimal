@@ -5,7 +5,8 @@ A stripped-down fork of [Seerr](https://github.com/seerr-team/seerr) for request
 - Search for a movie, open it, request it, and follow your requests on the home page.
 - Sign in with Plex (users can be imported from your Plex server) or with a local email/password account.
 - Requests go to [Radarr](https://radarr.video/); whether a movie is available is read from Radarr.
-- Requests are sent to Radarr immediately. Admins manage users and configure Radarr.
+- Paste a public Letterboxd list link on the Import page, pick movies from it and request them.
+- Requests are sent to Radarr immediately, and failed ones are retried automatically for a week. Users see three states: Available, On the way, Failed. Admins manage users and configure Radarr.
 - Light and dark theme, following your system setting, with a toggle in the header.
 - Stores everything in **SQLite**.
 
@@ -57,5 +58,7 @@ pnpm dev
 The app runs at http://localhost:5055. `pnpm typecheck`, `pnpm lint` and `pnpm test` cover the checks; see [CLAUDE.md](./CLAUDE.md) for commands and architecture notes.
 
 ## Credits
+
+This is a real GitHub fork of Seerr: `origin` is [vernl97/seerr-minimal](https://github.com/vernl97/seerr-minimal), `upstream` is `seerr-team/seerr`, and the default branch is `main`. Our history is rebased on upstream commit `c0759ce0` (2026-10-29), so upstream fixes are cherry-picked rather than merged wholesale, because most of upstream's code has been removed here.
 
 Based on [Seerr](https://github.com/seerr-team/seerr) (the successor to Overseerr and Jellyseerr) by the Seerr team and contributors, released under the [MIT License](./LICENSE). This fork is not affiliated with or supported by the Seerr project.

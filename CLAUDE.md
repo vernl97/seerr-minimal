@@ -52,6 +52,10 @@ Commits follow Conventional Commits (nothing enforces it; run `pnpm format` and 
 
 **Strings**: the app is English only and has no i18n library. Each component keeps its text in a plain `const messages = {...}` object (shared ones in `src/i18n/globalMessages.ts`) and renders it directly. Messages with `{placeholders}` or `<tag>…</tag>` markup go through `formatMessage(message, values)` from `src/utils/formatMessage.ts`, which also has English `formatDate`/`formatNumber`; relative times use `components/Common/RelativeTime`. Images are not run through Next's optimiser (`images.unoptimized`), so `sharp` is not used.
 
+## Git and upstream
+
+This is a GitHub fork of `seerr-team/seerr` (`origin` = `vernl97/seerr-minimal`, `upstream` = `seerr-team/seerr`, default branch `main`; `minimal` is kept equal to it). History is rebased on upstream commit `c0759ce0` (2026-10-29). Do not `git merge upstream/develop`: the fork deleted most of upstream, so a merge is mostly conflicts. Instead `git fetch upstream develop`, look at `git log c0759ce0..upstream/develop` and cherry-pick only fixes for code that still exists here (security advisories first), adapting them by hand. Record the last upstream commit reviewed here when you sync (reviewed up to `a60e1da6`, 2026-12-05). `gh` has no `delete_repo` scope.
+
 ## Deployment
 
 Runs on the owner's home server `lahserv` (SSH alias; Docker Compose stack in `~/docker/mediastack/docker-compose.yaml`, service `seerr-minimal` on the `ingress_net` network behind Nginx Proxy Manager, next to the untouched upstream `overseerr` container). Source lives in `~/docker/mediastack/seerr-minimal-src`, config/DB in `~/docker/mediastack/seerr-minimal` (covered by the nightly volume backup). The `mediastack` folder itself is root-owned, so new folders there need the owner to run sudo. From the container, Radarr is `radarr:7878`. Redeploy:
