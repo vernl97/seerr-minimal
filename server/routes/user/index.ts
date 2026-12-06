@@ -284,11 +284,11 @@ router.delete<{ id: string }>(
        */
       await requestRepository.remove(user.requests, {
         /**
-         * Break-up into groups of 1000 requests to be removed at a time.
+         * Break-up into groups of 500 requests to be removed at a time.
          * Necessary for users with >1000 requests, else an SQLite 'Expression tree is too large' error occurs.
          * https://typeorm.io/repository-api#additional-options
          */
-        chunk: user.requests.length / 1000,
+        chunk: 500,
       });
 
       await userRepository.delete(user.id);
@@ -352,7 +352,12 @@ router.post(
             await userRepository.save(user);
             refreshedUsers += 1;
           } else if (!body?.plexIds || body.plexIds.includes(account.id)) {
-            if (await mainPlexTv.checkUserAccess(parseInt(account.id))) {
+            if (
+              await mainPlexTv.checkUserAccess(
+                parseInt(account.id),
+                plexUsersResponse
+              )
+            ) {
               const newUser = new User({
                 plexUsername: account.username,
                 email: account.email,

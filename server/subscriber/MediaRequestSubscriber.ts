@@ -91,7 +91,7 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
           minimumAvailability: radarrSettings.minimumAvailability,
           title: movie.title,
           tmdbId: movie.id,
-          year: Number(movie.release_date.slice(0, 4)),
+          year: Number(movie.release_date?.slice(0, 4)) || 0,
           monitored: true,
           searchNow: !radarrSettings.preventSearch,
         };
@@ -115,6 +115,9 @@ export class MediaRequestSubscriber implements EntitySubscriberInterface<MediaRe
               throw new Error('Media data not found');
             }
 
+            if (radarrMovie.hasFile) {
+              media.status = MediaStatus.AVAILABLE;
+            }
             media.externalServiceId = radarrMovie.id;
             media.externalServiceSlug = radarrMovie.titleSlug;
             await mediaRepository.save(media);

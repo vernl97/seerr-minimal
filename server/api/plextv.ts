@@ -52,7 +52,7 @@ interface ServerResponse {
   };
 }
 
-interface UsersResponse {
+export interface UsersResponse {
   MediaContainer: {
     User: {
       $: {
@@ -131,7 +131,10 @@ class PlexTvAPI extends ExternalAPI {
     }
   }
 
-  public async checkUserAccess(userId: number): Promise<boolean> {
+  public async checkUserAccess(
+    userId: number,
+    usersResponse?: UsersResponse
+  ): Promise<boolean> {
     const settings = getSettings();
 
     try {
@@ -139,9 +142,9 @@ class PlexTvAPI extends ExternalAPI {
         throw new Error('Plex is not configured!');
       }
 
-      const usersResponse = await this.getUsers();
+      const resolvedUsers = usersResponse ?? (await this.getUsers());
 
-      const users = usersResponse.MediaContainer.User;
+      const users = resolvedUsers.MediaContainer.User;
 
       const user = users.find((u) => parseInt(u.$.id) === userId);
 

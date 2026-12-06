@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
-import type { RadarrMovie } from '@server/api/servarr/radarr';
+import type {
+  RadarrMovie,
+  RadarrMovieOptions,
+} from '@server/api/servarr/radarr';
 import RadarrAPI from '@server/api/servarr/radarr';
 import TheMovieDb from '@server/api/themoviedb';
 import type { TmdbMovieDetails } from '@server/api/themoviedb/interfaces';
@@ -18,13 +21,15 @@ import type { RadarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import { setupTestDb } from '@server/test/db';
 
+let releaseDateImpl: string | undefined = '2024-01-01';
+
 Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
   get() {
     return async ({ movieId }: { movieId: number }) =>
       ({
         id: movieId,
         title: 'Test Movie',
-        release_date: '2024-01-01',
+        release_date: releaseDateImpl,
       }) as unknown as TmdbMovieDetails;
   },
   set() {},
@@ -33,11 +38,11 @@ Object.defineProperty(TheMovieDb.prototype, 'getMovie', {
 
 // addMovie and clearCache are instance properties; the no-op setters keep the
 // constructor from shadowing these getters.
-let addMovieImpl: () => Promise<RadarrMovie> = () =>
+let addMovieImpl: (options: RadarrMovieOptions) => Promise<RadarrMovie> = () =>
   Promise.reject(new Error('addMovie not stubbed'));
 Object.defineProperty(RadarrAPI.prototype, 'addMovie', {
   get() {
-    return () => addMovieImpl();
+    return (options: RadarrMovieOptions) => addMovieImpl(options);
   },
   set() {},
   configurable: true,
@@ -100,6 +105,7 @@ const flush = async () => {
 describe('MediaRequestSubscriber', () => {
   beforeEach(() => {
     getSettings().radarr = undefined;
+    releaseDateImpl = '2024-01-01';
   });
 
   it('fails a request made while no Radarr server is configured, so it can be retried', async () => {
@@ -148,5 +154,48 @@ describe('MediaRequestSubscriber', () => {
       where: { id: request.id },
     });
     assert.strictEqual(persisted.status, MediaRequestStatus.FAILED);
+  });
+
+  it('handles movies without a release_date when sending to Radarr', async () => {
+    configureRadarr();
+    releaseDateImpl = undefined;
+    let capturedYear: number | undefined;
+    addMovieImpl = async (options) => {
+      capturedYear = options.year;
+      return {
+        id: 101,
+        titleSlug: 'unreleased-101',
+        hasFile: false,
+      } as RadarrMovie;
+    };
+
+    const request = await insertRequest(70004);
+    await flush();
+
+    assert.strictEqual(capturedYear, 0);
+    const persisted = await getRepository(MediaRequest).findOneOrFail({
+      where: { id: request.id },
+    });
+    assert.strictEqual(persisted.status, MediaRequestStatus.PROCESSING);
+  });
+
+  it('marks media available and completes the request when Radarr already has the file', async () => {
+    configureRadarr();
+    addMovieImpl = async () =>
+      ({
+        id: 202,
+        titleSlug: 'already-here-202',
+        hasFile: true,
+      }) as RadarrMovie;
+
+    const request = await insertRequest(70005);
+    await flush();
+
+    const persisted = await getRepository(MediaRequest).findOneOrFail({
+      where: { id: request.id },
+    });
+    assert.strictEqual(persisted.status, MediaRequestStatus.COMPLETED);
+    assert.strictEqual(persisted.media.status, MediaStatus.AVAILABLE);
+    assert.strictEqual(persisted.media.externalServiceId, 202);
   });
 });

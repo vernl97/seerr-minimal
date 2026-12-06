@@ -10,17 +10,59 @@ import type { User } from '@server/entity/User';
 import type {
   MediaRequestBody,
   RequestResultsResponse,
+  RequestStateCounts,
 } from '@server/interfaces/api/requestInterfaces';
 import { Permission } from '@server/lib/permissions';
+import type { RadarrSettings } from '@server/lib/settings';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { isAuthenticated } from '@server/middleware/auth';
 import requestLock, { requestKey } from '@server/utils/requestLock';
 import { validateBody } from '@server/utils/validateBody';
 import { Router } from 'express';
-import { Brackets } from 'typeorm';
+import { Brackets, EntityNotFoundError } from 'typeorm';
 
 const requestRoutes = Router();
+
+const RADARR_HEALTH_TTL_MS = 15 * 1000;
+let radarrHealthCache:
+  | { key: string; unreachable: boolean; expiresAt: number }
+  | undefined;
+
+export const resetRadarrHealthCache = (): void => {
+  radarrHealthCache = undefined;
+};
+
+const isRadarrUnreachable = async (
+  radarrSettings: RadarrSettings
+): Promise<boolean> => {
+  const url = RadarrAPI.buildUrl(radarrSettings, '/api/v3');
+  const key = `${url}|${radarrSettings.apiKey}`;
+  const now = Date.now();
+  if (
+    radarrHealthCache &&
+    radarrHealthCache.key === key &&
+    radarrHealthCache.expiresAt > now
+  ) {
+    return radarrHealthCache.unreachable;
+  }
+
+  const unreachable = await new RadarrAPI({
+    apiKey: radarrSettings.apiKey,
+    url,
+    timeout: 3000,
+  })
+    .getSystemStatus()
+    .then(() => false)
+    .catch(() => true);
+
+  radarrHealthCache = {
+    key,
+    unreachable,
+    expiresAt: now + RADARR_HEALTH_TTL_MS,
+  };
+  return unreachable;
+};
 
 requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
   '/',
@@ -90,26 +132,30 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
               )
         );
 
-      if (
-        !req.user?.hasPermission(
-          [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
-          { type: 'or' }
-        )
-      ) {
+      const canViewOthers = !!req.user?.hasPermission(
+        [Permission.MANAGE_REQUESTS, Permission.REQUEST_VIEW],
+        { type: 'or' }
+      );
+      let scopedUserId: number | undefined;
+
+      if (!canViewOthers) {
         if (requestedBy && requestedBy !== req.user?.id) {
           return next({
             status: 403,
             message: "You do not have permission to view this user's requests.",
           });
         }
-
-        query = query.andWhere('requestedBy.id = :id', {
-          id: req.user?.id,
-        });
+        scopedUserId = req.user?.id;
       } else if (requestedBy) {
+        scopedUserId = requestedBy;
+      }
+
+      if (scopedUserId !== undefined) {
         query = query.andWhere('requestedBy.id = :id', {
-          id: requestedBy,
+          id: scopedUserId,
         });
+      } else if (!canViewOthers) {
+        query = query.andWhere('1 = 0');
       }
 
       const [requests, requestCount] = await query
@@ -119,22 +165,58 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
         .skip(skip)
         .getManyAndCount();
 
+      let countsQuery = getRepository(MediaRequest)
+        .createQueryBuilder('request')
+        .leftJoin('request.media', 'media')
+        .leftJoin('request.requestedBy', 'requestedBy')
+        .select(
+          'COALESCE(SUM(CASE WHEN request.status = :failed OR media.status = :deleted THEN 1 ELSE 0 END), 0)',
+          'problem'
+        )
+        .addSelect(
+          'COALESCE(SUM(CASE WHEN request.status != :failed AND media.status = :available THEN 1 ELSE 0 END), 0)',
+          'available'
+        )
+        .addSelect(
+          'COALESCE(SUM(CASE WHEN request.status != :failed AND media.status IN (:...onTheWay) THEN 1 ELSE 0 END), 0)',
+          'onTheWay'
+        )
+        .setParameters({
+          failed: MediaRequestStatus.FAILED,
+          deleted: MediaStatus.DELETED,
+          available: MediaStatus.AVAILABLE,
+          onTheWay: [MediaStatus.UNKNOWN, MediaStatus.PROCESSING],
+        });
+
+      if (scopedUserId !== undefined) {
+        countsQuery = countsQuery.where('requestedBy.id = :id', {
+          id: scopedUserId,
+        });
+      } else if (!canViewOthers) {
+        countsQuery = countsQuery.where('1 = 0');
+      }
+
+      const rawCounts = await countsQuery.getRawOne<{
+        available: string | number;
+        onTheWay: string | number;
+        problem: string | number;
+      }>();
+
+      const counts: RequestStateCounts = {
+        available: Number(rawCounts?.available) || 0,
+        onTheWay: Number(rawCounts?.onTheWay) || 0,
+        problem: Number(rawCounts?.problem) || 0,
+      };
+
       const settings = getSettings();
-
       const radarrSettings = settings.radarr;
-
-      // A failed profile lookup is the cheapest way to tell Radarr is down
-      const radarrUnreachable = radarrSettings
-        ? await new RadarrAPI({
-            apiKey: radarrSettings.apiKey,
-            url: RadarrAPI.buildUrl(radarrSettings, '/api/v3'),
-          })
-            .getProfiles()
-            .then(() => false)
-            .catch(() => true)
-        : false;
-
       const canManage = !!req.user?.hasPermission(Permission.MANAGE_REQUESTS);
+
+      const radarrUnreachable =
+        canManage && radarrSettings
+          ? await isRadarrUnreachable(radarrSettings)
+          : false;
+
       const showEmails = !!req.user?.hasPermission(Permission.MANAGE_USERS);
       const mappedRequests = requests.map((r) => ({
         ...r,
@@ -154,6 +236,7 @@ requestRoutes.get<Record<string, unknown>, RequestResultsResponse>(
           page: Math.ceil(skip / pageSize) + 1,
         },
         results: mappedRequests,
+        counts,
         radarrUnreachable,
       });
     } catch (e) {
@@ -178,7 +261,7 @@ requestRoutes.post<never, MediaRequest, MediaRequestBody>(
       return res.status(201).json(request);
     } catch (error) {
       if (!(error instanceof Error)) {
-        return;
+        return next({ status: 500, message: String(error) });
       }
 
       switch (error.constructor) {
@@ -193,36 +276,39 @@ requestRoutes.post<never, MediaRequest, MediaRequestBody>(
   }
 );
 
-requestRoutes.delete('/:requestId', async (req, res, next) => {
-  const requestRepository = getRepository(MediaRequest);
-  const requestId = Number(req.params.requestId);
+requestRoutes.delete(
+  '/:requestId',
+  isAuthenticated(Permission.MANAGE_REQUESTS),
+  async (req, res, next) => {
+    const requestRepository = getRepository(MediaRequest);
+    const requestId = Number(req.params.requestId);
 
-  try {
-    return await requestLock.dispatch(requestKey(requestId), async () => {
-      const request = await requestRepository.findOneOrFail({
-        where: { id: requestId },
-        relations: { requestedBy: true, modifiedBy: true },
-      });
-
-      if (!req.user?.hasPermission(Permission.MANAGE_REQUESTS)) {
-        return next({
-          status: 401,
-          message: 'You do not have permission to delete this request.',
+    try {
+      return await requestLock.dispatch(requestKey(requestId), async () => {
+        const request = await requestRepository.findOneOrFail({
+          where: { id: requestId },
+          relations: { requestedBy: true, modifiedBy: true },
         });
+
+        await requestRepository.remove(request);
+
+        return res.status(204).send();
+      });
+    } catch (e) {
+      if (e instanceof EntityNotFoundError) {
+        return next({ status: 404, message: 'Request not found.' });
       }
-
-      await requestRepository.remove(request);
-
-      return res.status(204).send();
-    });
-  } catch (e) {
-    logger.error('Something went wrong deleting a request.', {
-      label: 'API',
-      errorMessage: e.message,
-    });
-    next({ status: 404, message: 'Request not found.' });
+      logger.error('Something went wrong deleting a request.', {
+        label: 'API',
+        errorMessage: e instanceof Error ? e.message : String(e),
+      });
+      next({
+        status: 500,
+        message: e instanceof Error ? e.message : String(e),
+      });
+    }
   }
-});
+);
 
 requestRoutes.post<{
   requestId: string;
@@ -245,11 +331,17 @@ requestRoutes.post<{
 
       return res.status(200).json(request);
     } catch (e) {
+      if (e instanceof EntityNotFoundError) {
+        return next({ status: 404, message: 'Request not found.' });
+      }
       logger.error('Error processing request retry', {
         label: 'Media Request',
-        message: e.message,
+        message: e instanceof Error ? e.message : String(e),
       });
-      next({ status: 404, message: 'Request not found.' });
+      next({
+        status: 500,
+        message: e instanceof Error ? e.message : String(e),
+      });
     }
   }
 );

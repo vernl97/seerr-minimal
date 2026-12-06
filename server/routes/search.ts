@@ -7,11 +7,23 @@ import { Router } from 'express';
 const searchRoutes = Router();
 
 searchRoutes.get('/', async (req, res, next) => {
+  const query =
+    typeof req.query.query === 'string' ? req.query.query.trim() : '';
+
+  if (!query) {
+    return res.status(200).json({
+      page: 1,
+      totalPages: 1,
+      totalResults: 0,
+      results: [],
+    });
+  }
+
   const tmdb = new TheMovieDb();
 
   try {
     const results = await tmdb.searchMovies({
-      query: req.query.query as string,
+      query,
       page: Number(req.query.page) || 1,
     });
 

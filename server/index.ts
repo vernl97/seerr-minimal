@@ -2,7 +2,7 @@ import csurf from '@dr.pogodin/csurf';
 import dataSource, { getRepository } from '@server/datasource';
 import { Session } from '@server/entity/Session';
 import { User } from '@server/entity/User';
-import { startJobs } from '@server/job/schedule';
+import { startJobs, stopJobs } from '@server/job/schedule';
 import { getSettings } from '@server/lib/settings';
 import logger from '@server/logger';
 import { requireXhr } from '@server/middleware/requireXhr';
@@ -180,6 +180,43 @@ app
       });
       process.exit(1);
     });
+
+    let shuttingDown = false;
+    const shutdown = (signal: string) => {
+      if (shuttingDown) {
+        return;
+      }
+      shuttingDown = true;
+      logger.info(`Received ${signal}, shutting down...`, { label: 'Server' });
+      stopJobs();
+
+      const forceExit = setTimeout(() => {
+        logger.warn('Graceful shutdown timed out, exiting', {
+          label: 'Server',
+        });
+        process.exit(1);
+      }, 10000);
+      forceExit.unref();
+
+      httpServer.close(async () => {
+        try {
+          if (dataSource.isInitialized) {
+            await dataSource.destroy();
+          }
+          clearTimeout(forceExit);
+          process.exit(0);
+        } catch (err) {
+          logger.error('Error closing database during shutdown', {
+            label: 'Server',
+            message: err instanceof Error ? err.message : String(err),
+          });
+          process.exit(1);
+        }
+      });
+    };
+
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
+    process.once('SIGINT', () => shutdown('SIGINT'));
   })
   .catch((err) => {
     logger.error(err.stack);

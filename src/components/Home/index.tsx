@@ -2,7 +2,6 @@ import PageTitle from '@app/components/Common/PageTitle';
 import RequestPoster from '@app/components/Home/RequestPoster';
 import { useUser } from '@app/hooks/useUser';
 import {
-  requestState,
   requestStateMessages,
   type RequestState,
 } from '@app/utils/requestState';
@@ -43,7 +42,7 @@ const Home = () => {
 
   const { data: requests } = useSWR<RequestResultsResponse>(
     user
-      ? `/api/v1/request?filter=all&take=100&skip=0&requestedBy=${user.id}`
+      ? `/api/v1/request?filter=all&take=24&skip=0&requestedBy=${user.id}`
       : null,
     { revalidateOnMount: true }
   );
@@ -55,13 +54,11 @@ const Home = () => {
     }
   };
 
-  const stateCounts = (requests?.results ?? []).reduce(
-    (counts, request) => {
-      counts[requestState(request)] += 1;
-      return counts;
-    },
-    { available: 0, onTheWay: 0, problem: 0 } as Record<RequestState, number>
-  );
+  const stateCounts: Record<RequestState, number> = requests?.counts ?? {
+    available: 0,
+    onTheWay: 0,
+    problem: 0,
+  };
 
   return (
     <>
@@ -104,7 +101,10 @@ const Home = () => {
               </button>
             </form>
             <a
-              href="https://plex.lahloh.at"
+              href={
+                process.env.NEXT_PUBLIC_PLEX_URL ||
+                'https://app.plex.tv/desktop'
+              }
               target="_blank"
               rel="noreferrer"
               className="mt-4 inline-block text-sm font-medium text-gray-400 hover:text-gray-100"

@@ -115,7 +115,8 @@ settingsRoutes.get(
         where: { id: 1 },
       });
       const plexApi = new PlexTvAPI(admin.plexToken ?? '');
-      const plexUsers = (await plexApi.getUsers()).MediaContainer.User.map(
+      const plexUsersResponse = await plexApi.getUsers();
+      const plexUsers = plexUsersResponse.MediaContainer.User.map(
         (user) => user.$
       ).filter((user) => user.email);
 
@@ -147,7 +148,10 @@ settingsRoutes.get(
                 user.plexId === parseInt(plexUser.id) ||
                 user.email === plexUser.email.toLowerCase()
             ) &&
-            (await plexApi.checkUserAccess(parseInt(plexUser.id)))
+            (await plexApi.checkUserAccess(
+              parseInt(plexUser.id),
+              plexUsersResponse
+            ))
           ) {
             unimportedPlexUsers.push(plexUser);
           }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { before, describe, it } from 'node:test';
+import { before, beforeEach, describe, it, mock } from 'node:test';
 
+import RadarrAPI from '@server/api/servarr/radarr';
 import TheMovieDb from '@server/api/themoviedb';
 import type { TmdbMovieDetails } from '@server/api/themoviedb/interfaces';
 import {
@@ -21,7 +22,7 @@ import express from 'express';
 import session from 'express-session';
 import request from 'supertest';
 import authRoutes from './auth';
-import requestRoutes from './request';
+import requestRoutes, { resetRadarrHealthCache } from './request';
 
 const getMovieImpl: (args: {
   movieId: number;
@@ -172,7 +173,7 @@ describe('DELETE /request/:requestId', () => {
     const agent = await loginAs('demo@seerr.dev', 'test1234');
     const res = await agent.delete(`/request/${mediaRequest.id}`);
 
-    assert.strictEqual(res.status, 401);
+    assert.strictEqual(res.status, 403);
   });
 
   it('prevents the owner from deleting their own request', async () => {
@@ -181,7 +182,7 @@ describe('DELETE /request/:requestId', () => {
     const agent = await loginAs('demo@seerr.dev', 'test1234');
     const res = await agent.delete(`/request/${mediaRequest.id}`);
 
-    assert.strictEqual(res.status, 401);
+    assert.strictEqual(res.status, 403);
   });
 
   it('returns 404 for a non-existent request', async () => {
@@ -474,6 +475,66 @@ describe('GET /request filters', () => {
     assert.deepStrictEqual(await ids('ready'), [ready.id]);
     assert.deepStrictEqual(await ids('ontheway'), [onTheWay.id]);
     assert.deepStrictEqual(await ids('problem'), [failed.id, lost.id]);
+
+    const filteredRes = await agent.get('/request?filter=ready&take=1');
+    assert.strictEqual(filteredRes.status, 200);
+    assert.deepStrictEqual(filteredRes.body.counts, {
+      available: 1,
+      onTheWay: 1,
+      problem: 2,
+    });
+  });
+});
+
+describe('GET /request radarrUnreachable', () => {
+  beforeEach(() => {
+    getSettings().radarr = undefined;
+    resetRadarrHealthCache();
+    mock.restoreAll();
+  });
+
+  it('only checks Radarr reachability for request managers', async () => {
+    getSettings().radarr = {
+      hostname: 'localhost',
+      port: 7878,
+      apiKey: 'key',
+      useSsl: false,
+      activeProfileId: 1,
+      activeProfileName: 'Any',
+      activeDirectory: '/movies',
+      minimumAvailability: 'released',
+      syncEnabled: true,
+      preventSearch: false,
+    };
+
+    let statusCalls = 0;
+    Object.defineProperty(RadarrAPI.prototype, 'getSystemStatus', {
+      get() {
+        return async () => {
+          statusCalls += 1;
+          throw new Error('ECONNREFUSED');
+        };
+      },
+      set() {},
+      configurable: true,
+    });
+
+    try {
+      const demo = await loginAs('demo@seerr.dev', 'test1234');
+      const userRes = await demo.get('/request');
+      assert.strictEqual(userRes.status, 200);
+      assert.strictEqual(userRes.body.radarrUnreachable, false);
+      assert.strictEqual(statusCalls, 0);
+
+      const admin = await loginAs('admin@seerr.dev', 'test1234');
+      const adminRes = await admin.get('/request');
+      assert.strictEqual(adminRes.status, 200);
+      assert.strictEqual(adminRes.body.radarrUnreachable, true);
+      assert.strictEqual(statusCalls, 1);
+    } finally {
+      delete (RadarrAPI.prototype as unknown as Record<string, unknown>)
+        .getSystemStatus;
+    }
   });
 });
 

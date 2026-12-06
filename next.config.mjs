@@ -19,19 +19,8 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      // Your own profile is just your account settings
-      {
-        source: '/profile',
-        destination: '/profile/settings',
-        permanent: false,
-      },
       // Old duplicate "main" tabs
       { source: '/settings/main', destination: '/settings', permanent: true },
-      {
-        source: '/profile/settings/main',
-        destination: '/profile/settings',
-        permanent: true,
-      },
       {
         source: '/users/:userId/settings/main',
         destination: '/users/:userId/settings',

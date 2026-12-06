@@ -12,9 +12,11 @@ import { formatMessage } from '@app/utils/formatMessage';
 import { requestStateMessages } from '@app/utils/requestState';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/solid';
+import { MediaStatus } from '@server/constants/media';
 import type { RequestResultsResponse } from '@server/interfaces/api/requestInterfaces';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { useEffect, useRef } from 'react';
 import useSWR from 'swr';
 
 const messages = {
@@ -48,9 +50,14 @@ const RequestList = () => {
 
   const currentFilter: Filter =
     filters.find((f) => f.value === router.query.filter)?.value ?? 'all';
-  const page = router.query.page ? Number(router.query.page) : 1;
+  const page = Math.max(1, Number(router.query.page) || 1);
   const pageIndex = page - 1;
   const updateQueryParams = useUpdateQueryParams({ page: page.toString() });
+  const sawDownload = useRef(false);
+
+  useEffect(() => {
+    sawDownload.current = false;
+  }, [currentFilter, page, router.query.userId]);
 
   const {
     data,
@@ -63,11 +70,22 @@ const RequestList = () => {
       router.query.userId ? `&requestedBy=${router.query.userId}` : ''
     }`,
     {
-      // Keep download progress fresh while anything on the page is downloading
-      refreshInterval: (latest) =>
-        latest?.results.some((r) => (r.media.downloadStatus ?? []).length > 0)
+      // Keep download progress fresh while anything on the page is downloading,
+      // and until the movie turns available after the queue empties.
+      refreshInterval: (latest) => {
+        const hasDownloads =
+          latest?.results.some(
+            (r) => (r.media.downloadStatus ?? []).length > 0
+          ) ?? false;
+        if (hasDownloads) {
+          sawDownload.current = true;
+          return 15000;
+        }
+        return sawDownload.current &&
+          latest?.results.some((r) => r.media.status === MediaStatus.PROCESSING)
           ? 15000
-          : 0,
+          : 0;
+      },
     }
   );
 

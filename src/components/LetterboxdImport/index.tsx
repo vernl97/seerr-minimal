@@ -230,61 +230,72 @@ const LetterboxdImport = () => {
     const succeeded = new Set<number>();
     let failed = 0;
 
-    for (const [index, movie] of movies.entries()) {
-      // Leaving the page stops sending the rest
-      if (!mounted.current) {
-        return;
-      }
-      setProgress({ done: index, total: movies.length });
-      let ok = false;
-      let available = false;
-      try {
-        await axios.post('/api/v1/request', {
-          mediaId: movie.tmdbId,
-          mediaType: 'movie',
-        });
-        ok = true;
-      } catch (error) {
-        // 409: someone requested it meanwhile, or Radarr already has it
-        if (axios.isAxiosError(error) && error.response?.status === 409) {
+    try {
+      for (const [index, movie] of movies.entries()) {
+        // Leaving the page stops sending the rest
+        if (!mounted.current) {
+          return;
+        }
+        setProgress({ done: index, total: movies.length });
+        let ok = false;
+        let available = false;
+        try {
+          await axios.post('/api/v1/request', {
+            mediaId: movie.tmdbId,
+            mediaType: 'movie',
+          });
           ok = true;
-          available = /already available/i.test(
-            error.response.data?.message ?? ''
+        } catch (error) {
+          // 409: someone requested it meanwhile, or Radarr already has it
+          if (axios.isAxiosError(error) && error.response?.status === 409) {
+            ok = true;
+            available = /already available/i.test(
+              error.response.data?.message ?? ''
+            );
+          }
+        }
+
+        if (ok) {
+          succeeded.add(movie.tmdbId);
+          // Flip the poster to "On the way" (or "Available") right away
+          setList(
+            (current) =>
+              current && {
+                ...current,
+                results: current.results.map((m) =>
+                  m.tmdbId === movie.tmdbId ? markRequested(m, available) : m
+                ),
+              }
           );
+          setSelected((current) => {
+            const next = new Set(current);
+            next.delete(movie.tmdbId);
+            return next;
+          });
+        } else {
+          failed += 1;
         }
       }
+    } finally {
+      if (mounted.current) {
+        setProgress(undefined);
+      }
 
-      if (ok) {
-        succeeded.add(movie.tmdbId);
-        // Flip the poster to "On the way" (or "Available") right away
-        setList(
-          (current) =>
-            current && {
-              ...current,
-              results: current.results.map((m) =>
-                m.tmdbId === movie.tmdbId ? markRequested(m, available) : m
-              ),
-            }
+      if (succeeded.size > 0) {
+        mutate(
+          (key) =>
+            typeof key === 'string' &&
+            (key.startsWith('/api/v1/request') ||
+              key.startsWith('/api/v1/search') ||
+              key.startsWith('$inf$/api/v1/search') ||
+              key.startsWith('/api/v1/movie/'))
         );
-        setSelected((current) => {
-          const next = new Set(current);
-          next.delete(movie.tmdbId);
-          return next;
-        });
-      } else {
-        failed += 1;
       }
     }
-    setProgress(undefined);
 
-    mutate(
-      (key) =>
-        typeof key === 'string' &&
-        (key.startsWith('/api/v1/request') ||
-          key.startsWith('/api/v1/search') ||
-          key.startsWith('$inf$/api/v1/search') ||
-          key.startsWith('/api/v1/movie/'))
-    );
+    if (!mounted.current) {
+      return;
+    }
 
     if (succeeded.size > 0) {
       addToast(

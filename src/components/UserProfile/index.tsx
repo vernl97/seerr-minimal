@@ -11,7 +11,7 @@ const messages = {
   totalrequests: 'Requests',
 };
 
-// Another user's profile, for admins. Your own profile is /profile/settings.
+// Another user's profile, for admins.
 const UserProfile = () => {
   const router = useRouter();
   const { user, error } = useUser({

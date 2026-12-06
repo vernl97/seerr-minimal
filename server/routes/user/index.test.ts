@@ -90,6 +90,22 @@ describe('GET /user/:id', () => {
     assert.ok(!('email' in res.body));
     assert.ok(!('plexToken' in res.body));
   });
+  it('always strips password and plexToken even when showFiltered is true', () => {
+    const user = new User({
+      id: 1,
+      email: 'a@example.com',
+      plexId: 42,
+      password: 'hashed-password',
+      plexToken: 'secret-token',
+      avatar: '',
+    });
+
+    const filtered = user.filter(true);
+    assert.strictEqual(filtered.email, 'a@example.com');
+    assert.strictEqual(filtered.plexId, 42);
+    assert.ok(!('password' in filtered));
+    assert.ok(!('plexToken' in filtered));
+  });
 });
 
 describe('GET /user', () => {

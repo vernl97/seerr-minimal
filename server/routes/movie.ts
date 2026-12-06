@@ -8,11 +8,16 @@ import { Router } from 'express';
 const movieRoutes = Router();
 
 movieRoutes.get('/:id', async (req, res, next) => {
+  const movieId = Number(req.params.id);
+  if (!Number.isInteger(movieId) || movieId <= 0) {
+    return next({ status: 400, message: 'Invalid movie ID.' });
+  }
+
   const tmdb = new TheMovieDb();
 
   try {
     const tmdbMovie = await tmdb.getMovie({
-      movieId: Number(req.params.id),
+      movieId,
     });
 
     const media = await Media.getMedia(tmdbMovie.id, MediaType.MOVIE);

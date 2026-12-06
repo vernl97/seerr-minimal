@@ -200,7 +200,10 @@ class LetterboxdAPI {
       // Lists that were renamed redirect to their new slug; never follow a
       // redirect off Letterboxd
       beforeRedirect: (options) => {
-        if (options.hostname !== 'letterboxd.com') {
+        if (
+          options.hostname !== 'letterboxd.com' &&
+          options.hostname !== 'www.letterboxd.com'
+        ) {
           throw new LetterboxdError('Letterboxd redirected somewhere else.');
         }
       },

@@ -54,12 +54,12 @@ const logIn = (req: Request, userId: number) =>
     });
   });
 
-authRoutes.get('/me', isAuthenticated(), async (req, res) => {
+authRoutes.get('/me', isAuthenticated(), async (req, res, next) => {
   const userRepository = getRepository(User);
   if (!req.user) {
-    return res.status(500).json({
-      status: 500,
-      error: 'Please sign in.',
+    return next({
+      status: 401,
+      message: 'Please sign in.',
     });
   }
   const user = await userRepository.findOneOrFail({
@@ -79,14 +79,17 @@ authRoutes.post(
 
     if (!body.authToken) {
       return next({
-        status: 500,
+        status: 400,
         message: 'Authentication token required.',
       });
     }
 
     // Setup always signs the first admin in through Plex.
     if (!settings.main.mediaServerLogin && (await userRepository.count()) > 0) {
-      return res.status(500).json({ error: 'Plex login is disabled' });
+      return next({
+        status: 403,
+        message: 'Plex login is disabled.',
+      });
     }
     try {
       // First we need to use this auth token to get the user's email from plex.tv
@@ -248,10 +251,14 @@ authRoutes.post(
     const body = req.body as { email?: string; password?: string };
 
     if (!settings.main.localLogin) {
-      return res.status(500).json({ error: 'Password sign-in is disabled.' });
+      return next({
+        status: 403,
+        message: 'Password sign-in is disabled.',
+      });
     } else if (!body.email || !body.password) {
-      return res.status(500).json({
-        error: 'You must provide both an email address and a password.',
+      return next({
+        status: 400,
+        message: 'You must provide both an email address and a password.',
       });
     }
     const emailKey = body.email.toLowerCase();

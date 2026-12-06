@@ -34,10 +34,14 @@ const every = (
   );
 };
 
-export const startJobs = (): void => {
-  // Reruns once the admin account is created after boot
+export const stopJobs = (): void => {
   timers.forEach((timer) => clearTimeout(timer));
   timers.length = 0;
+};
+
+export const startJobs = (): void => {
+  // Reruns once the admin account is created after boot
+  stopJobs();
 
   // Radarr is the source of movie availability
   every(HOUR, 'Radarr Scan', () => radarrScanner.run());
