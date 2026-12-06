@@ -8,13 +8,13 @@ import StatusBadge from '@app/components/StatusBadge';
 import { Permission, useUser } from '@app/hooks/useUser';
 import ErrorPage from '@app/pages/_error';
 import { formatDate, formatMessage } from '@app/utils/formatMessage';
-import { refreshIntervalHelper } from '@app/utils/refreshIntervalHelper';
+import { mediaRefreshInterval } from '@app/utils/refreshIntervalHelper';
 import { mediaStateWithRequests } from '@app/utils/requestState';
 import { CogIcon, PlayIcon } from '@heroicons/react/24/outline';
 import { MediaStatus } from '@server/constants/media';
 import type { MovieDetails as MovieDetailsType } from '@server/models/Movie';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 
 const messages = {
@@ -39,6 +39,7 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
   const { hasPermission } = useUser();
   const router = useRouter();
   const [showManager, setShowManager] = useState(false);
+  const sawDownload = useRef(false);
 
   const {
     data,
@@ -47,21 +48,20 @@ const MovieDetails = ({ movie }: MovieDetailsProps) => {
   } = useSWR<MovieDetailsType>(`/api/v1/movie/${router.query.movieId}`, {
     fallbackData: movie,
     refreshInterval: (latest) =>
-      refreshIntervalHelper(
-        {
-          downloadStatus: latest?.mediaInfo?.downloadStatus,
-        },
-        15000
-      ),
+      mediaRefreshInterval(latest?.mediaInfo, sawDownload, 15000),
   });
 
   useEffect(() => {
     if (router.query.manage === '1') {
       setShowManager(true);
-      router.replace({
-        pathname: router.pathname,
-        query: { movieId: router.query.movieId },
-      });
+      router.replace(
+        {
+          pathname: router.pathname,
+          query: { movieId: router.query.movieId },
+        },
+        undefined,
+        { shallow: true }
+      );
     }
   }, [router, router.query.manage]);
 
